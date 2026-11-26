@@ -150,7 +150,7 @@ export default function Player({ params }: ScreenProps) {
 
   const s = view(state.value);
   const prog = s.prog[num] || 1;
-  const step = Number(params.step) || (prog >= 10 ? 1 : prog);
+  const step = Number(params.step) || (prog >= STEP.LAST ? 1 : prog);
   // The trilha lock (the server's assertOpen): an unfinished episode opens only once every earlier
   // published one is done. A deep link to a locked episode goes back to the trilha, saying why,
   // instead of showing a player whose every step the server would refuse.
@@ -217,7 +217,7 @@ function PlayerView({ Ep, cat, step }: { Ep: Episode; cat: Catalog; step: number
     [],
   );
 
-  // Auto-scroll: the line being spoken (step 5) or sung (2 and 10) stays in the middle of the screen.
+  // Auto-scroll: the line being spoken (Take It In) or sung (the song steps) stays in the middle of the screen.
   useEffect(() => {
     if (!P.playing || !(isSong(step) || step === STEP.DIALOG)) return;
     const at = step === STEP.DIALOG ? P.line : (lyricRows(Ep.lyrics).of[P.line] ?? P.line);
@@ -320,7 +320,7 @@ function PlayerView({ Ep, cat, step }: { Ep: Episode; cat: Catalog; step: number
     };
   }, []);
 
-  /** mark(n): the step's media or dialogue finished (step 10 also earns `song` on the server). */
+  /** mark(n): the step's media or dialogue finished (the sing-along also earns `song` on the server). */
   const mark = (n: number) => {
     const key = stepKey(Ep.num, n);
     if (P.dead || view(state.value).stepOk[key]) return;
@@ -377,7 +377,7 @@ function PlayerView({ Ep, cat, step }: { Ep: Episode; cat: Catalog; step: number
     if (P.dead || tk !== P.tk) return;
     const len = Ep.dialog.length;
     if (!P.playing || i >= len) {
-      if (P.playing && i >= len) mark(5);
+      if (P.playing && i >= len) mark(STEP.DIALOG);
       P.playing = false;
       re();
       return;
@@ -761,7 +761,7 @@ function PlayerView({ Ep, cat, step }: { Ep: Episode; cat: Catalog; step: number
     tap,
   };
   const part = renderStep(ctx, () => {
-    mark(4);
+    mark(STEP.LOOK);
     re();
   });
 
