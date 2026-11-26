@@ -1,11 +1,13 @@
-// U4-hoje functional verification: Hoje (#/inicio), Conquistas (#/conquistas) and Revisão (#/revisao)
-// driven against the real Worker (slot E2E_SLOT), on mobile and desktop, and compared with the
-// prototype (prototipo/js/screens/inicio.js + conta.js) fed the very same fixture state.
+// U4-hoje functional verification: Hoje (#/inicio), Conquistas (#/conquistas) and Cards (#/revisao, the
+// prototype's "Revisão") driven against the real Worker (slot E2E_SLOT), on mobile and desktop, and
+// compared with the prototype (prototipo/js/screens/inicio.js + conta.js) fed the very same fixture
+// state, its text put in production's words first for the deviations spec 05 accepts (asProd).
 //   npm run e2e -- --slot 34 specs/U4-hoje.spec.ts
 import { randomBytes } from 'node:crypto';
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { type BrowserContext, expect, type Page, test } from '@playwright/test';
+import { loadPrototype } from '@tie/seed/loadPrototype';
 import { APP_DIRS, slot as slotOf } from '../../parity/src/config';
 import { FIXTURE_PASSWORD, fixtureUsers, storageOf } from '../../parity/src/fixture/state';
 import { type StaticServer, servePrototype } from '../../parity/src/servePrototype';
@@ -236,6 +238,53 @@ test.afterAll(async () => {
 const users = fixtureUsers();
 const userState = (key: string) => users.find((u) => u.key === key)?.state;
 
+// ---------- the prototype's text in production's words ----------
+
+type StepRow = { name: string; pt: string };
+const PROTO_STEPS = loadPrototype().STEPS as StepRow[];
+
+/** Production's step table: the published catalog's steps (read through the signed-in page). */
+async function prodSteps(page: Page): Promise<StepRow[]> {
+  return page.evaluate(async () => {
+    const m = (await (await fetch('/api/content/manifest')).json()) as { version: string };
+    const c = (await (await fetch(`/api/content/v/${m.version}/catalog.json`)).json()) as { steps: StepRow[] };
+    return c.steps.map((s) => ({ name: s.name, pt: s.pt }));
+  });
+}
+
+/**
+ * The prototype's text in production's words, for what spec 05 accepts on these screens: "FLIX" for
+ * "EXTRA" ("Client adjustments"), the now-card's "Temporada NN" without the e-book and no "Teste do
+ * e-book" points row ("No e-book"), and production's name for the step the learner is at, since the
+ * same step number is another step there ("Step order": the prototype's e-book step 3 is gone, so its
+ * 4-10 are 3-9, then Take the Test).
+ */
+function asProd(text: string, prod: StepRow[], step?: number): string {
+  let t = text
+    .replace(/EXTRA · /g, 'FLIX · ')
+    .replace(/Temporada (\d+) · E-book \d+/g, (_, n: string) => `Temporada ${n.padStart(2, '0')}`)
+    .replace('Teste do e-book+50', '');
+  const p = step ? PROTO_STEPS[step - 1] : undefined;
+  const q = step ? prod[step - 1] : undefined;
+  if (p && q) t = t.split(p.name).join(q.name).split(p.pt).join(q.pt);
+  return t;
+}
+
+/** hojeDigest() of the prototype in production's words (asProd on every text). */
+function hojeAsProd(d: Awaited<ReturnType<typeof hojeDigest>>, prod: StepRow[], step: number) {
+  const f = (s: string) => asProd(s, prod, step);
+  return {
+    ...d,
+    nowCard: f(d.nowCard),
+    tasks: d.tasks.map(([h, c, t]) => [h, c, f(t ?? '')]),
+    plan: f(d.plan),
+    missions: f(d.missions),
+    covers: d.covers.map(f),
+    mic: f(d.mic),
+    focus: f(d.focus),
+  };
+}
+
 // =====================================================================================
 // Hoje
 // =====================================================================================
@@ -308,10 +357,11 @@ test.describe('Hoje (#/inicio)', () => {
     await expect(page.locator('nav.tabbar a.tab.on')).toHaveText(/Hoje/);
     await assertNamedControls(page);
 
-    // ---- compare with the prototype (same state) ----
+    // ---- compare with the prototype (same state, in production's words) ----
+    const prod = await prodSteps(page);
     const pctx = await browser.newContext({ viewport: { width: 375, height: 812 }, isMobile: true, hasTouch: true });
     const pp = await protoPage(pctx, userState('ep1-s7'), 'inicio');
-    const pd = await hojeDigest(pp);
+    const pd = hojeAsProd(await hojeDigest(pp), prod, 7);
     await pctx.close();
     expect(d.hello).toBe(pd.hello);
     expect(d.nowCard).toBe(pd.nowCard);
@@ -427,9 +477,10 @@ test.describe('Hoje (#/inicio)', () => {
       expect(d.covers.length).toBe(6);
       await assertNamedControls(page);
 
+      const prod = await prodSteps(page);
       const pctx = await browser.newContext({ viewport: { width: 1440, height: 900 } });
       const pp = await protoPage(pctx, userState('ep1-s7'), 'inicio');
-      const pd = await hojeDigest(pp);
+      const pd = hojeAsProd(await hojeDigest(pp), prod, 7);
       await pctx.close();
       expect(d.covers).toEqual(pd.covers);
       expect(d.tasks).toEqual(pd.tasks);
@@ -452,7 +503,7 @@ test.describe('Revisão (#/revisao)', () => {
     expect(q0.due).toBeGreaterThan(1);
     await page.goto('/#/revisao');
     const title = page.locator('header.topbar');
-    await expect(title).toContainText('Revisão');
+    await expect(title).toContainText('Cards');
     await expect(title).toContainText(`${q0.due} cartões hoje`);
     // tab badge
     await expect(page.locator('nav.tabbar a[href="#/revisao"] .badge')).toHaveText(String(q0.due));
@@ -520,7 +571,7 @@ test.describe('Revisão (#/revisao)', () => {
     if (q0.due - 1 > 1) expect(norm(await flash.locator('.h1').textContent())).not.toBe(en2);
   });
 
-  test('mobile: keyboard (Space flips, 1–4 grade) and empty state "Revisão em dia"', async ({ page }) => {
+  test('mobile: keyboard (Space flips, 1–4 grade) and empty state "Cards em dia"', async ({ page }) => {
     await login(page, 'ana.s8@parity.test');
     await page.goto('/#/revisao');
     const flash = page.locator('button.flash');
@@ -556,14 +607,14 @@ test.describe('Revisão (#/revisao)', () => {
       await page.waitForTimeout(50);
     }
     expect(n).toBeGreaterThan(0);
-    await expect(page.getByText('Revisão em dia.')).toBeVisible();
+    await expect(page.getByText('Cards em dia.')).toBeVisible();
     await expect(page.getByText(/Nenhum cartão para agora\. O próximo volta .+\./)).toBeVisible();
     await expect(page.locator('header.topbar')).toContainText('0 cartões hoje');
     await expect(page.locator('.bar i')).toHaveAttribute('style', /width: ?100%/);
     await expect(page.locator('.card.soft')).toContainText(`Seu baralho tem ${total} cartões.`);
     await expect(page.locator('nav.tabbar a[href="#/revisao"] .badge')).toHaveCount(0);
     await page.reload();
-    await expect(page.getByText('Revisão em dia.')).toBeVisible();
+    await expect(page.getByText('Cards em dia.')).toBeVisible();
     await page
       .getByRole('link', { name: /Ver um Extra/ })
       .or(page.getByRole('button', { name: /Ver um Extra/ }))
@@ -696,20 +747,22 @@ test.describe('Conquistas (#/conquistas)', () => {
       });
       expect(look.opacity < 0.9 || (look.bg === 'rgba(0, 0, 0, 0)' && look.badge)).toBe(true);
     }
+    // No "Teste do e-book +50" row since the e-book left the course (spec 05 "No e-book").
     expect(d.earn).toBe(
-      'Como ganhar pontosEtapa do episódio+10Episódio inteiro+40Exercício certo+5Pronúncia nota 8++15Fala no Mic+5Conversa inteira+30Extra até o fim+20Cartão revisado+2Missão do dia+15Teste do e-book+50',
+      'Como ganhar pontosEtapa do episódio+10Episódio inteiro+40Exercício certo+5Pronúncia nota 8++15Fala no Mic+5Conversa inteira+30Extra até o fim+20Cartão revisado+2Missão do dia+15',
     );
     await expect(page.locator('.gamebar')).toHaveCount(1);
     await assertNamedControls(page);
 
-    // prototype parity (same state)
+    // prototype parity (same state, in production's words)
+    const prod = await prodSteps(page);
     const pctx = await browser.newContext({ viewport: { width: 375, height: 812 }, isMobile: true, hasTouch: true });
     const pp = await protoPage(pctx, userState('ep1-s10'), 'conquistas');
     const pd = await conquistasDigest(pp);
     await pctx.close();
     expect(d.medals).toEqual(pd.medals);
-    expect(d.earn).toBe(pd.earn);
-    expect(d.missions).toBe(pd.missions);
+    expect(d.earn).toBe(asProd(pd.earn, prod));
+    expect(d.missions).toBe(asProd(pd.missions, prod));
     expect(d.level.replace(/\d+ pontos/g, 'N pontos')).toBe(pd.level.replace(/\d+ pontos/g, 'N pontos'));
 
     // Review one card, come back: points went up by 2 (server-authoritative)
@@ -745,6 +798,7 @@ test.describe('Conquistas (#/conquistas)', () => {
       // Round 7: desktop medals and points table = the prototype on desktop (same fixture state; one
       // review since then cannot unlock a medal).
       const d = await conquistasDigest(page);
+      const prod = await prodSteps(page);
       const pctx = await browser.newContext({ viewport: { width: 1440, height: 900 } });
       const pp = await protoPage(pctx, userState('ep1-s10'), 'conquistas');
       const pd = await conquistasDigest(pp);
@@ -752,7 +806,7 @@ test.describe('Conquistas (#/conquistas)', () => {
       await pctx.close();
       expect(d.medals).toEqual(pd.medals);
       expect(d.medalLbl).toBe(pd.medalLbl);
-      expect(d.earn).toBe(pd.earn);
+      expect(d.earn).toBe(asProd(pd.earn, prod));
       expect(ph1).toBe('Conquistas');
     });
   });
@@ -852,6 +906,8 @@ test.describe('cross-screen', () => {
 
   test('mobile: keyboard focus is visible on Hoje links and the Conquistas back button', async ({ page }) => {
     await login(page, 'ana.s7@parity.test');
+    // Hoje has rendered its plan before the Tab walk starts (the URL changes before the content loads).
+    await expect(page.locator('.plan .task').first()).toBeVisible();
     const outlineOf = () =>
       page.evaluate(() => {
         const el = document.activeElement as HTMLElement | null;
@@ -1019,7 +1075,7 @@ test.describe('round 3', () => {
       expect(r.status()).toBe(200);
       const b = (await r.json()) as { award: { newBadges: { id: string }[] } };
       unlocked = b.award.newBadges.some((x) => x.id === 'cards-20');
-      await expect(flash.or(page.getByText('Revisão em dia.'))).toBeVisible();
+      await expect(flash.or(page.getByText('Cards em dia.'))).toBeVisible();
     }
     expect(unlocked, 'cards-20 awarded by the server').toBe(true);
     await expect(page.locator('#fxroot').getByText('Medalha: Memória em dia. 20 cartões revisados.')).toBeVisible({
@@ -1444,7 +1500,7 @@ test.describe('round 6', () => {
     expect(b3.award?.awarded ?? false, 'second award for the same card today').toBe(false);
     await page.waitForTimeout(400);
     await expect(page.locator('#fxroot .pts-toast')).toHaveCount(0);
-    await expect(page.getByText('Revisão em dia.')).toBeVisible();
+    await expect(page.getByText('Cards em dia.')).toBeVisible();
     // +2 per first review of each card, nothing for the replay (whose answer may still carry the
     // "Revisar 5 cartões" mission bonus: that mission is done once nothing is due, as in the prototype).
     expect(total2).toBe(pts0 + 4);
@@ -1650,6 +1706,7 @@ test.describe('round 9', () => {
   }) => {
     // ana.s8: third sign-in in a full run (RL_AUTH 5/60s per ip+email).
     await login(page, 'ana.s8@parity.test');
+    await expect(page.locator('h1.h1 + .row .levelpill')).toBeVisible();
     const greet = async (p: Page) =>
       p.evaluate(() => {
         const n = (s: string | null | undefined) => (s ?? '').replace(/\s+/g, ' ').trim();

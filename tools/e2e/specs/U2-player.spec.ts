@@ -1,9 +1,13 @@
 // U2-player: functional + security checks for the episode player (#/episodio/1/1..10) and the
 // episode-done screen (#/concluido/1) against the real Worker on the e2e slot (run with --slot 32).
+// Production step order (spec 05 "Step order", migrations 0012-0014; STEP in @tie/shared/constants):
+// 1 In this episode (the Apresentação), 2 song, 3 Take a Look, 4 Take It In, 5 Take the Mic,
+// 6 Take a Lesson, 7 Take Away, 8 Take Action, 9 sing-along, 10 Take the Test. The e-book step is gone.
 // Each test gets its own D1 user built from the parity fixture (Ana) through the fixture machinery,
-// and signs in with that user's session cookie. Media endings are driven on the real <audio>/<video>
-// elements (seek to the end), speech synthesis is stubbed (records what was said), and the
-// microphone is either refused (scripted result path) or Chrome's fake capture device.
+// and signs in with that user's session cookie. The fixture's progress keys (prog, stepOk) are written
+// to D1 as they are, so they read as production step numbers here. Media endings are driven on the
+// real <audio>/<video> elements (seek to the end), speech synthesis is stubbed (records what was said),
+// and the microphone is either refused (scripted result path) or Chrome's fake capture device.
 // The "parity" tests drive the same states in the prototype (served from prototipo/, read-only) and
 // compare the rendered DOM signature (tags, classes, inline styles, text) with the app's.
 import { mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
@@ -49,12 +53,55 @@ test.afterAll(() => {
   writeFileSync(join(OUT, `csp-eval-probe-${process.pid}.txt`), [...EVAL_PROBE].join('\n'));
 });
 
-// Chrome's fake microphone (a beep) for the real recording path; other tests refuse the mic.
+/**
+ * A voice-level take for Chrome's fake microphone (--use-file-for-fake-audio-capture): a 140 Hz voice with
+ * harmonics and a syllable-like swell, never silent. The default fake device only beeps now and then,
+ * which Take the Mic rightly scores as no voice (spec 05 "Take the Mic: real scores": under 250 ms of
+ * voice, no score).
+ */
+function writeVoiceWav(path: string): void {
+  const rate = 48_000;
+  const n = rate * 4;
+  const buf = Buffer.alloc(44 + n * 2);
+  buf.write('RIFF', 0);
+  buf.writeUInt32LE(36 + n * 2, 4);
+  buf.write('WAVE', 8);
+  buf.write('fmt ', 12);
+  buf.writeUInt32LE(16, 16);
+  buf.writeUInt16LE(1, 20); // PCM
+  buf.writeUInt16LE(1, 22); // mono
+  buf.writeUInt32LE(rate, 24);
+  buf.writeUInt32LE(rate * 2, 28);
+  buf.writeUInt16LE(2, 32);
+  buf.writeUInt16LE(16, 34);
+  buf.write('data', 36);
+  buf.writeUInt32LE(n * 2, 40);
+  for (let i = 0; i < n; i++) {
+    const t = i / rate;
+    const env = 0.6 + 0.4 * Math.sin(2 * Math.PI * 3 * t);
+    const v =
+      env *
+      (0.5 * Math.sin(2 * Math.PI * 140 * t) +
+        0.3 * Math.sin(2 * Math.PI * 280 * t) +
+        0.2 * Math.sin(2 * Math.PI * 420 * t));
+    buf.writeInt16LE(Math.round(Math.max(-1, Math.min(1, v * 0.6)) * 32767), 44 + i * 2);
+  }
+  mkdirSync(OUT, { recursive: true });
+  writeFileSync(path, buf);
+}
+const VOICE_WAV = join(OUT, 'fake-voice.wav');
+writeVoiceWav(VOICE_WAV);
+
+// Chrome's fake microphone (playing VOICE_WAV) for the real recording path; other tests refuse the mic.
+// The parity test opens several contexts per test: Playwright's trace recorder trips on that ("file
+// data stream has unexpected number of bytes"), so traces are off here, as in U3.
 test.use({
+  trace: 'off',
   launchOptions: {
     args: [
       '--use-fake-device-for-media-stream',
       '--use-fake-ui-for-media-stream',
+      `--use-file-for-fake-audio-capture=${VOICE_WAV}`,
       '--autoplay-policy=no-user-gesture-required',
     ],
   },
@@ -62,14 +109,16 @@ test.use({
 
 // ---------------------------------------------------------------- users
 
-type Kind = 'start' | 'main' | 'ep2' | 's9' | 's10' | 'dl';
+// start: step 1, nothing done. main: Ana at step 6 (Take a Lesson), steps 1-5 reached, 3 Mic scores.
+// ep2: episode 1 done, episode 2 at step 1. s9: at the sing-along with the episode test already
+// submitted. s10: at Take the Test.
+type Kind = 'start' | 'main' | 'ep2' | 's9' | 's10';
 const TESTS: Record<Kind, string[]> = {
   start: ['flow', 'refuse', 'leave', 'race', 'locked'],
-  dl: ['pdf'],
   main: ['map', 'train', 'fakemic', 'ia', 'a11y', 'cmp-a', 'focus2'],
   ep2: ['synth', 'cmp-c'],
-  s9: [],
-  s10: ['done', 'cmp-b'],
+  s9: ['done'],
+  s10: ['cmp-b'],
 };
 const USERS: { key: string; kind: Kind }[] = [];
 for (const vp of VPS) {
@@ -108,17 +157,13 @@ function stateOf(kind: Kind): Any {
     s.stepOk = { ...s.stepOk, '1-10': true };
     return s;
   }
-  if (kind === 'dl') {
-    const s = notTraining(base);
-    // On the e-book (step 2), the song (1) heard.
-    s.prog = { 1: 2 };
-    s.stepOk = { '1-1': true };
-    s.ebooks = {};
-    s.scores = {};
-    s.exAns = {};
+  if (kind === 's9') {
+    // The episode test (Take the Test, step 10) was already submitted: it writes the e-book 1 result row.
+    const s = notTraining(ep1At(base, 9));
+    s.testDone = true;
+    s.testScore = 6;
     return s;
   }
-  if (kind === 's9') return notTraining(ep1At(base, 9));
   return notTraining(ep1At(base, 10));
 }
 const userId = (key: string) => `U_E2E_${key.toUpperCase().replace(/-/g, '_')}`;
@@ -172,6 +217,22 @@ const INIT = `(() => {
 
 const NO_MIC = `(() => {
   if (navigator.mediaDevices) navigator.mediaDevices.getUserMedia = () => Promise.reject(new DOMException('denied', 'NotAllowedError'));
+})();`;
+
+/** The browser recognizer hears window.__srText (headless Chrome has no working speech recognition). */
+const SR_SAYS = `(() => {
+  class FakeSR {
+    constructor() { this.onresult = null; this.onerror = null; this.onend = null; this._done = false; }
+    _end() { if (this._done) return; this._done = true; try { this.onend && this.onend(); } catch (e) {} }
+    start() {
+      const text = window.__srText || '';
+      setTimeout(() => { if (!this._done && this.onresult) this.onresult({ resultIndex: 0, results: { length: 1, 0: { isFinal: true, 0: { transcript: text } } } }); }, 300);
+    }
+    stop() { setTimeout(() => this._end(), 10); }
+    abort() { this.stop(); }
+  }
+  window.SpeechRecognition = FakeSR;
+  window.webkitSpeechRecognition = FakeSR;
 })();`;
 
 interface Watch {
@@ -349,6 +410,36 @@ async function advance(page: Page): Promise<{ status: number; json: Any }> {
   return apiCall(page, '/api/progress/advance', () => nextBtn(page).click());
 }
 
+/** Step 1's pill player (Apresentação do Episódio). */
+const presentationPlay = (page: Page) => body(page).locator('.pr-play');
+
+/**
+ * Take the Test (step 10) of episode 1: the six questions publishing keeps from e-book 1's test
+ * (spec 05 "Take the Test: six questions"), by their number, each answered right.
+ */
+const TEST_PASS: Record<number, number | string> = {
+  1: 1,
+  7: 1,
+  9: 'name',
+  10: 'Nice',
+  14: 'Good morning. I’m Ana.',
+  18: 1,
+};
+const testCard = (page: Page, n: number) =>
+  body(page)
+    .locator('.card')
+    .filter({ has: page.locator('span.num', { hasText: new RegExp(`^${n}$`) }) })
+    .first();
+async function answerTest(page: Page, a: Record<number, number | string>): Promise<void> {
+  for (const [k, v] of Object.entries(a)) {
+    const n = Number(k);
+    if (typeof v === 'number') {
+      await testCard(page, n).locator('button.pillopt').nth(v).click();
+      await expect(testCard(page, n).locator('button.pillopt').nth(v)).toHaveClass(/pick/);
+    } else await page.locator(`#tq${n}`).fill(v);
+  }
+}
+
 // ---------------------------------------------------------------- functional tests, per viewport
 
 for (const vp of VPS) {
@@ -369,9 +460,9 @@ for (const vp of VPS) {
       await expect(head(page).locator('.segs, [class*=seg]').first()).toBeVisible();
       await expect(page.locator('.player-foot .btn.prev')).toBeDisabled();
       await expect(nextBtn(page)).toBeDisabled();
-      // Production order (spec 05 "Step order"): 1 song, 2 e-book, 3 intro.
-      await expect(kicker(page)).toHaveText('Ouça a música até o fim');
-      await expect(nextBtn(page)).toContainText('e-book');
+      // Production order (spec 05 "Step order"): 1 In this episode, 2 the song's first pass, 3 Take a Look…
+      await expect(kicker(page)).toHaveText('Ouça a apresentação até o fim');
+      await expect(nextBtn(page)).toContainText('Take the Mic'); // step 2's name (the song)
       if (vp === 'desktop') {
         const aside = page.locator('aside');
         await expect(aside).toContainText('Voltar para Hoje');
@@ -387,9 +478,36 @@ for (const vp of VPS) {
       await page.goto('/#/episodio/1/5');
       await atStep(page, 1, 1);
 
-      // ---- 1 · song, synced lyrics, translation toggle
+      // ---- 1 · In this episode: the Apresentação (pill player, orb, the episode text)
       const ep1 = () => eps.get(1) as Any;
       await expect.poll(() => !!eps.get(1)).toBe(true);
+      expect(ep1().introAudio).toMatch(/^\/m\//);
+      await expect(body(page).locator('.pr-title')).toHaveText('Apresentação do Episódio');
+      await expect(body(page).locator('.pr-orb')).toHaveCount(1);
+      await expect(body(page).locator('.pr-text')).toContainText(ep1().synopsis.slice(0, 40));
+      await expect(page.locator('.player-dock')).toHaveCount(0);
+      await expect(presentationPlay(page)).toHaveAccessibleName('Ouvir a apresentação');
+      await presentationPlay(page).click();
+      await expect(presentationPlay(page)).toHaveAccessibleName('Pausar a apresentação');
+      await expect(body(page).locator('.pr-clock')).toHaveText(/^\d:\d\d \/ \d:\d\d$/, { timeout: 10_000 });
+      const so1 = await apiCall(page, '/api/progress/step-ok', () =>
+        endMedia(page).then((m) => log.push(`presentation:${m}`)),
+      );
+      expect(so1.status).toBe(200);
+      expect(so1.req).toEqual({ ep: 1, step: 1 });
+      await expect(kicker(page)).toHaveText('Próxima · 02 · +10');
+      await expect(presentationPlay(page)).toHaveAccessibleName('Ouvir a apresentação');
+      const a1 = await advance(page);
+      expect(a1.status).toBe(200);
+      expect(a1.json.prog).toBe(2);
+      await expect(ptsToast(page, 10).first()).toBeVisible();
+      await atStep(page, 1, 2);
+      // Media stopped on step change.
+      expect(await page.evaluate(() => ((window as any).__media as HTMLMediaElement[]).every((m) => m.paused))).toBe(
+        true,
+      );
+
+      // ---- 2 · song (first pass), synced lyrics, translation toggle
       await expect(dock(page)).toContainText('Música · 1ª passada');
       await expect(dock(page)).toContainText(ep1().songTitle);
       await expect(kicker(page)).toHaveText('Ouça a música até o fim');
@@ -432,97 +550,46 @@ for (const vp of VPS) {
           // timeupdate may have advanced one line in the meantime
           await expect(body(page).locator('.dialog-line.on')).toHaveCount(1);
         });
-      const so1 = await apiCall(page, '/api/progress/step-ok', () => endMedia(page).then((m) => log.push(`song:${m}`)));
-      expect(so1.status).toBe(200);
-      expect(so1.req).toEqual({ ep: 1, step: 1 });
-      await expect(kicker(page)).toHaveText('Próxima · 02 · +10');
-      const dashed = body(page).locator('button.card.row', { hasText: 'Próximo: baixar o e-book 1.' });
-      await expect(dashed).toBeVisible();
-      const a1 = await apiCall(page, '/api/progress/advance', () => dashed.click());
-      expect(a1.status).toBe(200);
-      expect(a1.json.prog).toBe(2);
-      await expect(ptsToast(page, 10).first()).toBeVisible();
-      await atStep(page, 1, 2);
-      // Media stopped on step change.
-      expect(await page.evaluate(() => ((window as any).__media as HTMLMediaElement[]).every((m) => m.paused))).toBe(
-        true,
-      );
-
-      // ---- 2 · e-book download
-      await expect(body(page)).toContainText('Temporada 01 · Episódio 01');
-      await expect(body(page)).toContainText(ep1().ebookTitle);
-      await expect(body(page).locator('.pl-inside .pill')).toHaveText([
-        'Diálogo bilíngue',
-        'Take Away',
-        'Exercícios',
-        'Gabarito',
-      ]);
-      await expect(kicker(page)).toHaveText('Baixe o e-book para seguir');
-      const dlP = page.waitForEvent('download', { timeout: 6000 }).catch(() => null);
-      const dl = await apiCall(page, '/api/ebooks/1/download', () =>
-        body(page).getByRole('button', { name: 'Baixar e-book 1' }).click(),
-      );
-      expect(dl.status).toBe(200);
-      log.push(`ebook pdf: ${dl.json.pdf}`);
-      await expect(body(page).locator('.card.gr')).toContainText('E-book baixado.');
-      if (dl.json.pdf) {
-        const d = await dlP;
-        expect(d, 'a real PDF must download when the server has one').not.toBeNull();
-        if (d) log.push(`download: ${d.suggestedFilename()}`);
-        const pr = await page.request.get(dl.json.pdf);
-        expect(pr.status()).toBe(200);
-        expect(pr.headers()['content-type']).toMatch(/pdf/);
-      }
+      const so2 = await apiCall(page, '/api/progress/step-ok', () => endMedia(page).then((m) => log.push(`song:${m}`)));
+      expect(so2.status).toBe(200);
+      expect(so2.req).toEqual({ ep: 1, step: 2 });
       await expect(kicker(page)).toHaveText('Próxima · 03 · +10');
-      await expect(body(page).locator('button.card.row', { hasText: 'Próximo: Intro' })).toBeVisible();
+      await expect(nextBtn(page)).toContainText('Take a Look');
       await advance(page);
       await atStep(page, 1, 3);
 
-      // ---- 3 · intro audio (opens "O episódio")
-      expect(ep1().introAudio).toMatch(/^\/m\//);
-      await expect(kicker(page)).toHaveText('Ouça a abertura até o fim');
-      const card1 = body(page).locator('.now-card');
-      await expect(card1).toContainText('Abertura');
-      await expect(card1).toContainText('Ep. 01');
-      await card1.getByRole('button', { name: 'Ouvir a abertura' }).click();
-      await expect(card1.getByRole('button', { name: 'Pausar a abertura' })).toBeVisible();
-      await expect(card1.locator('#pl-time')).toHaveText(/^\d:\d\d \/ \d:\d\d$/, { timeout: 10_000 });
-      const so3 = await apiCall(page, '/api/progress/step-ok', () =>
-        endMedia(page).then((m) => log.push(`intro:${m}`)),
-      );
-      expect(so3.status).toBe(200);
-      expect(so3.req).toEqual({ ep: 1, step: 3 });
-      await expect(kicker(page)).toHaveText('Próxima · 04 · +10');
-      await expect(card1.getByRole('button', { name: 'Ouvir a abertura' })).toBeVisible();
-      await advance(page);
-      await atStep(page, 1, 4);
-
-      // ---- 4 · Take a Look: video, cast, visual vocab
+      // ---- 3 · Take a Look: "Episódio de hoje", the scene, visual vocab (no cast strip any more)
+      await expect(body(page).locator('.lk-h')).toHaveText('Episódio de hoje');
+      await expect(body(page).locator('.lk-step').last()).toContainText('Assista o vídeo e prepare o coração.');
+      if (ep1().lookAudio) await expect(body(page)).toContainText('1º Ouça o contexto e prepare a mente.');
+      await expect(body(page).locator('.pl-cast')).toHaveCount(0);
       const video = body(page).locator('video');
       await expect(video).toHaveCount(1);
       expect(await video.getAttribute('src')).toMatch(/^\/m\//);
+      await expect(body(page).getByRole('button', { name: 'Assistir à cena' })).toBeVisible();
       await expect(kicker(page)).toHaveText('Assista à cena até o fim');
-      await expect(body(page).locator('.pl-cast .pl-castm')).toHaveCount(ep1().cast.length);
-      await expect(body(page).locator('.pl-cast .pl-castm').first()).toContainText(ep1().cast[0]);
-      await expect(body(page).locator('.grid2 button.card')).toHaveCount(ep1().visual.length);
-      await body(page).locator('.grid2 button.card').first().click();
+      await expect(body(page).locator('.pl-vocab button.card')).toHaveCount(ep1().visual.length);
+      await expect(body(page)).toContainText('Ao seguir para a próxima etapa, estas palavras entram nos seus Cards.');
+      await body(page).locator('.pl-vocab button.card').first().click();
       await expect.poll(async () => (await spoken(page)).map((s) => s.text)).toContain(ep1().visual[0].en);
       await page.evaluate(() => {
         const v = document.querySelector('#pl-scroll video') as HTMLVideoElement;
         v.muted = true;
         void v.play();
       });
-      const so4 = await apiCall(page, '/api/progress/step-ok', () =>
+      // The scene's end completes Take a Look (step 3).
+      const so3 = await apiCall(page, '/api/progress/step-ok', () =>
         endMedia(page, 'VIDEO').then((m) => log.push(`video:${m}`)),
       );
-      expect(so4.status).toBe(200);
-      await expect(kicker(page)).toHaveText('Próxima · 05 · +10');
-      const a4 = await advance(page);
-      expect(a4.json.cardsAdded).toBeGreaterThan(0);
-      await expect(page.locator('.toast', { hasText: /cart(ões novos|ão novo) na Revisão/ }).first()).toBeVisible();
-      await atStep(page, 1, 5);
+      expect(so3.req, 'the scene ends Take a Look: step-ok for step 3').toEqual({ ep: 1, step: 3 });
+      expect(so3.status).toBe(200);
+      await expect(kicker(page)).toHaveText('Próxima · 04 · +10');
+      const a3 = await advance(page);
+      expect(a3.json.cardsAdded).toBeGreaterThan(0);
+      await expect(page.locator('.toast', { hasText: /cart(ões novos|ão novo) nos Cards/ }).first()).toBeVisible();
+      await atStep(page, 1, 4);
 
-      // ---- 5 · Take It In: per-character TTS, speed, play all
+      // ---- 4 · Take It In: per-character TTS, speed, play all
       await expect(kicker(page)).toHaveText('Ouça o diálogo até o fim');
       await expect(dock(page)).toContainText('Ouvir tudo');
       await expect(dock(page).locator('.seg button')).toHaveText(['0,75×', '1×', '1,25×']);
@@ -547,11 +614,13 @@ for (const vp of VPS) {
       await page.evaluate(() => ((window as any).__spoken.length = 0));
       // Play all from the first line.
       await lines.first().click();
-      const so5 = await apiCall(page, '/api/progress/step-ok', async () => {
+      // The dialogue's end completes Take It In (step 4).
+      const so4 = await apiCall(page, '/api/progress/step-ok', async () => {
         await dock(page).getByRole('button', { name: 'Tocar diálogo' }).click();
         await expect(dock(page)).toContainText('Tocando');
       });
-      expect(so5.status).toBe(200);
+      expect(so4.req, 'the dialogue ends Take It In: step-ok for step 4').toEqual({ ep: 1, step: 4 });
+      expect(so4.status).toBe(200);
       const sp = await spoken(page);
       const said = sp.map((s) => s.text);
       const expected = (ep1().dialog as Any[]).filter((d) => !d.stage).map((d) => d.en);
@@ -563,11 +632,11 @@ for (const vp of VPS) {
       const becky = sp.find((s) => s.text === lineOf('Becky'));
       if (zach && becky) expect(zach.pitch, 'per-character voice (pitch) for Zach vs Becky').not.toBe(becky.pitch);
       await expect(dock(page)).toContainText('Ouvir tudo');
-      await expect(kicker(page)).toHaveText('Próxima · 06 · +10');
+      await expect(kicker(page)).toHaveText('Próxima · 05 · +10');
       await advance(page);
-      await atStep(page, 1, 6);
+      await atStep(page, 1, 5);
 
-      // ---- 6 · Take the Mic: no microphone → scripted result, server-recorded
+      // ---- 5 · Take the Mic: no microphone → scripted result, server-recorded
       const nMic = ep1().mic.length;
       await expect(kicker(page)).toHaveText(`Faltam ${nMic} frases para gravar`);
       await expect(dock(page)).toContainText(`Frase 1 de ${nMic} · diga em voz alta`);
@@ -610,12 +679,12 @@ for (const vp of VPS) {
           );
         }
       }
-      await expect(kicker(page)).toHaveText('Próxima · 07 · +10');
+      await expect(kicker(page)).toHaveText('Próxima · 06 · +10');
       await advance(page);
-      await atStep(page, 1, 7);
+      await atStep(page, 1, 6);
 
-      // ---- 7 · Take a Lesson: blocks + pronunciation card
-      await expect(kicker(page)).toHaveText('Próxima · 08 · +10');
+      // ---- 6 · Take a Lesson: blocks + pronunciation card
+      await expect(kicker(page)).toHaveText('Próxima · 07 · +10');
       const pron = body(page).locator('.card.navy');
       await expect(pron).toContainText(ep1().pron.k);
       await expect(pron.locator('.pl-pair')).toHaveCount(ep1().pron.pairs.length);
@@ -623,9 +692,9 @@ for (const vp of VPS) {
       await expect.poll(async () => (await spoken(page)).map((s) => s.text)).toContain(ep1().pron.words[1]);
       expect(await body(page).locator('.card').count()).toBeGreaterThan(2);
       await advance(page);
-      await atStep(page, 1, 8);
+      await atStep(page, 1, 7);
 
-      // ---- 8 · Take Away: sayMark
+      // ---- 7 · Take Away: sayMark
       const rows = body(page).locator('button.listrow.sayrow');
       await expect(rows).toHaveCount(ep1().awayExp.length);
       await expect(rows.first()).not.toHaveClass(/heard/);
@@ -636,11 +705,11 @@ for (const vp of VPS) {
       await expect(pills).toHaveCount(ep1().awayWords.length);
       await pills.nth(2).click();
       await expect(pills.nth(2)).toHaveClass(/heard/);
-      const a8 = await advance(page);
-      log.push(`step8 cardsAdded=${a8.json.cardsAdded}`);
-      await atStep(page, 1, 9);
+      const a7 = await advance(page);
+      log.push(`step7 cardsAdded=${a7.json.cardsAdded}`);
+      await atStep(page, 1, 8);
 
-      // ---- 9 · Take Action: graded by the server
+      // ---- 8 · Take Action: graded by the server
       const items = (ep1().ex as Any[]).flatMap((ex, x) => (ex.items as Any[]).map((it, j) => ({ x, j, it, ex })));
       await expect(kicker(page)).toHaveText(`Faltam ${items.length} respostas`);
       let wrongDone = false;
@@ -692,21 +761,43 @@ for (const vp of VPS) {
       await body(page).getByRole('button', { name: 'Anterior' }).click();
       await expect(body(page).locator('.card.pop .fb')).toBeVisible();
       await body(page).getByRole('button', { name: 'Próxima pergunta' }).click();
-      await expect(kicker(page)).toHaveText('Próxima · 10 · +10');
+      await expect(kicker(page)).toHaveText('Próxima · 09 · +10');
       await advance(page);
-      await atStep(page, 1, 10);
+      await atStep(page, 1, 9);
 
-      // ---- 10 · sing-along → song award → concluir
+      // ---- 9 · sing-along → song award
       await expect(dock(page)).toContainText('Música · cante junto');
       await expect(body(page)).toContainText('Agora é sua vez: cante junto');
       await expect(kicker(page)).toHaveText('Cante a música até o fim');
       await dock(page).getByRole('button', { name: 'Tocar' }).click();
-      const so10 = await apiCall(page, '/api/progress/step-ok', () =>
-        endMedia(page).then((m) => log.push(`song10:${m}`)),
+      const so9 = await apiCall(page, '/api/progress/step-ok', () =>
+        endMedia(page).then((m) => log.push(`song9:${m}`)),
       );
-      expect(so10.status).toBe(200);
-      expect(so10.json.award?.awarded).toBe(true);
-      await expect(ptsToast(page, so10.json.award.points).first()).toBeVisible();
+      expect(so9.status).toBe(200);
+      expect(so9.req).toEqual({ ep: 1, step: 9 });
+      expect(so9.json.award?.awarded).toBe(true);
+      await expect(ptsToast(page, so9.json.award.points).first()).toBeVisible();
+      await expect(kicker(page)).toHaveText('Próxima · 10 · +10');
+      await expect(nextBtn(page)).toContainText('Take the Test');
+      await advance(page);
+      await atStep(page, 1, 10);
+
+      // ---- 10 · Take the Test: six questions, graded by the server → concluir
+      await expect(kicker(page)).toHaveText('Faça o teste até o fim');
+      await expect(nextBtn(page)).toBeDisabled();
+      await expect(body(page).locator('.h2').first()).toHaveText('Teste do episódio');
+      await expect(body(page)).toContainText('0 de 6');
+      await answerTest(page, TEST_PASS);
+      await expect(body(page)).toContainText('6 de 6');
+      const sub = await apiCall(page, '/api/ebooks/1/test/submit', () =>
+        body(page).getByRole('button', { name: 'Entregar o teste' }).click(),
+      );
+      expect(sub.status, 'episode 1 can submit its own test (Take the Test)').toBe(200);
+      expect(sub.json.score).toBe(6);
+      const res = body(page).locator('.card.navy').first();
+      await expect(res).toContainText('Resultado');
+      await expect(res).toContainText('/6 · 100%');
+      await expect(res).toContainText('Acima da nota de corte.');
       await expect(kicker(page)).toHaveText('Última etapa · +40 pontos');
       await expect(nextBtn(page)).toContainText('Concluir episódio');
       const done = await apiCall(page, '/api/progress/episode-done', () => nextBtn(page).click());
@@ -723,7 +814,11 @@ for (const vp of VPS) {
       const avg = (ep1().mic as Any[]).reduce((a, m) => a + m.result, 0) / nMic;
       await expect(page.locator('.stat').first()).toContainText(avg.toFixed(1).replace('.', ','));
       await expect(page.locator('.stat').first()).toContainText('nota média no Take the Mic');
-      await expect(page.locator('.stat').nth(1)).toContainText('cartões na sua Revisão');
+      await expect(page.locator('.stat').nth(1)).toContainText('novos nos seus Cards');
+      // PROD (spec 07 C, spec 05 0018): the episode rating, then the episode's extras.
+      await expect(page.locator('.cc-rate')).toContainText('Como foi este episódio?');
+      await expect(page.locator('.view')).toContainText('Take some extras · opcionais');
+      await expect(page.locator('a[href="#/ebook/1/five"]')).toContainText('Take Five');
       await expect(page.locator('.card', { hasText: 'A seguir' })).toContainText('This Is My Family');
 
       // ---- persistence after reload
@@ -736,7 +831,7 @@ for (const vp of VPS) {
       await expect(sheet.locator('.steprow.done')).toHaveCount(9);
       await expect(sheet.locator('.steprow.locked')).toHaveCount(0);
       await sheet.locator('.steprow', { hasText: 'Take Action' }).click();
-      await atStep(page, 1, 9);
+      await atStep(page, 1, 8);
       await expect(body(page).locator('.card.pop .fb')).toBeVisible(); // answers persisted (first question answered)
       const st = await page.request.get(`${sl.origin}/api/me/state`);
       if (st.ok()) {
@@ -779,22 +874,22 @@ for (const vp of VPS) {
       // Jump to a reached step.
       await head(page).locator('button.stack').click();
       await sheet.locator('.steprow', { hasText: 'Take It In' }).click();
-      await atStep(page, 1, 5);
+      await atStep(page, 1, 4);
       await expect(sheet).toHaveCount(0);
       // Prev
       await page.locator('.player-foot .btn.prev').click();
-      await atStep(page, 1, 4);
+      await atStep(page, 1, 3);
       // Next on a reached step: no gating (prog > step), plain navigation, no server call (as setStep).
-      await expect(kicker(page)).toHaveText('Próxima · 05 · +10');
+      await expect(kicker(page)).toHaveText('Próxima · 04 · +10');
       const nAdv = w.api.filter((x) => x.url.includes('/advance')).length;
       await nextBtn(page).click();
-      await atStep(page, 1, 5);
+      await atStep(page, 1, 4);
       expect(w.api.filter((x) => x.url.includes('/advance')).length).toBe(nAdv);
       if (vp === 'desktop') {
         const aside = page.locator('aside');
-        await aside.locator('.steprow', { hasText: 'e-book' }).first().click();
-        await atStep(page, 1, 2);
-        await expect(body(page).locator('.card.gr')).toContainText('E-book baixado.');
+        await aside.locator('.steprow', { hasText: 'In this episode' }).first().click();
+        await atStep(page, 1, 1);
+        await expect(body(page).locator('.pr-title')).toHaveText('Apresentação do Episódio');
         await aside.getByRole('button', { name: 'Voltar para Hoje' }).click();
         await expect(page).toHaveURL(/#\/inicio$/);
       } else {
@@ -811,7 +906,7 @@ for (const vp of VPS) {
       await page.goto('/#/concluido/999');
       await expect(page).toHaveURL(/#\/trilha$/, { timeout: 15_000 });
       // Title
-      await page.goto('/#/episodio/1/5');
+      await page.goto('/#/episodio/1/4');
       await expect(page).toHaveTitle(/Ep\. 1 · Take It In/);
       await expectClean(page, w);
     });
@@ -820,15 +915,16 @@ for (const vp of VPS) {
       await prepApp(context, `u2-train-${vp}`, { noMic: true });
       const w = watch(page);
       const eps = captureEpisodes(page);
-      await page.goto('/#/episodio/1/6');
-      await atStep(page, 1, 6);
+      await page.goto('/#/episodio/1/5');
+      await atStep(page, 1, 5);
       await expect.poll(() => !!eps.get(1)).toBe(true);
       const E = eps.get(1)!;
       const phraseBtns = body(page).locator('button.card.row');
       // Ana has 3 scores: shown as a neutral check (.pl-recd) in training mode.
       await expect(phraseBtns.filter({ has: page.locator('.pl-recd') })).toHaveCount(3);
       await expect(phraseBtns.filter({ hasText: '/10' })).toHaveCount(0);
-      await expect(kicker(page)).toHaveText(`Faltam ${E.mic.length - 3} frases para gravar`);
+      // Take the Mic (5) is behind Ana (step 6 reached): Next stays open whatever the phrases left.
+      await expect(kicker(page)).toHaveText('Próxima · 06 · +10');
       // Phrase 1 already scored → its feedback card with "Ver nota".
       await expect(dock(page).locator('.fb')).toContainText('Ver nota');
       const r = await apiCall(page, '/api/progress/mic', () => phraseBtns.nth(4).click());
@@ -841,7 +937,7 @@ for (const vp of VPS) {
       await expect(m.locator('.fb .num')).toContainText(`${E.mic[4].result}/10`);
       await m.getByRole('button', { name: 'Fechar' }).click();
       await expect(phraseBtns.filter({ hasText: '/10' })).toHaveCount(4);
-      await expect(kicker(page)).toHaveText(`Faltam ${E.mic.length - 4} frases para gravar`);
+      await expect(dock(page)).toContainText(`Frase 5 de ${E.mic.length}`);
       await expectClean(page, w);
     });
 
@@ -849,9 +945,17 @@ for (const vp of VPS) {
       test.setTimeout(90_000);
       await context.grantPermissions(['microphone'], { origin: sl.origin });
       await prepApp(context, `u2-fakemic-${vp}`);
+      await context.addInitScript({ content: SR_SAYS });
       const w = watch(page);
-      await page.goto('/#/episodio/1/6');
-      await atStep(page, 1, 6);
+      const eps = captureEpisodes(page);
+      await page.goto('/#/episodio/1/5');
+      await atStep(page, 1, 5);
+      await expect.poll(() => !!eps.get(1)).toBe(true);
+      // The take is VOICE_WAV and the recognizer hears the phrase: scored on the client (AI off).
+      const phrase = String(eps.get(1)?.mic[5]?.en ?? '');
+      await page.evaluate((t) => {
+        (window as unknown as { __srText: string }).__srText = t;
+      }, phrase);
       const m = micModal(page);
       const r = await apiCall(page, '/api/progress/mic', async () => {
         await body(page).locator('button.card.row').nth(5).click();
@@ -887,8 +991,8 @@ for (const vp of VPS) {
       );
       const w = watch(page);
       w.ignore.push(/\/api\/progress\/mic/);
-      await page.goto('/#/episodio/1/6');
-      await atStep(page, 1, 6);
+      await page.goto('/#/episodio/1/5');
+      await atStep(page, 1, 5);
       const m = micModal(page);
       const r = await apiCall(page, '/api/progress/mic', async () => {
         await body(page).locator('button.card.row').nth(6).click();
@@ -931,32 +1035,32 @@ for (const vp of VPS) {
       test.setTimeout(150_000);
       await prepApp(context, `u2-synth-${vp}`, { noMic: true });
       const w = watch(page);
+      const eps = captureEpisodes(page);
       await page.goto('/#/episodio/2');
       await expect(head(page)).toContainText('Episódio 2 · etapa 1 de 10', { timeout: 20_000 });
-      // 1 · song (synth)
+      await expect.poll(() => !!eps.get(2)).toBe(true);
+      expect(eps.get(2)!.introAudio ?? null, 'the seed has no presentation audio for episode 2').toBeFalsy();
+      // 1 · In this episode without a recording: the play button runs the 15 s synth jingle.
+      await expect(kicker(page)).toHaveText('Ouça a apresentação até o fim');
+      await presentationPlay(page).click();
+      await expect(body(page).locator('.pr-clock')).toHaveText('vinheta');
+      const so1 = await page.waitForResponse(isApi('/api/progress/step-ok'), { timeout: 25_000 });
+      expect(so1.status()).toBe(200);
+      expect(JSON.parse(so1.request().postData() || '{}')).toEqual({ ep: 2, step: 1 });
+      await expect(kicker(page)).toHaveText('Próxima · 02 · +10');
+      await advance(page);
+      await atStep(page, 2, 2);
+      // 2 · song (synth)
       await expect(dock(page)).toContainText('Sem a gravação desta música');
       const lines = body(page).locator('.dialog-line');
       const n = await lines.count();
       await dock(page).getByRole('button', { name: 'Tocar' }).click();
       await expect(lines.nth(1)).toHaveClass(/\bon\b/, { timeout: 5000 });
       await expect(dock(page).locator('#pl-time')).toHaveText('0:15');
-      const so1 = await page.waitForResponse(isApi('/api/progress/step-ok'), { timeout: n * 2600 + 10_000 });
-      expect(so1.status()).toBe(200);
-      const dashed = body(page).locator('button.card.row', { hasText: 'Próximo: baixar o e-book 1.' });
-      await expect(dashed).toBeVisible();
-      await apiCall(page, '/api/progress/advance', () => dashed.click());
-      await atStep(page, 2, 2);
-      // 2 · e-book 1 (shared with episode 1, already downloaded)
+      const so2 = await page.waitForResponse(isApi('/api/progress/step-ok'), { timeout: n * 2600 + 10_000 });
+      expect(so2.status()).toBe(200);
+      expect(JSON.parse(so2.request().postData() || '{}')).toEqual({ ep: 2, step: 2 });
       await expect(kicker(page)).toHaveText('Próxima · 03 · +10');
-      await advance(page);
-      await atStep(page, 2, 3);
-      // 3 · intro (synth jingle, 15 s)
-      await expect(body(page)).toContainText('A música do episódio abre, marca e fecha a aula.');
-      await body(page).getByRole('button', { name: 'Ouvir a vinheta' }).click();
-      await expect(body(page).locator('.now-card #pl-time')).toHaveCount(0);
-      const so3 = await page.waitForResponse(isApi('/api/progress/step-ok'), { timeout: 25_000 });
-      expect(so3.status()).toBe(200);
-      await expect(kicker(page)).toHaveText('Próxima · 04 · +10');
       await expectClean(page, w);
     });
 
@@ -976,7 +1080,7 @@ for (const vp of VPS) {
         return { status: r.status, body: await r.json().catch(() => null) };
       });
       expect(direct.status).toBe(409);
-      expect(JSON.stringify(direct.body)).toContain('Ouça a música até o fim');
+      expect(JSON.stringify(direct.body)).toContain('Ouça a apresentação até o fim');
       const far = await page.evaluate(async () => {
         const r = await fetch('/api/progress/advance', {
           method: 'POST',
@@ -991,10 +1095,10 @@ for (const vp of VPS) {
         route.fulfill({
           status: 409,
           contentType: 'application/json',
-          body: JSON.stringify({ error: { code: 'gated', message: 'Ouça a música até o fim' } }),
+          body: JSON.stringify({ error: { code: 'gated', message: 'Ouça a apresentação até o fim' } }),
         }),
       );
-      await dock(page).getByRole('button', { name: 'Tocar' }).click();
+      await presentationPlay(page).click();
       await apiCall(page, '/api/progress/step-ok', () => endMedia(page));
       await expect(nextBtn(page)).toBeEnabled();
       await nextBtn(page).click();
@@ -1009,7 +1113,7 @@ for (const vp of VPS) {
       const playing = () => page.evaluate(() => (window as any).__media.some((m: HTMLMediaElement) => !m.paused));
       await page.goto('/#/episodio/1/1');
       await atStep(page, 1, 1);
-      await dock(page).getByRole('button', { name: 'Tocar' }).click();
+      await presentationPlay(page).click();
       await expect.poll(playing).toBe(true);
       await page.locator('.player-head .iconbtn[aria-label="Fechar"]').click();
       await expect(page).toHaveURL(/#\/inicio$/);
@@ -1019,8 +1123,8 @@ for (const vp of VPS) {
       // Back into the player, then leave through the hash (tab bar / sidebar nav / browser back).
       await page.goto('/#/episodio/1/1');
       await atStep(page, 1, 1);
-      await expect(dock(page).locator('.playbtn')).toHaveClass(/navy/);
-      await dock(page).getByRole('button', { name: 'Tocar' }).click();
+      await expect(presentationPlay(page)).toHaveAccessibleName('Ouvir a apresentação');
+      await presentationPlay(page).click();
       await expect.poll(playing).toBe(true);
       await page.evaluate(() => {
         location.hash = '#/trilha';
@@ -1045,52 +1149,12 @@ for (const vp of VPS) {
       const w = watch(page);
       await page.goto('/#/episodio/1/1');
       await atStep(page, 1, 1);
-      await dock(page).getByRole('button', { name: 'Tocar' }).click();
+      await presentationPlay(page).click();
       await expect(
         page.locator('.toast', { hasText: 'O navegador bloqueou o áudio. Toque de novo.' }).first(),
       ).toBeVisible();
-      await expect(dock(page).locator('.playbtn')).toHaveClass(/navy/);
-      await expect(kicker(page)).toHaveText('Ouça a música até o fim');
-      await expectClean(page, w);
-    });
-
-    test(`e-book with a real PDF downloads it (${vp})`, async ({ page, context }) => {
-      await prepApp(context, `u2-pdf-${vp}`, { noMic: true });
-      const w = watch(page);
-      const eps = captureEpisodes(page);
-      await page.goto('/#/episodio/1/2');
-      await atStep(page, 1, 2);
-      await expect.poll(() => !!eps.get(1)).toBe(true);
-      // The local seed has no e-book PDF: answer as production does when R2 has one (any /m/ file).
-      const pdfUrl = eps.get(1)!.introAudio as string;
-      await context.route('**/api/ebooks/1/download', async (route) => {
-        const real = await route.fetch();
-        const j = await real.json();
-        await route.fulfill({
-          status: real.status(),
-          contentType: 'application/json',
-          body: JSON.stringify({ ...j, pdf: pdfUrl }),
-        });
-      });
-      await expect(kicker(page)).toHaveText('Baixe o e-book para seguir');
-      const btn = body(page).getByRole('button', { name: 'Baixar e-book 1' });
-      const [dl] = await Promise.all([page.waitForEvent('download', { timeout: 10_000 }), btn.click()]);
-      expect(dl.suggestedFilename()).toBe('take-it-easy-ebook-01.pdf');
-      await expect(body(page).locator('.card.gr')).toContainText('E-book baixado.');
-      await expect(kicker(page)).toHaveText('Próxima · 03 · +10');
-      await expect(page).toHaveURL(/#\/episodio\/1\/2$/);
-      // Persisted: a reload keeps step 2 unlocked.
-      await page.reload();
-      await atStep(page, 1, 2);
-      await expect(body(page).locator('.card.gr')).toContainText('E-book baixado.');
-      // "Baixar de novo" downloads the file again; "Abrir no app" opens the e-book screen.
-      const [dl2] = await Promise.all([
-        page.waitForEvent('download', { timeout: 10_000 }),
-        body(page).getByRole('button', { name: 'Baixar de novo' }).click(),
-      ]);
-      expect(dl2.suggestedFilename()).toBe('take-it-easy-ebook-01.pdf');
-      await body(page).getByRole('button', { name: 'Abrir no app' }).click();
-      await expect(page).toHaveURL(/#\/ebook\/1$/);
+      await expect(presentationPlay(page)).toHaveAccessibleName('Ouvir a apresentação');
+      await expect(kicker(page)).toHaveText('Ouça a apresentação até o fim');
       await expectClean(page, w);
     });
 
@@ -1099,7 +1163,7 @@ for (const vp of VPS) {
       const w = watch(page);
       await page.goto('/#/episodio/1/1');
       await atStep(page, 1, 1);
-      await dock(page).getByRole('button', { name: 'Tocar' }).click();
+      await presentationPlay(page).click();
       // End the media and click Next immediately, without waiting for step-ok to land.
       await endMedia(page);
       await nextBtn(page).click();
@@ -1111,18 +1175,39 @@ for (const vp of VPS) {
       await expectClean(page, w);
     });
 
-    test(`concluido CTA and "Voltar para Hoje" (${vp})`, async ({ page, context }) => {
+    test(`sing-along, Take the Test result, concluido extras, CTA and "Voltar para Hoje" (${vp})`, async ({
+      page,
+      context,
+    }) => {
       test.setTimeout(90_000);
       await prepApp(context, `u2-done-${vp}`, { noMic: true });
       const w = watch(page);
-      await page.goto('/#/episodio/1/10');
-      await atStep(page, 1, 10);
+      await page.goto('/#/episodio/1/9');
+      await atStep(page, 1, 9);
       await expect(kicker(page)).toHaveText('Cante a música até o fim');
       // Desktop: aside lists all reached steps.
-      if (vp === 'desktop') await expect(page.locator('aside .steprow.done')).toHaveCount(9);
+      if (vp === 'desktop') await expect(page.locator('aside .steprow.done')).toHaveCount(8);
       await dock(page).getByRole('button', { name: 'Tocar' }).click();
-      await apiCall(page, '/api/progress/step-ok', () => endMedia(page));
-      await apiCall(page, '/api/progress/episode-done', () => nextBtn(page).click());
+      const so9 = await apiCall(page, '/api/progress/step-ok', () => endMedia(page));
+      expect(so9.req).toEqual({ ep: 1, step: 9 });
+      await advance(page);
+      await atStep(page, 1, 10);
+      // The test was already submitted: its result shows, and the episode can be finished.
+      await expect(body(page).locator('.card.navy').first()).toContainText('Resultado');
+      await expect(body(page).getByRole('button', { name: 'Refazer o teste' })).toBeVisible();
+      await expect(kicker(page)).toHaveText('Última etapa · +40 pontos');
+      const done = await apiCall(page, '/api/progress/episode-done', () => nextBtn(page).click());
+      expect(done.status).toBe(200);
+      await expect(page).toHaveURL(/#\/concluido\/1$/);
+      // Take some extras: each card opens its extra, whose back button returns to this screen.
+      await expect(page.locator('.view')).toContainText('Take some extras · opcionais');
+      await expect(page.locator('a[href="#/ebook/1/lead"]')).toContainText('Take the Lead');
+      await expect(page.locator('a[href="#/ebook/1/real"]')).toContainText('Take it for Real');
+      await expect(page.locator('.card.soon', { hasText: 'Take It Out' })).toContainText('Em produção');
+      await page.locator('a[href="#/ebook/1/five"]').click();
+      await expect(page).toHaveURL(/#\/ebook\/1\/five$/);
+      await expect(page.locator('.view').last()).toContainText('Episódio 01 · Extra');
+      await page.getByRole('button', { name: 'Voltar' }).first().click();
       await expect(page).toHaveURL(/#\/concluido\/1$/);
       await page
         .getByRole('button', { name: 'Abrir o episódio 2' })
@@ -1155,9 +1240,9 @@ for (const vp of VPS) {
       if (u.length) bad.sheet = u;
       await page.keyboard.press('Escape');
       expect.soft(bad, 'controls without an accessible name').toEqual({});
-      // Keyboard: Tab reaches the Next button with a visible ring.
-      await page.goto('/#/episodio/1/5');
-      await atStep(page, 1, 5);
+      // Keyboard: Tab reaches the Next button with a visible ring (Take It In, step 4).
+      await page.goto('/#/episodio/1/4');
+      await atStep(page, 1, 4);
       let reached = false;
       for (let i = 0; i < 80 && !reached; i++) {
         await page.keyboard.press('Tab');
@@ -1198,8 +1283,8 @@ for (const vp of VPS) {
       expect(direct.status).toBe(409);
       expect(direct.body).toContain('Termine o episódio 1');
       if (inPlayer) {
-        // The episode 2 step 1 (song) has no media in the seed: the synth song, then step-ok is refused.
-        log.push(`song dock: ${await dock(page).textContent()}`);
+        // Episode 2 has no media in the seed: the synth jingle, then step-ok is refused.
+        log.push(`step 1 body: ${await body(page).textContent()}`);
       }
       // Concluído deep link for an episode the learner has not finished.
       await page.goto('/#/concluido/1');
@@ -1246,18 +1331,22 @@ for (const vp of VPS) {
       await page.goto('/#/episodio/1/1');
       await atStep(page, 1, 1);
       await page.keyboard.press('Tab');
-      await check('song: Tradução toggle', '.player-dock button[aria-pressed]');
-      await check('song: play', '.player-dock .playbtn');
+      await check('presentation: play', '.pr-play');
       await check('head: Mapa', '.player-head .iconbtn[aria-label="Mapa"]');
       await check('head: segs bar', '.player-head button.stack');
+      await page.goto('/#/episodio/1/2');
+      await atStep(page, 1, 2);
+      await page.keyboard.press('Tab');
+      await check('song: Tradução toggle', '.player-dock button[aria-pressed]');
+      await check('song: play', '.player-dock .playbtn');
       await check('foot: prev', '.player-foot .btn.prev');
-      await page.goto('/#/episodio/1/4');
-      await atStep(page, 1, 4);
+      await page.goto('/#/episodio/1/3');
+      await atStep(page, 1, 3);
       await page.keyboard.press('Tab');
       await check('look: video play', '.pl-vplay');
       await check('look: vocab card', '.pl-vocab button.card');
-      await page.goto('/#/episodio/1/6');
-      await atStep(page, 1, 6);
+      await page.goto('/#/episodio/1/5');
+      await atStep(page, 1, 5);
       await page.keyboard.press('Tab');
       await check('mic: record', '.player-dock button.mic');
       await check('mic: phrase card', '#pl-scroll button.card.row');
@@ -1387,11 +1476,22 @@ function diff(a: string[], b: string[]): string[] {
   return out;
 }
 
-/** The prototype's route for production steps 1-3 (song, e-book, intro). */
+/**
+ * The prototype's screen for each production step (spec 05 "Step order"): the prototype's order without
+ * its e-book step (3), so 1-2 stay, Take a Look … sing-along are its 4 … 10, and Take the Test is its
+ * e-book test page.
+ */
 const PROTO_ROUTE: Record<string, string> = {
-  'episodio/1/1': 'episodio/1/2',
-  'episodio/1/2': 'episodio/1/3',
-  'episodio/1/3': 'episodio/1/1',
+  'episodio/1/1': 'episodio/1/1',
+  'episodio/1/2': 'episodio/1/2',
+  'episodio/1/3': 'episodio/1/4',
+  'episodio/1/4': 'episodio/1/5',
+  'episodio/1/5': 'episodio/1/6',
+  'episodio/1/6': 'episodio/1/7',
+  'episodio/1/7': 'episodio/1/8',
+  'episodio/1/8': 'episodio/1/9',
+  'episodio/1/9': 'episodio/1/10',
+  'episodio/1/10': 'ebook/1/teste',
 };
 
 test.describe('U2 parity with the prototype', () => {
@@ -1411,17 +1511,18 @@ test.describe('U2 parity with the prototype', () => {
         ['s3', `u2-cmp-a-${vp}`, 'main', 'episodio/1/3'],
         ['s4', `u2-cmp-a-${vp}`, 'main', 'episodio/1/4'],
         ['s5', `u2-cmp-a-${vp}`, 'main', 'episodio/1/5'],
-        ['s6', `u2-cmp-a-${vp}`, 'main', 'episodio/1/6'],
         [
-          's6-sheet',
+          's5-sheet',
           `u2-cmp-a-${vp}`,
           'main',
-          'episodio/1/6',
+          'episodio/1/5',
           async (p) => {
             await p.locator('.player-head .iconbtn[aria-label="Mapa"]').click();
             await p.waitForTimeout(300);
           },
         ],
+        // From Take a Lesson on, the prototype's step is one ahead: a user past it on both sides.
+        ['s6', `u2-cmp-b-${vp}`, 's10', 'episodio/1/6'],
         ['s7', `u2-cmp-b-${vp}`, 's10', 'episodio/1/7'],
         ['s8', `u2-cmp-b-${vp}`, 's10', 'episodio/1/8'],
         ['s9', `u2-cmp-b-${vp}`, 's10', 'episodio/1/9'],
@@ -1458,10 +1559,14 @@ test.describe('U2 parity with the prototype', () => {
             }
             const page = await ctx.newPage();
             const base = side === 'proto' ? proto.url.replace(/\/?$/, '/') : `${sl.origin}/`;
-            // Steps 1-3 are the prototype's 2, 3, 1 (spec 05 "Step order"): compare the same step.
-            await page.goto(`${base}#/${side === 'proto' ? (PROTO_ROUTE[route] ?? route) : route}`);
+            // Compare the same screen (PROTO_ROUTE, spec 05 "Step order").
+            const protoRoute = PROTO_ROUTE[route] ?? route;
+            await page.goto(`${base}#/${side === 'proto' ? protoRoute : route}`);
             const isDone = name.startsWith('concluido');
-            await expect(page.locator(isDone ? '.now-card' : '.player-foot').first()).toBeVisible({
+            const protoEbook = side === 'proto' && protoRoute.startsWith('ebook/');
+            await expect(
+              page.locator(isDone ? '.now-card' : protoEbook ? '.view .card' : '.player-foot').first(),
+            ).toBeVisible({
               timeout: 20_000,
             });
             await page.waitForTimeout(700);
@@ -1471,7 +1576,7 @@ test.describe('U2 parity with the prototype', () => {
               await expect(page.locator('.cc-todo')).toHaveCount(0);
             }
             if (side === 'app' && name === 'concluido-todo') await expect(page.locator('.cc-todo')).toHaveCount(1);
-            const sel = isDone ? '.view' : name === 's6-sheet' ? '.overlay' : vp === 'desktop' ? '.app' : '.view';
+            const sel = isDone ? '.view' : name === 's5-sheet' ? '.overlay' : vp === 'desktop' ? '.app' : '.view';
             sigs[side] = await page.evaluate(signatureFn, sel);
           } finally {
             await ctx.close();
