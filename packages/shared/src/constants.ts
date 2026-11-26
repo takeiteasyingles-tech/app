@@ -219,7 +219,10 @@ export const TTS_ELEVEN = 'elevenlabs';
 
 export const DEFAULT_MODELS = {
   tutor: '@cf/meta/llama-3.3-70b-instruct-fp8-fast',
-  tutorFallback: '@cf/meta/llama-3.1-8b-instruct-fp8',
+  // The one retry when the tutor fails: small and fast (21B MoE, ~3.6B active), JSON-schema
+  // response_format, and another model family than the tutor. It answers in the chat-completions
+  // shape and reasons before it answers; worker-core's aiRunner (services/llm.ts) handles both.
+  tutorFallback: '@cf/openai/gpt-oss-20b',
   asr: '@cf/openai/whisper-large-v3-turbo',
   tts: '@cf/deepgram/aura-1',
   guard: '@cf/meta/llama-guard-3-8b',

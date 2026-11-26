@@ -372,7 +372,7 @@ Model IDs live in `app_settings`, so they can be swapped without a deploy.
 
 | Use | Model |
 |---|---|
-| Tutor + report | `@cf/meta/llama-3.3-70b-instruct-fp8-fast` with JSON schema `response_format`; retry once on `@cf/meta/llama-3.1-8b-instruct-fp8` (the `-fast` variant left the Workers AI catalog) |
+| Tutor + report | `@cf/meta/llama-3.3-70b-instruct-fp8-fast` with JSON schema `response_format`; retry once on `@cf/openai/gpt-oss-20b` (small and fast, JSON schema `response_format`; the Llama 3.1 8B variants left the Workers AI catalog, the last one in Nov 2026). It answers in the chat-completions shape (`choices`) and always reasons first: the runner (`worker-core/services/llm.ts`) maps it to `{response}` and doubles its `max_tokens` |
 | ASR | `@cf/openai/whisper-large-v3-turbo` (`language: en`) |
 | TTS | `@cf/deepgram/aura-1` |
 | Guard | `@cf/meta/llama-guard-3-8b` |
