@@ -302,7 +302,7 @@ describe('POST draft', () => {
     expect(r1.body.items).toHaveLength(3);
     expect(bad.calls.map((c) => c.model)).toEqual([
       '@cf/meta/llama-3.3-70b-instruct-fp8-fast',
-      '@cf/meta/llama-4-scout-17b-16e-instruct',
+      '@cf/openai/gpt-oss-20b',
     ]);
 
     const boom = withAi(editor, async () => {

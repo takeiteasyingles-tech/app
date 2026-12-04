@@ -1,6 +1,8 @@
 // PROD (spec 05 "Paid AI providers"): one runner for every AI call of both Workers, with the
 // Workers AI shape (`run(model, inputs)`): a model id names its provider (AI_MODEL_ID_RE).
-// - "@cf/…" goes to the Workers AI binding, unchanged.
+// - "@cf/…" goes to the Workers AI binding. A chat answer in the OpenAI chat-completions shape
+//   (gpt-oss and other newer models) comes back as {response: text}; reasoning models get room in
+//   max_tokens for their thinking. Anything else passes unchanged.
 // - "anthropic:<id>" goes to the Claude API (official SDK), "openai:<id>" to the OpenAI API (official
 //   SDK), with the keys saved in Configurações → IA (sealed like the ElevenLabs key), else the
 //   ANTHROPIC_API_KEY / OPENAI_API_KEY secrets.
@@ -180,6 +182,29 @@ async function runOpenAI(key: string, model: string, inputs: Record<string, unkn
   }
 }
 
+/**
+ * Workers AI reasoning models (gpt-oss) always think before they answer, and the thinking counts
+ * toward max_tokens: double the budget so a JSON answer is not cut off halfway.
+ */
+const WORKERS_REASONING_RE = /^@cf\/openai\/gpt-oss-/;
+function workersInputs(model: string, inputs: Record<string, unknown>): Record<string, unknown> {
+  const max = Number(inputs.max_tokens);
+  return WORKERS_REASONING_RE.test(model) && max > 0 ? { ...inputs, max_tokens: max * 2 } : inputs;
+}
+
+/**
+ * Newer Workers AI chat models (gpt-oss, Gemma, Granite…) answer {choices: [{message: {content}}]}
+ * with no `response`: callers get {response: text}, as from the other providers. Llama's {response},
+ * ASR's {text} and TTS audio pass unchanged.
+ */
+function workersAnswer(out: unknown): unknown {
+  if (!out || typeof out !== 'object' || 'response' in out) return out;
+  const choices = (out as { choices?: unknown }).choices;
+  if (!Array.isArray(choices)) return out;
+  const content = (choices[0] as { message?: { content?: unknown } } | undefined)?.message?.content;
+  return typeof content === 'string' ? { ...out, response: content } : out;
+}
+
 /** The runner every AI call goes through (see the header). */
 export function aiRunner(env: AiEnv): AiRunner {
   let keys: Promise<ProviderKeys> | null = null;
@@ -197,7 +222,8 @@ export function aiRunner(env: AiEnv): AiRunner {
         return runClaude(await keyFor('anthropic'), model.slice('anthropic:'.length), inputs);
       if (provider === 'openai') return runOpenAI(await keyFor('openai'), model.slice('openai:'.length), inputs);
       const ai = env.AI as unknown as AiRunner;
-      return options === undefined ? ai.run(model, inputs) : ai.run(model, inputs, options);
+      const call = workersInputs(model, inputs);
+      return workersAnswer(options === undefined ? await ai.run(model, call) : await ai.run(model, call, options));
     },
   };
 }

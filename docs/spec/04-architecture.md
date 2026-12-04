@@ -372,7 +372,7 @@ Model IDs live in `app_settings`, so they can be swapped without a deploy.
 
 | Use | Model |
 |---|---|
-| Tutor + report | `@cf/meta/llama-3.3-70b-instruct-fp8-fast` with JSON schema `response_format`; retry once on `@cf/meta/llama-4-scout-17b-16e-instruct` (the Llama 3.1 8B models left the Workers AI catalog) |
+| Tutor + report | `@cf/meta/llama-3.3-70b-instruct-fp8-fast` with JSON schema `response_format`; retry once on `@cf/openai/gpt-oss-20b` (small and fast, JSON schema `response_format`; the Llama 3.1 8B variants left the Workers AI catalog, the last one in Nov 2026). It answers in the chat-completions shape (`choices`) and always reasons first: the runner (`worker-core/services/llm.ts`) maps it to `{response}` and doubles its `max_tokens` |
 | ASR | `@cf/openai/whisper-large-v3-turbo` (`language: en`) |
 | TTS | `@cf/deepgram/aura-1` |
 | Guard | `@cf/meta/llama-guard-3-8b` |
@@ -427,8 +427,7 @@ TTS speaker per assistant: Maggie→asteria, Robert→orion, Becky→luna, Zach�
 - **CSP** (also in `_headers`):
   ```
   default-src 'self'; script-src 'self' https://challenges.cloudflare.com;
-  frame-src https://challenges.cloudflare.com https://assistia-backend.perfectdesigner.workers.dev
-    https://www.youtube-nocookie.com; style-src 'self'; img-src 'self' data: blob:;
+  frame-src https://challenges.cloudflare.com; style-src 'self'; img-src 'self' data: blob:;
   media-src 'self' blob:; font-src 'self'; connect-src 'self'; worker-src 'self';
   manifest-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'
   ```
@@ -469,7 +468,7 @@ TTS speaker per assistant: Maggie→asteria, Robert→orion, Becky→luna, Zach�
   - `/api/me` GET: NetworkFirst with a 3s timeout.
   - `/m/*`: CacheFirst with RangeRequestsPlugin and Expiration (60 entries / 30 days).
   - Offline writes go to an IndexedDB outbox with `Idempotency-Key`, replayed by Background Sync.
-- **Icons:** `genIcons.ts` renders `icon.svg` to 192, 512, maskable 512, apple-touch 180 and favicon 32. Manifest `start_url` is `/app#/inicio` (`/` is the course home, spec 05; the `id` stays `/`).
+- **Icons:** `genIcons.ts` renders `icon.svg` to 192, 512, maskable 512, apple-touch 180 and favicon 32. Manifest `start_url` is `/#/inicio`.
 
 ## 6. Build order
 **F0 (foundation).**

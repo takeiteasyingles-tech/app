@@ -37,6 +37,36 @@ describe('aiRunner', () => {
     expect(run).toHaveBeenCalledWith('@cf/meta/x', { messages: [] });
   });
 
+  it('turns a Workers AI chat-completions answer into {response}', async () => {
+    const content = '{"reply_en":"Hi!"}';
+    const run = vi.fn(async () => ({
+      id: 'chatcmpl-1',
+      object: 'chat.completion',
+      choices: [{ index: 0, finish_reason: 'stop', message: { role: 'assistant', content } }],
+      usage: { prompt_tokens: 1, completion_tokens: 1 },
+    }));
+    const out = await aiRunner({ AI: { run } }).run('@cf/google/x', { messages: [] });
+    expect((out as { response: unknown }).response).toBe(content);
+    // Llama answers both ways now: its own `response` wins, untouched.
+    const both = { response: { a: 1 }, choices: [{ message: { content: 'other' } }] };
+    expect(await aiRunner({ AI: { run: vi.fn(async () => both) } }).run('@cf/meta/x', { messages: [] })).toBe(both);
+    // No text to pull out (a cut-off answer, audio, ASR): unchanged.
+    const empty = { choices: [{ message: { content: null } }] };
+    expect(await aiRunner({ AI: { run: vi.fn(async () => empty) } }).run('@cf/google/x', { messages: [] })).toBe(empty);
+    expect(await aiRunner({ AI: { run: vi.fn(async () => ({ text: 'hi' })) } }).run('@cf/openai/w', {})).toEqual({
+      text: 'hi',
+    });
+  });
+
+  it('doubles max_tokens for the Workers AI reasoning models only', async () => {
+    const run = vi.fn(async (_model: string, _inputs: Record<string, unknown>) => ({ response: '{}' }));
+    const ai = aiRunner({ AI: { run } });
+    await ai.run('@cf/openai/gpt-oss-20b', { messages: [], max_tokens: 700 });
+    await ai.run('@cf/meta/llama-3.3-70b-instruct-fp8-fast', { messages: [], max_tokens: 700 });
+    await ai.run('@cf/openai/gpt-oss-20b', { messages: [] });
+    expect(run.mock.calls.map(([, inputs]) => inputs.max_tokens)).toEqual([1400, 700, undefined]);
+  });
+
   it('refuses a Claude model without a key', async () => {
     const DB = await dbWith({});
     const err = await aiRunner({ AI: { run: vi.fn() }, DB, MEDIA_TOKEN_KEY: MK })

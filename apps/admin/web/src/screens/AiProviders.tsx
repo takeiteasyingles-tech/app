@@ -77,7 +77,7 @@ const CATALOG: Record<Role, readonly Choice[]> = {
             ? { ...c, label: 'Llama 3.3 70B · Workers AI (grátis, não depende de chave)', tag: 'value' }
             : c,
     ),
-    { id: DEFAULT_MODELS.tutorFallback, label: 'Llama 3.1 8B · Workers AI (grátis, mais simples)' },
+    { id: DEFAULT_MODELS.tutorFallback, label: 'gpt-oss 20B · Workers AI (grátis, menor e mais rápido)' },
   ],
   asr: [
     { id: gpt('gpt-transcribe'), label: 'gpt-transcribe · OpenAI (a mais precisa)', tag: 'quality' },

@@ -792,9 +792,18 @@ describe('POST /api/tutor', () => {
   it('uses the fallback model when the first answer breaks the contract', async () => {
     const ai = mockAi((model, inputs) => {
       if (!inputs.response_format) return { response: { safe: true } };
+      // The default fallback (gpt-oss) answers in the chat-completions shape, with no `response`.
       return model === DEFAULT_MODELS.tutor
         ? { response: goodTutorJson({ feedback: { status: 'perfect' } }) }
-        : { response: JSON.stringify(goodTutorJson({ reply_en: 'From fallback.' })) };
+        : {
+            choices: [
+              {
+                index: 0,
+                finish_reason: 'stop',
+                message: { role: 'assistant', content: JSON.stringify(goodTutorJson({ reply_en: 'From fallback.' })) },
+              },
+            ],
+          };
     });
     const env = testEnv({ AI: ai as unknown as Ai });
     const id = await startSession(env, u1);
