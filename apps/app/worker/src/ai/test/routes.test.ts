@@ -1643,8 +1643,7 @@ describe('POST /api/tts', () => {
           JSON.stringify({ extras: { narrator: 'EpisodeExtras002' } }),
         )
         .run();
-      const say = (text: string, ep: number) =>
-        tts(env, u1, { text, voice: 'margaret', ep, role: 'extras:Margaret' });
+      const say = (text: string, ep: number) => tts(env, u1, { text, voice: 'margaret', ep, role: 'extras:Margaret' });
       // Her own extras voice in episode 1; the episode's extras voice in 2; the course's extras voice in 4.
       expect((await say('Oh, hello! Good morning!', 1)).status).toBe(200);
       expect((await say('Oh, hello! Good morning!', 2)).status).toBe(200);

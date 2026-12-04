@@ -1040,7 +1040,9 @@ test.describe('desktop', () => {
     await expect(bar.locator('.mg-modeb.on')).toHaveAttribute('aria-pressed', 'true');
     await bar.getByRole('button', { name: /^Conversa livre/ }).click();
     await expect(bar.getByRole('button', { name: /^Conversa livre/ })).toHaveAttribute('aria-pressed', 'true');
-    await expect(grid.locator('.right .xs').filter({ hasText: 'puxa assunto a partir do que você curte:' })).toBeVisible();
+    await expect(
+      grid.locator('.right .xs').filter({ hasText: 'puxa assunto a partir do que você curte:' }),
+    ).toBeVisible();
     await bar.getByRole('button', { name: /^Missão/ }).click();
     await expect(page.getByText('Escolha a cena')).toBeVisible();
     const how = grid.locator('.right .transcript .card');
