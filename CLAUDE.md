@@ -36,6 +36,10 @@ Other docs: `docs/DEPLOY.md` (production runbook), `docs/MCP.md` (using the admi
   - The R2 bucket is private; media goes out only through `/m/*`.
   - The client bundle carries no secrets and no assistant persona or prompt.
 - **Housekeeping.** Never commit `.env` or `.dev.vars`. Do not create scratch files at the repo root; use `tools/*/out/`, which is git-ignored.
+- **Git: commit straight to `main`, no side branches.** This overrides any default of working in a feature branch or a worktree:
+  - Work on `main` in the repo folder itself. Do not create feature branches or `.claude/worktrees/` worktrees for work here. On 2026-12-03 a deploy from `main` removed from production the unmerged work of `feat/player-ajustes` and two worktrees: parallel branches end up deployed over each other.
+  - Commit to `main` as soon as a piece of work is done and checked; do not leave work uncommitted.
+  - Deploy only from `main`, with everything committed and pushed, and only after `git branch -a --no-merged main` shows no branch holding unmerged work (if one does, merge it into `main` first or ask the user).
 
 ## Workspace layout
 
@@ -77,7 +81,7 @@ Run everything from the repo root (PowerShell 5.1: chain with `;`, not `&&`). Re
 | One workspace | `npm test -w @tie/app`, `npm run typecheck -w @tie/shared`, … |
 | One vitest file | `cd apps/app; npx vitest run hardening` (name filter) |
 | Local dev env | copy `apps/app/.dev.vars.example` → `.dev.vars` (same for `apps/admin`) |
-| Seed local D1/R2 | `npm run seed -- --local` (migrations + content + media + publish) |
+| Seed local D1/R2 | `npm run seed -- --local` (migrations + content + media + publish); migrations only: `npm run db:migrate:local` |
 | Local admin account | `npm run seed:bootstrap-admin -- --local` (prints a `#/convite/<token>` URL) |
 | Dev servers | `npm run dev:app` (:8787) · `npm run dev:admin` (:8788, same persist dir as the app) |
 | Dev with real Workers AI | `$env:CLOUDFLARE_API_TOKEN=…; npm run dev:ai -w @tie/app` |
@@ -99,8 +103,8 @@ Notes:
   - output under `tools/parity/out/slots/slot<N>`.
 
   A slot is reseeded only when the seed inputs change. Admin runs (parity `--app admin`, admin tests) can leave edited or republished content in a slot, and the e2e specs assert seeded content, so run `npm run e2e -- --force-seed` after them. Never use the default dev ports for automated runs.
-- Workers tests run inside workerd (`@cloudflare/vitest-plugin`, with D1 migrations applied) or against a `node:sqlite` D1 stand-in. Each slice has its own `vitest.config.mjs`, listed in `apps/app/vitest.config.ts`.
-- git is not on PATH in this environment. Use GitHub Desktop's: `$env:Path = "$env:LOCALAPPDATA\GitHubDesktop\app-3.6.6\resources\app\git\cmd;$env:Path"`.
+- Workers tests run inside workerd (`@cloudflare/vitest-plugin`, with D1 migrations applied) or against a `node:sqlite` D1 stand-in. Each slice has its own `vitest.config.mjs`, listed in `apps/app/vitest.config.ts`. `packages/worker-core` also runs `test-workerd/` inside workerd against a local D1/R2.
+- git is not on PATH in this environment. Use GitHub Desktop's bundled git; its `app-<version>` folder changes on every update, so pick the newest one: `$gd = (Get-ChildItem "$env:LOCALAPPDATA\GitHubDesktop\app-*" | Sort-Object { [version]($_.Name -replace '^app-') } | Select-Object -Last 1).FullName; $env:Path = "$gd\resources\app\git\cmd;$env:Path"`.
 
 ## Architecture (big picture)
 

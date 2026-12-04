@@ -372,7 +372,7 @@ Model IDs live in `app_settings`, so they can be swapped without a deploy.
 
 | Use | Model |
 |---|---|
-| Tutor + report | `@cf/meta/llama-3.3-70b-instruct-fp8-fast` with JSON schema `response_format`; retry once on `@cf/meta/llama-3.1-8b-instruct-fp8` (the `-fast` variant left the Workers AI catalog) |
+| Tutor + report | `@cf/meta/llama-3.3-70b-instruct-fp8-fast` with JSON schema `response_format`; retry once on `@cf/meta/llama-4-scout-17b-16e-instruct` (the Llama 3.1 8B models left the Workers AI catalog) |
 | ASR | `@cf/openai/whisper-large-v3-turbo` (`language: en`) |
 | TTS | `@cf/deepgram/aura-1` |
 | Guard | `@cf/meta/llama-guard-3-8b` |
@@ -427,7 +427,8 @@ TTS speaker per assistant: Maggie→asteria, Robert→orion, Becky→luna, Zach�
 - **CSP** (also in `_headers`):
   ```
   default-src 'self'; script-src 'self' https://challenges.cloudflare.com;
-  frame-src https://challenges.cloudflare.com; style-src 'self'; img-src 'self' data: blob:;
+  frame-src https://challenges.cloudflare.com https://assistia-backend.perfectdesigner.workers.dev
+    https://www.youtube-nocookie.com; style-src 'self'; img-src 'self' data: blob:;
   media-src 'self' blob:; font-src 'self'; connect-src 'self'; worker-src 'self';
   manifest-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'
   ```

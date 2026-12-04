@@ -219,7 +219,7 @@ export const TTS_ELEVEN = 'elevenlabs';
 
 export const DEFAULT_MODELS = {
   tutor: '@cf/meta/llama-3.3-70b-instruct-fp8-fast',
-  tutorFallback: '@cf/meta/llama-3.1-8b-instruct-fp8',
+  tutorFallback: '@cf/meta/llama-4-scout-17b-16e-instruct',
   asr: '@cf/openai/whisper-large-v3-turbo',
   tts: '@cf/deepgram/aura-1',
   guard: '@cf/meta/llama-guard-3-8b',

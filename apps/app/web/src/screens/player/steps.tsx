@@ -3,6 +3,7 @@
 // Steps 1-3 follow the production order (STEP: song, e-book, intro), not the prototype's.
 import { STEP } from '@tie/shared/constants';
 import { Btn, Icon } from '@tie/ui';
+import { YoutubeFrame } from '@tie/ui/components';
 import { Fragment } from 'preact';
 import { enterVideoFullscreen, exitVideoFullscreen } from '../../core/screen';
 import { Blocks } from '../../ui-blocks/Blocks';
@@ -184,7 +185,13 @@ function Look({ Ep, P, a, tap, homeBg }: StepCtx, onVideoEnd: () => void): StepO
         <div class="lk-step">
           {ctx ? '2º Assista o vídeo e prepare o coração.' : 'Assista o vídeo e prepare o coração.'}
         </div>
-        {Ep.sceneVideo ? (
+        {Ep.sceneYoutube ? (
+          // PROD (spec 05 "Scene video from YouTube"): YouTube's own player, its own play button and
+          // fullscreen; the end it reports completes the step like the file's `ended`.
+          <div class="pl-video pl-yt">
+            <YoutubeFrame id={Ep.sceneYoutube} title={`Cena · ${Ep.title}`} onEnd={onVideoEnd} />
+          </div>
+        ) : Ep.sceneVideo ? (
           // Until the student presses play the scene is a clean poster (its first frame) with one play
           // button in the middle: no native control bar, no caption over the picture and no loading
           // spinner. The native controls appear once it plays.
@@ -583,7 +590,7 @@ function Mic({ Ep, s, P, training, a, tap }: StepCtx): StepOut {
 
 /** Scrolls Take a Lesson to its i-th block (the cards Blocks renders, then the pronunciation card). */
 function toBlock(i: number): void {
-  const cards = document.querySelectorAll<HTMLElement>('.pl-s7 > .card:not(.pl-toc)');
+  const cards = document.querySelectorAll<HTMLElement>('.pl-s6 > .card:not(.pl-toc)');
   cards[i]?.scrollIntoView({ block: 'start', behavior: 'smooth' });
 }
 

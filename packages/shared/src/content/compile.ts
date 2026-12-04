@@ -11,6 +11,7 @@ import { EBOOK_EXTRAS } from '../constants';
 import { mediaUrl } from '../contracts/content';
 import { episodeTestPassScore, pickEpisodeTest } from '../domain/episodeTest';
 import { micSpeaker, type SpeakerLine } from '../domain/micSpeaker';
+import { YOUTUBE_ID_RE } from '../domain/youtube';
 
 /** JSON of a row column, or the fallback (J() reports bad JSON once; this second read stays quiet). */
 function quiet<T>(raw: string | null | undefined, fallback: T): T {
@@ -95,6 +96,8 @@ export interface EpisodeRowDb {
   song_media: Text;
   song_title: Text;
   scene_media: Text;
+  /** 0020: the scene video as a YouTube video id (wins over scene_media). */
+  scene_youtube?: Text;
   /** 0014: Take a Look's context audio. */
   look_media?: Text;
   /** 0016: the lesson's ElevenLabs voices (EpisodeVoices JSON). */
@@ -790,6 +793,9 @@ export async function compileContent(rows: ContentRows, opts: CompileOptions): P
     const eb = e.ebook_num != null ? ebookByNum.get(e.ebook_num) : undefined;
     if (!eb) issues.push({ file, path: 'ebook', message: `published episode ${e.num} has no e-book row` });
     const w = (col: string) => `episodes.${e.num}.${col}`;
+    const youtube = e.scene_youtube || null;
+    if (youtube && !YOUTUBE_ID_RE.test(youtube))
+      issues.push({ file, path: 'sceneYoutube', message: `invalid YouTube video id "${youtube}"` });
     const draft = {
       num: e.num,
       title: e.title,
@@ -803,7 +809,9 @@ export async function compileContent(rows: ContentRows, opts: CompileOptions): P
       introAudio: url(e.intro_media, w('intro_media')),
       songAudio: url(e.song_media, w('song_media')),
       songTitle: str(e.song_title),
-      sceneVideo: url(e.scene_media, w('scene_media')),
+      sceneVideo: youtube ? null : url(e.scene_media, w('scene_media')),
+      // Only when set, so the snapshots of episodes with an uploaded scene stay byte-identical.
+      ...(youtube ? { sceneYoutube: youtube } : {}),
       lookAudio: url(e.look_media, w('look_media')),
       testCount: eb && eb.test_enabled !== 0 ? (questionsByEbook.get(eb.num)?.length ?? 0) : 0,
       sceneImage: url(scenes.episodes[String(e.num)] ?? scenes.default, 'content_blobs.scene_images'),

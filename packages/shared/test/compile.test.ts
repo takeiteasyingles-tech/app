@@ -508,6 +508,22 @@ describe('compileContent', () => {
     expect(e2.ex[0]?.intro).toBe('i');
   });
 
+  it('a YouTube scene ships as sceneYoutube, never as a file (0020)', async () => {
+    const r = rows();
+    (r.episodes[0] as { scene_youtube?: string | null }).scene_youtube = 'dQw4w9WgXcQ';
+    const c = await compileContent(r, { publishedAt: NOW });
+    const e1 = Episode.parse(JSON.parse(c.files['ep/1.json'] as string));
+    expect(e1.sceneYoutube).toBe('dQw4w9WgXcQ');
+    expect(e1.sceneVideo).toBeNull();
+    // Episodes with an uploaded scene keep their bytes (no sceneYoutube key at all).
+    const plain = await compileContent(rows(), { publishedAt: NOW });
+    expect(plain.files['ep/1.json']).not.toContain('sceneYoutube');
+
+    const bad = rows();
+    (bad.episodes[0] as { scene_youtube?: string | null }).scene_youtube = 'not-an-id';
+    await expect(compileContent(bad, { publishedAt: NOW })).rejects.toThrow(ContentCompileError);
+  });
+
   it('e-book test parts follow part_idx and n, with defaults for ep and step', async () => {
     const c = await compileContent(rows(), { publishedAt: NOW });
     const eb = Ebook.parse(JSON.parse(c.files['ebook/1.json'] as string));

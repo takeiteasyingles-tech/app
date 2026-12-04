@@ -95,6 +95,8 @@ interface EpisodeRow {
   status: string;
   ebook_num: number | null;
   scene_media: string | null;
+  /** 0020: the scene as a YouTube video id. */
+  scene_youtube: string | null;
   /** Questions of the episode test when its e-book row has the test on (Take the Test). */
   test_count: number;
 }
@@ -137,6 +139,7 @@ function fromSnapshot(
       num: e.num,
       ebook: e.ebook,
       sceneVideo: e.sceneVideo,
+      sceneYoutube: e.sceneYoutube ?? null,
       testCount: e.testCount ?? 0,
       mic: mic.map((m) => ({ id: m.id })),
       ex: ex.map((x) => ({ items: x.items.map((it) => ({ id: it.id })) })),
@@ -168,6 +171,7 @@ function fromD1(
       // need() reads testDone[ep.ebook] for Take the Test (the episode test lives on its e-book row).
       ebook: row.ebook_num ?? 0,
       sceneVideo: row.scene_media,
+      sceneYoutube: row.scene_youtube ?? null,
       testCount: row.test_count,
       mic: phrases.map((m) => ({ id: m.id })),
       ex,
@@ -190,7 +194,7 @@ export async function loadEpisodeContext(d: LearningDeps, ep: number): Promise<E
   const [eps, phraseRows, itemRows, progress, oks, ebooks, scores, answers, earlierD1, doneRows, tests] = await batch(db, [
     q<EpisodeRow>(
       db,
-      `SELECT e.num, e.status, e.ebook_num, e.scene_media,
+      `SELECT e.num, e.status, e.ebook_num, e.scene_media, e.scene_youtube,
          (SELECT COUNT(*) FROM ebook_test_questions t JOIN ebooks b ON b.num = t.ebook_num
            WHERE t.ebook_num = e.ebook_num AND b.test_enabled != 0) AS test_count
        FROM episodes e WHERE e.num = ?`,

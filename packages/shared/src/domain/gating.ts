@@ -10,6 +10,8 @@ import { stepKey, type TieState } from '../state';
 
 export type GateEpisode = Pick<Episode, 'num' | 'ebook'> & {
   sceneVideo: string | null | undefined;
+  /** PROD (0020): the scene as a YouTube video id; it gates Take a Look like an uploaded video. */
+  sceneYoutube?: string | null;
   mic: readonly { id: string }[];
   ex: readonly { items: readonly { id: string }[] }[];
   /** Questions of the episode test (Take the Test); 0 or absent = no test, the step does not gate. */
@@ -24,7 +26,7 @@ export function need(ep: GateEpisode, s: GateState, step: number): string {
   if (s.epsDone[ep.num] || (s.prog[ep.num] || 1) > step || s.stepOk[stepKey(ep.num, step)]) return '';
   if (step === STEP.INTRO) return 'Ouça a apresentação até o fim';
   if (step === STEP.SONG) return 'Ouça a música até o fim';
-  if (step === STEP.LOOK) return ep.sceneVideo ? 'Assista à cena até o fim' : '';
+  if (step === STEP.LOOK) return ep.sceneVideo || ep.sceneYoutube ? 'Assista à cena até o fim' : '';
   if (step === STEP.DIALOG) return 'Ouça o diálogo até o fim';
   if (step === STEP.MIC) {
     const left = ep.mic.filter((m) => s.scores[m.id] == null).length;

@@ -285,7 +285,7 @@
   line-height: 1;
 }
 /* Step 2's "Próximo" card follows the last lyric closely (it read as a detached band). */
-.pl-s1 > .pl-next {
+.pl-s2 > .pl-next {
   margin-top: -4px;
 }
 /* Step 10's instruction: a quiet callout at the top of the lyrics (it was a small grey line). */
@@ -422,6 +422,15 @@
   object-fit: contain;
   display: block;
   background: var(--navyD);
+}
+/* PROD (spec 05 "Scene video from YouTube"): the YouTube player fills the same 16:9 frame. */
+.pl-yt iframe {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  border: 0;
+  display: block;
 }
 .pl-video video:fullscreen {
   object-fit: contain;
@@ -562,12 +571,12 @@
 }
 /* Every spoken line is its own light card (the active one keeps the blue ring), so the long
    dialogue reads as a list of turns; slightly tighter padding keeps the page shorter. */
-.pl-s5 .dialog-line:not(.stage) {
+.pl-s4 .dialog-line:not(.stage) {
   padding: 10px 14px;
   background: #fff;
   box-shadow: inset 0 0 0 1.5px var(--line);
 }
-.app[data-layout="desktop"] .pl-s5 .dialog-line:not(.stage) {
+.app[data-layout="desktop"] .pl-s4 .dialog-line:not(.stage) {
   padding: 12px 18px;
 }
 /* The dock's speed pills at a readable size ("1×" was tiny). */
@@ -579,20 +588,20 @@
 .pl-scr .player-dock .seg button:not(.on) {
   color: var(--navy);
 }
-.pl-s5 .dialog-line.on:not(.stage) {
+.pl-s4 .dialog-line.on:not(.stage) {
   box-shadow: 0 0 0 2px var(--blue);
 }
-.pl-s5 .dialog-line .who {
+.pl-s4 .dialog-line .who {
   margin-bottom: 2px;
 }
 /* A stage direction: one centred, dashed band (English · Portuguese), clearly apart from the lines. */
-.pl-s5 .dialog-line.stage {
+.pl-s4 .dialog-line.stage {
   margin: 4px 0;
   padding: 9px 14px;
   border: 1.5px dashed #a59c84;
   background: #fff;
 }
-.pl-s5 .dialog-line.stage .en {
+.pl-s4 .dialog-line.stage .en {
   color: var(--navy);
 }
 .pl-stagex {
@@ -610,22 +619,22 @@
   font-size: 0.95rem;
 }
 /* Translations: a dark grey that still reads as secondary (the muted grey was low-contrast). */
-.pl-s5 .dialog-line .pt {
+.pl-s4 .dialog-line .pt {
   color: #3f4759;
 }
 /* Desktop: the translation column's rule only as tall as the translation itself. */
-.pl-s5 .grid > .pt {
+.pl-s4 .grid > .pt {
   align-self: start;
   border-left: 1.5px solid var(--line);
   padding-left: 16px;
 }
-.pl-s5 .dialog-line .grid {
+.pl-s4 .dialog-line .grid {
   gap: 18px;
 }
-.pl-s5 .dialog-line.on .pt {
+.pl-s4 .dialog-line.on .pt {
   color: var(--ink);
 }
-.pl-s5 .dialog-line.stage .pt {
+.pl-s4 .dialog-line.stage .pt {
   color: #3f4759;
 }
 
@@ -908,14 +917,14 @@
   background: #fff;
 }
 /* Each block reads as its own section: its orange label and more air between the cards. */
-.pl-s7 > .card {
+.pl-s6 > .card {
   scroll-margin-top: 12px;
 }
-.pl-s7 > .card + .card {
+.pl-s6 > .card + .card {
   margin-top: 6px;
 }
 /* Phone: a block's numbered label stays on one line ("5 · GOOD MORNING E O RESTO DA GRADE"). */
-.app:not([data-layout="desktop"]) .pl-s7 > .card:not(.pl-toc) > .lbl.or:first-child {
+.app:not([data-layout="desktop"]) .pl-s6 > .card:not(.pl-toc) > .lbl.or:first-child {
   font-size: 0.72rem;
   letter-spacing: 0.04em;
 }
@@ -923,16 +932,16 @@
    type was dense and faint). */
 /* The example boxes: a pale blue tint with a fine ring, so they never read as holes to the cream
    page (they shared its tint). The inline cream background is the shared Blocks markup's. */
-.pl-s7 > .card:not(.pl-toc) .stack > .stack {
+.pl-s6 > .card:not(.pl-toc) .stack > .stack {
   background: #f3f6fc !important;
   box-shadow: inset 0 0 0 1.5px rgba(42, 111, 245, 0.14);
 }
-.pl-s7 > .card:not(.pl-toc) .stack > .stack .sm {
+.pl-s6 > .card:not(.pl-toc) .stack > .stack .sm {
   font-size: 0.95rem;
   line-height: 1.45;
   color: #3f4759;
 }
-.pl-s7 > .card:not(.pl-toc) .stack > .stack .pt {
+.pl-s6 > .card:not(.pl-toc) .stack > .stack .pt {
   font-size: 1rem;
   line-height: 1.45;
   color: #3f4759;
@@ -996,11 +1005,11 @@
 
 /* ---------- 8 · Take Away ---------- */
 
-.pl-s8 .sayico {
+.pl-s7 .sayico {
   background: var(--blueT);
   color: var(--blue);
 }
-.pl-s8 .sayrow.heard .sayico {
+.pl-s7 .sayrow.heard .sayico {
   background: var(--blue);
   color: #fff;
 }
@@ -1010,7 +1019,7 @@
   gap: 1px;
   min-width: 0;
 }
-.pl-s8 .listrow .pl-exp .pt {
+.pl-s7 .listrow .pl-exp .pt {
   color: #3f4759;
 }
 /* Phone: English and its translation on one line when they fit (wrapping as a pair otherwise). */
@@ -1036,7 +1045,7 @@
   flex-direction: column;
   gap: 1px;
 }
-.pl-s8 .listrow {
+.pl-s7 .listrow {
   padding: 10px 0;
 }
 /* Desktop: one row per expression, English · translation · note in three aligned columns under a
@@ -1104,7 +1113,7 @@
   font-size: 1.02rem;
 }
 /* The question: a touch larger than body text, in the same scale as the exercise title. */
-.pl-s9 .h2.pl-q {
+.pl-s8 .h2.pl-q {
   font-size: 1.2rem;
   line-height: 1.35;
 }
@@ -1169,7 +1178,7 @@
 .app[data-layout="desktop"] .pl-exlist {
   grid-template-columns: repeat(2, minmax(0, 1fr));
 }
-.pl-s9 .pl-exlist .card {
+.pl-s8 .pl-exlist .card {
   display: flex;
   align-items: center;
   gap: 12px;

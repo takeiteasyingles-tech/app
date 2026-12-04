@@ -377,7 +377,8 @@ function PlayerView({ Ep, cat, step }: { Ep: Episode; cat: Catalog; step: number
     if (P.dead || tk !== P.tk) return;
     const len = Ep.dialog.length;
     if (!P.playing || i >= len) {
-      if (P.playing && i >= len) mark(5);
+      // The whole dialogue was heard: Take It In is done (STEP.DIALOG, 4 since 0013; it said 5).
+      if (P.playing && i >= len) mark(STEP.DIALOG);
       P.playing = false;
       re();
       return;
@@ -761,7 +762,8 @@ function PlayerView({ Ep, cat, step }: { Ep: Episode; cat: Catalog; step: number
     tap,
   };
   const part = renderStep(ctx, () => {
-    mark(4);
+    // The scene (file or YouTube) ended: Take a Look is done (STEP.LOOK, 3 since 0013; it said 4).
+    mark(STEP.LOOK);
     re();
   });
 

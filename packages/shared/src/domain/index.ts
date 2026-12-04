@@ -12,3 +12,4 @@ export * from './season';
 export * from './songSync';
 export * from './srs';
 export * from './voices';
+export * from './youtube';

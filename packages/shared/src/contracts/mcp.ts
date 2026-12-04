@@ -128,6 +128,7 @@ export const EPISODE_SECTIONS = [
   'songMedia',
   'songTitle',
   'sceneMedia',
+  'sceneYoutube',
   'lookMedia',
   'sceneNote',
   'dialogTitle',

@@ -322,6 +322,8 @@
 .cc-star {
   position: relative;
   flex: 1 1 0;
+  /* Lets the five stars share a 320px phone row instead of each keeping its 56px label. */
+  min-width: 0;
   display: flex;
   justify-content: center;
 }
@@ -338,6 +340,8 @@
 }
 .cc-star-svg {
   display: block;
+  max-width: 100%;
+  height: auto;
   transition: transform 0.12s ease;
 }
 .cc-star-svg path {

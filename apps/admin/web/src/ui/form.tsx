@@ -10,6 +10,7 @@ import { Icon } from './icons';
 import { Area, Field, IconButton, Sel, Switch, TextIn } from './kit';
 import { MediaField, type MediaKind } from './media';
 import { type Errors, errorKey } from './validate';
+import { VideoSourceField } from './videoSource';
 
 export type Obj = Record<string, unknown>;
 export type Path = readonly (string | number)[];
@@ -33,7 +34,12 @@ export type Spec =
   | (Base & { t: 'int' | 'num'; min?: number; max?: number; step?: number; ph?: string })
   | (Base & { t: 'bool' })
   | (Base & { t: 'select'; options: readonly (readonly [string, string])[]; num?: boolean })
-  | (Base & { t: 'media'; kind: MediaKind })
+  | (Base & {
+      t: 'media';
+      kind: MediaKind;
+      /** Video fields: the sibling key that holds a YouTube video id instead of a file (VideoSourceField). */
+      yt?: string;
+    })
   | (Base & { t: 'strings'; ph?: string; suggest?: readonly string[] })
   | (Base & { t: 'lines'; rows?: number; ph?: string })
   | (Base & { t: 'color' })
@@ -319,6 +325,24 @@ function FieldView({ spec, parent, path }: { spec: Spec; parent: Obj; path: Path
       );
     }
     case 'media':
+      if (spec.yt) {
+        const ytPath = [...path.slice(0, -1), spec.yt];
+        const ytErr = ctx.errors[pathStr(ytPath)] ?? null;
+        const ytV = parent[spec.yt];
+        return (
+          <Field id={id} label={spec.label} hint={spec.hint} err={err ?? ytErr} opt={optional} wide>
+            <VideoSourceField
+              id={id}
+              media={typeof v === 'string' ? v : null}
+              yt={typeof ytV === 'string' ? ytV : null}
+              err={err}
+              ytErr={ytErr}
+              onMedia={(x) => set(x)}
+              onYt={(x) => ctx.set(ytPath, x)}
+            />
+          </Field>
+        );
+      }
       return (
         <Field id={id} label={spec.label} hint={spec.hint} err={err} opt={optional} wide={spec.wide ?? true}>
           <MediaField

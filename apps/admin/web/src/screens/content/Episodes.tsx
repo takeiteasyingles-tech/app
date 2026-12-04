@@ -49,7 +49,7 @@ const completeness = (e: EpisodeRow): number => {
     e.awayExp.length > 0,
     !!e.done,
     !!e.introMedia,
-    !!e.sceneMedia,
+    !!(e.sceneMedia || e.sceneYoutube),
   ];
   return parts.filter(Boolean).length / parts.length;
 };

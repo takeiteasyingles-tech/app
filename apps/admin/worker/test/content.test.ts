@@ -35,6 +35,44 @@ describe('content CRUD', () => {
     );
   });
 
+  it('takes the scene video as a YouTube link, stored as the id, never together with a file (0020)', async () => {
+    const path = p(C.episodes.update.path, 1);
+    const id = 'dQw4w9WgXcQ';
+    const t0 = Date.now();
+    // Episode 1 has an uploaded scene (m-video): a link alone would leave both set.
+    const both = await editor.client.json(path, { method: 'PUT', json: { sceneYoutube: `https://youtu.be/${id}` } });
+    expect(both.status).toBe(400);
+    expect(both.body.error.details.issues).toContainEqual(
+      expect.objectContaining({ path: 'sceneYoutube', code: 'conflict' }),
+    );
+    const bad = await editor.client.json(path, {
+      method: 'PUT',
+      json: { sceneMedia: null, sceneYoutube: 'https://vimeo.com/123' },
+    });
+    expect(bad.status).toBe(400);
+    expect(bad.body.error.details.issues[0].path).toBe('sceneYoutube');
+
+    const ok = await editor.client.json(path, {
+      method: 'PUT',
+      json: { sceneMedia: null, sceneYoutube: `https://www.youtube.com/watch?v=${id}&t=3s` },
+    });
+    expect(ok.status).toBe(200);
+    expect(ok.body.item).toMatchObject({ sceneMedia: null, sceneYoutube: id });
+    expect(await one('SELECT scene_media, scene_youtube FROM episodes WHERE num=1')).toEqual({
+      scene_media: null,
+      scene_youtube: id,
+    });
+    const audit = await auditRows('content.episodes.update', t0);
+    expect(audit).toHaveLength(1);
+    expect(audit[0]?.diff).toContain(id);
+    // Another field saved alone keeps the link.
+    const rename = await editor.client.json(path, { method: 'PUT', json: { title: 'Meet the Woods' } });
+    expect(rename.body.item.sceneYoutube).toBe(id);
+    // Back to the file.
+    const back = await editor.client.json(path, { method: 'PUT', json: { sceneMedia: 'm-video', sceneYoutube: null } });
+    expect(back.body.item).toMatchObject({ sceneMedia: 'm-video', sceneYoutube: null });
+  });
+
   it('validates test release rules and preserves them when only the book title changes', async () => {
     const path = p(C.ebooks.update.path, 1);
     expect(

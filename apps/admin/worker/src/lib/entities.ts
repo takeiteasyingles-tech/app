@@ -159,6 +159,8 @@ const episodes: Entity = {
     f('songMedia', 'song_media', 'media', ['audio']),
     f('songTitle', 'song_title'),
     f('sceneMedia', 'scene_media', 'media', ['video']),
+    // PROD (migration 0020, spec 05 "Scene video from YouTube"): the scene as a YouTube video id.
+    f('sceneYoutube', 'scene_youtube'),
     f('lookMedia', 'look_media', 'media', ['audio']),
     f('sceneNote', 'scene_note'),
     f('dialogTitle', 'dialog_title'),
@@ -189,10 +191,18 @@ const episodes: Entity = {
     { label: 'avaliações de alunos', sql: 'SELECT COUNT(*) AS n FROM lesson_feedback WHERE episode_num = ?' },
   ],
   check(item) {
+    const issues: Issue[] = [];
     if (item.status === 'published' && item.done == null) {
-      return [{ path: 'done', code: 'required', message: 'Um episódio publicado precisa da tela de conclusão.' }];
+      issues.push({ path: 'done', code: 'required', message: 'Um episódio publicado precisa da tela de conclusão.' });
     }
-    return [];
+    if (item.sceneMedia != null && item.sceneYoutube != null) {
+      issues.push({
+        path: 'sceneYoutube',
+        code: 'conflict',
+        message: 'O vídeo da cena é um arquivo ou um link do YouTube, não os dois.',
+      });
+    }
+    return issues;
   },
 };
 

@@ -236,6 +236,34 @@ test.afterAll(async () => {
 const users = fixtureUsers();
 const userState = (key: string) => users.find((u) => u.key === key)?.state;
 
+/**
+ * The prototype's step for a production step (spec 05 "Step order"): the prototype's e-book step 3 is
+ * gone, so its 4-10 are production's 3-9 (production's last step, Take the Test, has no counterpart).
+ */
+const protoStep = (n: number) => (n >= 3 ? n + 1 : n);
+
+/**
+ * The prototype state that shows what the app shows for `key`: the fixture seeds `prog` into D1 as
+ * production step numbers, so the prototype gets the matching prototype step (same step name).
+ */
+function protoStateAt(key: string) {
+  const st = structuredClone(userState(key)) as { prog?: Record<string, number> };
+  st.prog = Object.fromEntries(Object.entries(st.prog ?? {}).map(([ep, n]) => [ep, protoStep(n)]));
+  return st;
+}
+
+/**
+ * A prototype Hoje text in production's words: the step's number (`step` = production's), "FLIX"
+ * for "EXTRA" (spec 05 "Client adjustments (2026-11-12)") and the now-card's season without its
+ * e-book (the e-book left the course, migration 0013), padded like the episode number.
+ */
+const protoHoje = (t: string, step: number) =>
+  t
+    .replace(`Etapa ${protoStep(step)} de 10`, `Etapa ${step} de 10`)
+    .replace(`${protoStep(step)}/10`, `${step}/10`)
+    .replace(/EXTRA · /g, 'FLIX · ')
+    .replace(/Temporada (\d+) · E-book \d+/, (_, n: string) => `Temporada ${n.padStart(2, '0')}`);
+
 // =====================================================================================
 // Hoje
 // =====================================================================================
@@ -257,8 +285,9 @@ test.describe('Hoje (#/inicio)', () => {
       return col?.firstElementChild?.className ?? '';
     });
     expect(firstKid).toMatch(/gamebar/);
-    // Now-card: ep 1 at step 7
+    // Now-card: ep 1 at step 7 (Take Away since the e-book step left, spec 05 "Step order")
     expect(d.nowCard).toContain('Continue o curso');
+    expect(d.nowCard).toContain('Você está em Take Away');
     expect(d.nowCard).toContain('01');
     expect(d.nowCard).toContain('7/10');
     expect(d.nowCard).toMatch(/Você está em .+ · cerca de 8 min para esta etapa/);
@@ -310,13 +339,13 @@ test.describe('Hoje (#/inicio)', () => {
 
     // ---- compare with the prototype (same state) ----
     const pctx = await browser.newContext({ viewport: { width: 375, height: 812 }, isMobile: true, hasTouch: true });
-    const pp = await protoPage(pctx, userState('ep1-s7'), 'inicio');
+    const pp = await protoPage(pctx, protoStateAt('ep1-s7'), 'inicio');
     const pd = await hojeDigest(pp);
     await pctx.close();
     expect(d.hello).toBe(pd.hello);
-    expect(d.nowCard).toBe(pd.nowCard);
-    expect(d.tasks).toEqual(pd.tasks);
-    expect(d.plan).toBe(pd.plan);
+    expect(d.nowCard).toBe(protoHoje(pd.nowCard, 7));
+    expect(d.tasks).toEqual(pd.tasks.map(([h, c, t]) => [h, c, protoHoje(t ?? '', 7)]));
+    expect(d.plan).toBe(protoHoje(pd.plan, 7));
     expect(d.missions).toBe(pd.missions);
     expect(d.covers).toEqual(pd.covers);
     expect(d.micHref).toBe(pd.micHref);
@@ -428,12 +457,12 @@ test.describe('Hoje (#/inicio)', () => {
       await assertNamedControls(page);
 
       const pctx = await browser.newContext({ viewport: { width: 1440, height: 900 } });
-      const pp = await protoPage(pctx, userState('ep1-s7'), 'inicio');
+      const pp = await protoPage(pctx, protoStateAt('ep1-s7'), 'inicio');
       const pd = await hojeDigest(pp);
       await pctx.close();
       expect(d.covers).toEqual(pd.covers);
-      expect(d.tasks).toEqual(pd.tasks);
-      expect(d.nowCard).toBe(pd.nowCard);
+      expect(d.tasks).toEqual(pd.tasks.map(([h, c, t]) => [h, c, protoHoje(t ?? '', 7)]));
+      expect(d.nowCard).toBe(protoHoje(pd.nowCard, 7));
       expect(d.focus).toBe(pd.focus);
       expect(d.homeGrid).toBe(pd.homeGrid);
     });
@@ -452,7 +481,8 @@ test.describe('Revisão (#/revisao)', () => {
     expect(q0.due).toBeGreaterThan(1);
     await page.goto('/#/revisao');
     const title = page.locator('header.topbar');
-    await expect(title).toContainText('Revisão');
+    // The deck is "Cards" in the UI (spec 05 "Cross-cutting product changes"); the route stays revisao.
+    await expect(title).toContainText('Cards');
     await expect(title).toContainText(`${q0.due} cartões hoje`);
     // tab badge
     await expect(page.locator('nav.tabbar a[href="#/revisao"] .badge')).toHaveText(String(q0.due));
@@ -520,7 +550,7 @@ test.describe('Revisão (#/revisao)', () => {
     if (q0.due - 1 > 1) expect(norm(await flash.locator('.h1').textContent())).not.toBe(en2);
   });
 
-  test('mobile: keyboard (Space flips, 1–4 grade) and empty state "Revisão em dia"', async ({ page }) => {
+  test('mobile: keyboard (Space flips, 1–4 grade) and empty state "Cards em dia"', async ({ page }) => {
     await login(page, 'ana.s8@parity.test');
     await page.goto('/#/revisao');
     const flash = page.locator('button.flash');
@@ -556,14 +586,14 @@ test.describe('Revisão (#/revisao)', () => {
       await page.waitForTimeout(50);
     }
     expect(n).toBeGreaterThan(0);
-    await expect(page.getByText('Revisão em dia.')).toBeVisible();
+    await expect(page.getByText('Cards em dia.')).toBeVisible();
     await expect(page.getByText(/Nenhum cartão para agora\. O próximo volta .+\./)).toBeVisible();
     await expect(page.locator('header.topbar')).toContainText('0 cartões hoje');
     await expect(page.locator('.bar i')).toHaveAttribute('style', /width: ?100%/);
     await expect(page.locator('.card.soft')).toContainText(`Seu baralho tem ${total} cartões.`);
     await expect(page.locator('nav.tabbar a[href="#/revisao"] .badge')).toHaveCount(0);
     await page.reload();
-    await expect(page.getByText('Revisão em dia.')).toBeVisible();
+    await expect(page.getByText('Cards em dia.')).toBeVisible();
     await page
       .getByRole('link', { name: /Ver um Extra/ })
       .or(page.getByRole('button', { name: /Ver um Extra/ }))
@@ -645,6 +675,9 @@ test.describe('Revisão (#/revisao)', () => {
 // Conquistas
 // =====================================================================================
 
+/** The prototype's points table without its "Teste do e-book +50" row (the e-book left the course, 0013). */
+const protoEarn = (t: string) => t.replace(/Teste do e-book\+50$/, '');
+
 async function conquistasDigest(page: Page) {
   return page.evaluate(() => {
     const n = (s: string | null | undefined) => (s ?? '').replace(/\s+/g, ' ').trim();
@@ -696,8 +729,9 @@ test.describe('Conquistas (#/conquistas)', () => {
       });
       expect(look.opacity < 0.9 || (look.bg === 'rgba(0, 0, 0, 0)' && look.badge)).toBe(true);
     }
+    // No "Teste do e-book +50" row: the e-book left the course (spec 05 "Step order", migration 0013).
     expect(d.earn).toBe(
-      'Como ganhar pontosEtapa do episódio+10Episódio inteiro+40Exercício certo+5Pronúncia nota 8++15Fala no Mic+5Conversa inteira+30Extra até o fim+20Cartão revisado+2Missão do dia+15Teste do e-book+50',
+      'Como ganhar pontosEtapa do episódio+10Episódio inteiro+40Exercício certo+5Pronúncia nota 8++15Fala no Mic+5Conversa inteira+30Extra até o fim+20Cartão revisado+2Missão do dia+15',
     );
     await expect(page.locator('.gamebar')).toHaveCount(1);
     await assertNamedControls(page);
@@ -708,7 +742,7 @@ test.describe('Conquistas (#/conquistas)', () => {
     const pd = await conquistasDigest(pp);
     await pctx.close();
     expect(d.medals).toEqual(pd.medals);
-    expect(d.earn).toBe(pd.earn);
+    expect(d.earn).toBe(protoEarn(pd.earn));
     expect(d.missions).toBe(pd.missions);
     expect(d.level.replace(/\d+ pontos/g, 'N pontos')).toBe(pd.level.replace(/\d+ pontos/g, 'N pontos'));
 
@@ -752,7 +786,7 @@ test.describe('Conquistas (#/conquistas)', () => {
       await pctx.close();
       expect(d.medals).toEqual(pd.medals);
       expect(d.medalLbl).toBe(pd.medalLbl);
-      expect(d.earn).toBe(pd.earn);
+      expect(d.earn).toBe(protoEarn(pd.earn));
       expect(ph1).toBe('Conquistas');
     });
   });
@@ -852,6 +886,8 @@ test.describe('cross-screen', () => {
 
   test('mobile: keyboard focus is visible on Hoje links and the Conquistas back button', async ({ page }) => {
     await login(page, 'ana.s7@parity.test');
+    // Tab only once Hoje has rendered (it waits for the catalog), or focus starts in the tab bar.
+    await expect(page.locator('.plan .task').first()).toBeVisible();
     const outlineOf = () =>
       page.evaluate(() => {
         const el = document.activeElement as HTMLElement | null;
@@ -1019,7 +1055,7 @@ test.describe('round 3', () => {
       expect(r.status()).toBe(200);
       const b = (await r.json()) as { award: { newBadges: { id: string }[] } };
       unlocked = b.award.newBadges.some((x) => x.id === 'cards-20');
-      await expect(flash.or(page.getByText('Revisão em dia.'))).toBeVisible();
+      await expect(flash.or(page.getByText('Cards em dia.'))).toBeVisible();
     }
     expect(unlocked, 'cards-20 awarded by the server').toBe(true);
     await expect(page.locator('#fxroot').getByText('Medalha: Memória em dia. 20 cartões revisados.')).toBeVisible({
@@ -1444,7 +1480,7 @@ test.describe('round 6', () => {
     expect(b3.award?.awarded ?? false, 'second award for the same card today').toBe(false);
     await page.waitForTimeout(400);
     await expect(page.locator('#fxroot .pts-toast')).toHaveCount(0);
-    await expect(page.getByText('Revisão em dia.')).toBeVisible();
+    await expect(page.getByText('Cards em dia.')).toBeVisible();
     // +2 per first review of each card, nothing for the replay (whose answer may still carry the
     // "Revisar 5 cartões" mission bonus: that mission is done once nothing is due, as in the prototype).
     expect(total2).toBe(pts0 + 4);
@@ -1650,6 +1686,9 @@ test.describe('round 9', () => {
   }) => {
     // ana.s8: third sign-in in a full run (RL_AUTH 5/60s per ip+email).
     await login(page, 'ana.s8@parity.test');
+    // Hoje renders once the catalog is in: read the greeting row only then.
+    await expect(page.getByRole('heading', { level: 1, name: 'Oi, Ana.' })).toBeVisible();
+    await expect(page.locator('.levelpill').first()).toBeVisible();
     const greet = async (p: Page) =>
       p.evaluate(() => {
         const n = (s: string | null | undefined) => (s ?? '').replace(/\s+/g, ' ').trim();

@@ -103,4 +103,11 @@ describe('need() parity with player.js (index keys → stable ids)', () => {
     expect(need(ep, s, STEP.LOOK)).toBe('');
     expect(need({ ...ep, sceneVideo: '/m/x.mp4' }, s, STEP.LOOK)).toBe('Assista à cena até o fim');
   });
+
+  it('a YouTube scene gates Take a Look like an uploaded video (0020)', () => {
+    const ep = { ...tsEpisode(T.data, 1), sceneVideo: null, sceneYoutube: 'dQw4w9WgXcQ' };
+    const s: Any = { ebooks: {}, epsDone: {}, prog: {}, stepOk: {}, scores: {}, exAns: {} };
+    expect(need(ep, s, STEP.LOOK)).toBe('Assista à cena até o fim');
+    expect(need({ ...ep, sceneYoutube: null }, s, STEP.LOOK)).toBe('');
+  });
 });

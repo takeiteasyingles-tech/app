@@ -598,8 +598,14 @@ for (const vp of VPS) {
       await v.getByRole('button', { name: 'Remover lembrete 5' }).click();
       await expect(remRows).toHaveCount(4);
       await remRows.nth(0).fill('06:45');
-      // wait for the debounced PUT, then reload: resumes on step 6 with the answers
-      await page.waitForTimeout(1500);
+      // wait until the server has the answers (the draft PUTs go out one after another), then reload:
+      // resumes on step 6 with the answers
+      await expect
+        .poll(async () => {
+          const d = (await serverState(page)).draft;
+          return `${d.days.length}|${d.reminders.length}|${d.reminders[0]}`;
+        })
+        .toBe('3|4|06:45');
       await page.reload();
       await expect(page).toHaveURL(/#\/cadastro\/6$/, { timeout: 20_000 });
       await expect(view(page).locator('.days button.on')).toHaveCount(3);
@@ -713,8 +719,8 @@ for (const vp of VPS) {
         await expect(page).toHaveURL(new RegExp(`#\\/cadastro\\/${n + 1}$`));
       }
       await expect(btn(page, /^Pular$/)).toHaveCount(0); // ritmo has no Pular
-      // reload on 6 → still 6 (onbStep persisted)
-      await page.waitForTimeout(800);
+      // reload on 6 → still 6 (onbStep persisted): wait until the queued step saves reach the server
+      await expect.poll(async () => (await serverState(page)).onbStep).toBe(6);
       await page.reload();
       await expect(page).toHaveURL(/#\/cadastro\/6$/, { timeout: 20_000 });
       // signed in, no profile: /#/inicio → resumes the onboarding

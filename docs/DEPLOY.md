@@ -172,7 +172,7 @@ npx wrangler d1 migrations apply tie-db --remote
 cd ../..
 ```
 
-This applies every file in `packages/db/migrations` (`0001…0019`). The admin config points at the same directory, so there is only one migration history. The seed in step 7 also runs this, but applying migrations on their own first shows any SQL error right away.
+This applies every file in `packages/db/migrations` (`0001…0020`). The admin config points at the same directory, so there is only one migration history. The seed in step 7 also runs this, but applying migrations on their own first shows any SQL error right away.
 
 ## 7. Seed content and media (remote)
 

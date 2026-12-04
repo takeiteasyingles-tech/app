@@ -27,6 +27,9 @@ interface ProtoExtra {
 }
 interface ProtoTrack {
   title: string;
+  from?: string;
+  audio?: string;
+  ep?: number;
   lines?: { en: string; pt: string; gap: string }[];
 }
 interface ProtoAlbum {
@@ -35,13 +38,28 @@ interface ProtoAlbum {
   tracks: ProtoTrack[];
 }
 const protoSrc = readFileSync(fileURLToPath(new URL('../../../prototipo/js/data/extras.js', import.meta.url)), 'utf8');
-const W: { TIE: { data?: { EXTRAS: ProtoExtra[]; ALBUMS: ProtoAlbum[] } } } = { TIE: {} };
+const W: {
+  TIE: { data?: { EXTRAS: ProtoExtra[]; ALBUMS: ProtoAlbum[]; EP_GAPS: Record<number, string[]> } };
+} = { TIE: {} };
 new Function('window', 'TIE', protoSrc)(W, W.TIE);
 const EXTRAS = W.TIE.data?.EXTRAS ?? [];
-const ALBUMS = W.TIE.data?.ALBUMS ?? [];
+const EP_GAPS = W.TIE.data?.EP_GAPS ?? {};
+// PROD (spec 05 "Everything inside the episode: albums and media"): the albums are the episodes' songs.
+// A track that points at no episode is left out, and so is an album left without tracks, so the
+// prototype's Synth Nights and Garage Beacon no longer show. The seed publishes episodes 1, 2 and 5,
+// which are exactly the "Músicas da Temporada 1" tracks.
+const ALBUMS = (W.TIE.data?.ALBUMS ?? []).filter((a) => a.tracks.some((t) => t.ep != null));
+const SEASON = ALBUMS.find((a) => a.id === 'season-one') as ProtoAlbum;
+/** Season-one tracks: 0 = Say Hello (the episode recording), 1 and 2 = synthesized backing tracks. */
+const TRACK = SEASON.tracks.map((t) => ({ ...t, gaps: EP_GAPS[t.ep as number] ?? [] }));
 const PT_OF = new Map<string, string>();
 for (const x of EXTRAS) for (const l of x.lines) PT_OF.set(l.en, l.pt);
 const WOODS = EXTRAS.find((x) => x.id === 'woods-and-beans') as ProtoExtra;
+/** Opens a season-one track from the track list (the Faixas panel). */
+const pickTrack = async (page: Page, i: number) => {
+  await page.locator('.x-faixas .line', { hasText: TRACK[i]?.title ?? '' }).click();
+  await expect(page.locator('.card .h2')).toHaveText(TRACK[i]?.title ?? '');
+};
 
 // ---------- harness ----------
 interface Watch {
@@ -400,7 +418,7 @@ test('title page: unlocked actions, vocab TTS, locked premiere, unknown id', asy
 });
 
 // =====================================================================================
-test('watch: subtitles, tappable word → Revisão, controls, finishScene award, persistence', async ({ page }) => {
+test('watch: subtitles, tappable word → Cards, controls, finishScene award, persistence', async ({ page }) => {
   test.setTimeout(120_000);
   const w = await watch(page);
   await signup(page, w);
@@ -440,18 +458,19 @@ test('watch: subtitles, tappable word → Revisão, controls, finishScene award,
   await expect(sheet).toHaveCount(0);
   await sub.locator('.w').first().click();
   await expect(sheet).toBeVisible();
-  const save = sheet.getByRole('button', { name: /Levar para a Revisão · \+3/ });
+  // The review deck is "Cards" in every UI string (spec 05 "Cross-cutting product changes").
+  const save = sheet.getByRole('button', { name: /Levar para os Cards · \+3/ });
   const [cardsRes] = await Promise.all([
     page.waitForResponse((r) => r.url().endsWith('/api/srs/cards') && r.request().method() === 'POST'),
     save.click(),
   ]);
   expect(cardsRes.status()).toBe(200);
-  await expect(page.locator('.toast', { hasText: `Levei para a Revisão: “${WOODS.lines[1]?.en}”` })).toBeVisible();
+  await expect(page.locator('.toast', { hasText: `Levei para os Cards: “${WOODS.lines[1]?.en}”` })).toBeVisible();
   await expect(page.locator('.pts-toast', { hasText: '+3 pontos' })).toBeVisible();
   // Same line again → already there.
   await sub.locator('.w').first().click();
-  await sheet.getByRole('button', { name: /Levar para a Revisão/ }).click();
-  await expect(page.locator('.toast', { hasText: 'Essa fala já está na sua Revisão.' })).toBeVisible();
+  await sheet.getByRole('button', { name: /Levar para os Cards/ }).click();
+  await expect(page.locator('.toast', { hasText: 'Essa fala já está nos seus Cards.' })).toBeVisible();
   // Scrim closes.
   await sub.locator('.w').first().click();
   await page.locator('.overlay .scrim').click({ position: { x: 10, y: 10 } });
@@ -486,7 +505,7 @@ test('watch: subtitles, tappable word → Revisão, controls, finishScene award,
   expect(seenBody.award?.awarded).toBe(true);
   await expect(page.locator('.pts-toast', { hasText: `+${seenBody.award?.points} pontos` })).toBeVisible();
   const end = page.locator('.card.paper', { hasText: 'Fim da cena' });
-  await expect(end.locator('.h2')).toHaveText(`Você viu ${WOODS.lines.length} falas e levou 1 palavra para a Revisão.`);
+  await expect(end.locator('.h2')).toHaveText(`Você viu ${WOODS.lines.length} falas e levou 1 palavra para os Cards.`);
   await expect(end.getByRole('button', { name: /Contar para a Maggie o que aconteceu/ })).toBeVisible();
   await expect(end.getByRole('button', { name: /Desafio com estas falas/ })).toBeVisible();
   await expect(page.locator('.scene .sub')).toHaveCount(0);
@@ -623,26 +642,29 @@ test('música: karaokê (synth), gap mode right/wrong → /api/karaoke/gap, trac
   test.setTimeout(120_000);
   const w = await watch(page);
   await signup(page, w);
-  const album = ALBUMS.find((a) => a.id === 'synth-nights') as ProtoAlbum;
+  // The only album left is the episodes' songs (Synth Nights is gone, spec 05). Its episode 2 and 5
+  // tracks have no recording, so they still play the synthesized backing track.
   await page.goto('/#/extra');
-  await page.locator('.cover', { hasText: album.title }).first().click();
-  await expect(page).toHaveURL(/#\/extra\/musica\/synth-nights$/);
-  await expect(page.locator('.topbar')).toContainText('FLIX · Música · A2');
-  const t0 = album.tracks[0] as ProtoTrack;
-  await expect(page.locator('.card .h2')).toHaveText(t0.title);
-  await expect(page.locator('.card .xs').first()).toHaveText('Original TIE · trilha sintetizada');
-  await expect(page.locator('.lyrics .lyric')).toHaveCount(t0.lines?.length ?? 0);
+  await page.locator('.cover', { hasText: SEASON.title }).first().click();
+  await expect(page).toHaveURL(/#\/extra\/musica\/season-one$/);
+  await expect(page.locator('.topbar')).toContainText('FLIX · Música · A1');
+  await expect(page.locator('.card .h2')).toHaveText(TRACK[0]?.title ?? '');
+  const t1 = TRACK[1] as (typeof TRACK)[number];
+  const t2 = TRACK[2] as (typeof TRACK)[number];
+  await pickTrack(page, 1);
+  await expect(page.locator('.card .xs').first()).toHaveText(`${t1.from} · trilha sintetizada`);
+  await expect(page.locator('.lyrics .lyric')).toHaveCount(t1.gaps.length);
 
   await page.locator('button.chip', { hasText: 'Completar a letra' }).click();
   await expect(page.locator('.fb.tip')).toContainText('Acertos: 0');
   await expect(page.locator('.fb.tip')).toContainText('+5 cada');
-  await expect(page.locator('.lyrics .gap')).toHaveCount(t0.lines?.length ?? 0);
+  await expect(page.locator('.lyrics .gap')).toHaveCount(t1.gaps.length);
 
   await page.getByRole('button', { name: 'Tocar' }).click();
   await expect(page.locator('#ly0')).toHaveClass(/on/);
   const opts0 = page.locator('#ly0 .chips .chip');
   await expect(opts0).toHaveCount(3);
-  const right0 = t0.lines?.[0]?.gap ?? '';
+  const right0 = t1.gaps[0] ?? '';
   const [gapRes] = await Promise.all([
     page.waitForResponse((r) => r.url().endsWith('/api/karaoke/gap')),
     opts0.filter({ hasText: new RegExp(`^${right0}$`) }).click(),
@@ -655,7 +677,7 @@ test('música: karaokê (synth), gap mode right/wrong → /api/karaoke/gap, trac
 
   // Next verse: wrong pick → toast + soft, no award.
   await expect(page.locator('#ly1')).toHaveClass(/on/, { timeout: 10_000 });
-  const right1 = t0.lines?.[1]?.gap ?? '';
+  const right1 = t1.gaps[1] ?? '';
   const wrong = page
     .locator('#ly1 .chips .chip')
     .filter({ hasNotText: new RegExp(`^${right1}$`) })
@@ -671,17 +693,17 @@ test('música: karaokê (synth), gap mode right/wrong → /api/karaoke/gap, trac
 
   // Pause, tracks
   await page.getByRole('button', { name: 'Tocar' }).click();
-  const t1 = album.tracks[1] as ProtoTrack;
   await page.getByRole('button', { name: 'Próxima' }).click();
-  await expect(page.locator('.card .h2')).toHaveText(t1.title);
-  await expect(page.locator('.stack .line.on .en')).toHaveText(t1.title);
+  await expect(page.locator('.card .h2')).toHaveText(t2.title);
+  await expect(page.locator('.stack .line.on .en')).toHaveText(t2.title);
   await page.getByRole('button', { name: 'Anterior' }).click();
-  await expect(page.locator('.card .h2')).toHaveText(t0.title);
-  await page.locator('.stack .line', { hasText: t1.title }).click();
   await expect(page.locator('.card .h2')).toHaveText(t1.title);
+  await page.locator('.stack .line', { hasText: t2.title }).click();
+  await expect(page.locator('.card .h2')).toHaveText(t2.title);
   expect.soft(await unnamedControls(page), 'unnamed controls on música').toEqual([]);
 
-  // Play the whole (4-line) track with gap mode off → `song` at the end.
+  // Play the whole (4-line) synth track with gap mode off → `song` at the end.
+  expect(t2.gaps.length).toBe(4);
   await page.locator('button.chip', { hasText: 'Completar a letra' }).click();
   await expect(page.locator('.fb.tip')).toHaveCount(0);
   const songP = page.waitForResponse((r) => r.url().endsWith('/api/game/event'), { timeout: 40_000 });
@@ -969,7 +991,7 @@ test('a11y + chrome (mobile): keyboard words, visible focus, no persona in respo
   // Chrome: the prototype renders extraPlay / musica / desafio without the tab bar (no `tabs`).
   const tabbar: Record<string, number> = {};
   tabbar.play = await page.locator('.tabbar').count();
-  await page.goto('/#/extra/musica/synth-nights');
+  await page.goto('/#/extra/musica/season-one');
   await expect(page.locator('.card .h2')).toBeVisible();
   tabbar.musica = await page.locator('.tabbar').count();
   await page.goto('/#/extra/desafio');
@@ -998,7 +1020,7 @@ test('evidence screenshots (mobile)', async ({ page }) => {
     ['catalog', '/#/extra', '#flow-home'],
     ['detail', '/#/extra/woods-and-beans', '.hero-extra'],
     ['play', '/#/extra/woods-and-beans/assistir', '.scene'],
-    ['musica', '/#/extra/musica/synth-nights', '.lyrics'],
+    ['musica', '/#/extra/musica/season-one', '.lyrics'],
     ['desafio', '/#/extra/desafio', '.x-des-grid'],
   ];
   for (const [name, url, sel] of shots) {
@@ -1037,8 +1059,8 @@ test.describe('desktop', () => {
       .click()
       .catch(() => {});
     const sideOnPlay = await page.locator('aside.side').count();
-    await page.goto('/#/extra/musica/garage-beacon');
-    await expect(page.locator('.card .h2')).toHaveText('First Beat');
+    await page.goto('/#/extra/musica/season-one');
+    await expect(page.locator('.card .h2')).toHaveText(TRACK[0]?.title ?? '');
     await expect(page.locator('.x-mus-col').first().locator('.lbl', { hasText: 'Faixas' })).toBeVisible();
     const sideOnMusica = await page.locator('aside.side').count();
     test.info().annotations.push({ type: 'side', description: JSON.stringify({ sideOnPlay, sideOnMusica }) });
@@ -1183,14 +1205,18 @@ test('música: changing track or leaving mid-song stops it (no late song award)'
   test.setTimeout(90_000);
   const w = await watch(page);
   await signup(page, w);
-  await page.goto('/#/extra/musica/synth-nights');
+  // The synthesized tracks of the episode album (episodes 2 and 5): their line timer is what must stop.
+  await page.goto('/#/extra/musica/season-one');
+  await pickTrack(page, 1);
   await page.getByRole('button', { name: 'Tocar' }).click();
   await expect(page.locator('#ly0')).toHaveClass(/on/);
   await page.getByRole('button', { name: 'Próxima' }).click();
+  await expect(page.locator('.card .h2')).toHaveText(TRACK[2]?.title ?? '');
   await expect(page.locator('.lyrics .lyric.on')).toHaveCount(0);
   await page.waitForTimeout(6000);
   await expect(page.locator('.lyrics .lyric.on')).toHaveCount(0);
-  // Play again, then leave: the timer must not keep advancing nor award `song` after leaving.
+  // Play again (a 4-line track, ~20 s), then leave: the timer must not keep advancing nor award
+  // `song` after leaving.
   await page.getByRole('button', { name: 'Tocar' }).click();
   await expect(page.locator('#ly0')).toHaveClass(/on/);
   await page.goto('/#/extra');
@@ -1367,7 +1393,7 @@ test('sign out → another learner in the same tab: EXTRA content is fetched aga
 test.describe('desktop (round 5)', () => {
   test.use({ viewport: { width: 1440, height: 900 }, isMobile: false, hasTouch: false, deviceScaleFactor: 1 });
 
-  test('desktop flows: word → Revisão, scene end award, dub w/o mic, karaoke gap, persistence', async ({ page }) => {
+  test('desktop flows: word → Cards, scene end award, dub w/o mic, karaoke gap, persistence', async ({ page }) => {
     test.setTimeout(150_000);
     const w = await watch(page);
     await signup(page, w);
@@ -1377,15 +1403,15 @@ test.describe('desktop (round 5)', () => {
     await page.goto('/#/extra/woods-and-beans');
     await button(page, /Assistir com legendas/).click();
     await expect(page).toHaveURL(/#\/extra\/woods-and-beans\/assistir$/);
-    // Word → Revisão.
+    // Word → Cards.
     await page.locator('.scene .sub .w').first().click();
     const sheet = page.locator('.overlay .sheet');
     await expect(sheet).toBeVisible();
     const cardP = page.waitForResponse((r) => /\/api\/srs\/cards$/.test(r.url()) && r.request().method() === 'POST');
-    await sheet.getByRole('button', { name: /Levar para a Revisão/ }).click();
+    await sheet.getByRole('button', { name: /Levar para os Cards/ }).click();
     const cardRes = await cardP;
     expect(cardRes.status()).toBeLessThan(300);
-    await expect(page.locator('.toast', { hasText: 'Levei para a Revisão' })).toBeVisible();
+    await expect(page.locator('.toast', { hasText: 'Levei para os Cards' })).toBeVisible();
     // Jump to the last line and step past it: scene end, `extra` award once.
     const last = WOODS.lines.length - 1;
     await page.locator(`#vl${last}`).click();
@@ -1395,7 +1421,7 @@ test.describe('desktop (round 5)', () => {
     expect(seenRes.status()).toBe(200);
     const end = page.locator('.card.paper', { hasText: 'Fim da cena' });
     await expect(end).toBeVisible();
-    await expect(end).toContainText('e levou 1 palavra para a Revisão');
+    await expect(end).toContainText('e levou 1 palavra para os Cards');
     // Dub mode without a microphone (desktop).
     await page.locator('.chip', { hasText: /Dublar o Lucas/ }).click();
     const lucas = WOODS.lines.findIndex((l) => l.who === WOODS.dub);
@@ -1411,7 +1437,8 @@ test.describe('desktop (round 5)', () => {
     await expect(panel.getByRole('button', { name: 'Seguir a cena' })).toBeVisible();
 
     // Karaoke gap on desktop: a right pick posts and counts.
-    await page.goto('/#/extra/musica/synth-nights');
+    await page.goto('/#/extra/musica/season-one');
+    await pickTrack(page, 1);
     await page.locator('.x-gapbtn').click();
     await page.getByRole('button', { name: 'Tocar' }).click();
     await expect(page.locator('#ly0')).toHaveClass(/on/);
@@ -1503,7 +1530,7 @@ const SWEEP_ROUTES: [string, string, string][] = [
   ['detail', '/#/extra/woods-and-beans', '.hero-extra'],
   ['locked', '/#/extra/level-up-zach', '.hero-extra'],
   ['play', '/#/extra/woods-and-beans/assistir?dub=1', '.scene'],
-  ['musica', '/#/extra/musica/synth-nights', '.lyrics'],
+  ['musica', '/#/extra/musica/season-one', '.lyrics'],
   ['desafio', '/#/extra/desafio', '.x-des-grid'],
 ];
 
@@ -1530,7 +1557,8 @@ for (const vp of ['mobile', 'desktop'] as const) {
       await expect(page.locator('#g-fall')).toBeVisible();
       report['desafio-play:unnamed'] = await unnamedControls(page);
       await page.locator('.topbar').getByRole('button', { name: 'Voltar' }).click();
-      await page.goto('/#/extra/musica/synth-nights');
+      await page.goto('/#/extra/musica/season-one');
+      await pickTrack(page, 1);
       await page.locator('.x-gapbtn').click();
       await page.getByRole('button', { name: 'Tocar' }).click();
       await expect(page.locator('#ly0 .chips .chip')).toHaveCount(3);
@@ -1618,14 +1646,14 @@ test('a failed EXTRA write: error toast, no crash, nothing counted; the learner 
       : route.continue(),
   );
   await page.goto('/#/extra/woods-and-beans/assistir');
-  // Word → Revisão fails: no "Levei" toast, nothing counted.
+  // Word → Cards fails: no "Levei" toast, nothing counted.
   await page.locator('.scene .sub .w').first().click();
   await page
     .locator('.overlay .sheet')
-    .getByRole('button', { name: /Levar para a Revisão/ })
+    .getByRole('button', { name: /Levar para os Cards/ })
     .click();
   await expect(page.locator('.toast').first()).toBeVisible();
-  await expect(page.locator('.toast', { hasText: 'Levei para a Revisão' })).toHaveCount(0);
+  await expect(page.locator('.toast', { hasText: 'Levei para os Cards' })).toHaveCount(0);
   // Scene end fails: the end card still shows, no word counted.
   const last = WOODS.lines.length - 1;
   await page.locator(`#vl${last}`).click();

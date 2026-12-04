@@ -1,5 +1,12 @@
-﻿// U3-trilha: functional + parity checks for the Trilha and e-book screens (trilha, ebook/1,
-// ebook/1/five, ebook/1/real, ebook/1/lead, ebook/1/teste) against the real Worker on the e2e slot.
+﻿// U3-trilha: functional + parity checks for the Trilha, the episode's extras and its test, against the
+// real Worker on the e2e slot. Since the e-book left the course (spec 05 "Step order", migrations
+// 0012/0013, docs/EPISODE-MATERIALS.md) there is no #/ebook/1 hub and no #/ebook/1/teste:
+// - trilha: one season at a time (season pills), one card per episode with its materials;
+// - the e-book extras (Take Five, Take the Lead, Take it for Real, Take It Out) are offered on every
+//   done episode's Concluído screen (spec 05 "Take Some Extras at the end of every episode") and open
+//   #/ebook/<the episode's e-book row>/five|real|lead, whose back button returns to that episode's end;
+// - the test is the player's step 10, Take the Test (#/episodio/1/10), with the 6 questions publishing
+//   keeps (spec 05 "Take the Test: six questions").
 // Each test gets its own D1 user (cloned from the parity fixture's Ana), created once in beforeAll
 // through the parity fixture machinery, and signs in with that user's session cookie.
 // The "parity" tests drive the same steps in the prototype (served from prototipo/, read-only) and
@@ -38,16 +45,14 @@ test.use({ trace: 'off' });
 
 type Kind = 'main' | 'done';
 const USERS: { key: string; kind: Kind }[] = [];
-// The e-book test's endpoints answer 409 `gated` until every episode of the e-book is done (spec 06
-// "E-book test endpoints ignore the trilha unlock"; the prototype only links the test from the
-// unlocked extras node and episode 2's Concluído), so the users that save or submit test answers
-// have episodes 1 and 2 done ('done').
+// 'main' is Ana as the fixture has her (episode 1 at step 6). 'done' has episodes 1 and 2 done (step 10
+// reached): the Concluído screen offers the extras only once the episode is done, and the users that
+// save or submit test answers open episode 1's Take the Test step.
 for (const vp of VPS) {
-  for (const t of ['trilha', 'ebook', 'parts', 'lead', 'cmp-main', 'cmp-lead']) {
+  for (const t of ['trilha', 'parts', 'lead', 'cmp-main', 'cmp-lead']) {
     USERS.push({ key: `u3-${t}-${vp}`, kind: 'main' });
   }
-  for (const t of ['done', 'cmp-done', 'teste', 'a11y', 'cmp-teste'])
-    USERS.push({ key: `u3-${t}-${vp}`, kind: 'done' });
+  for (const t of ['done', 'extras', 'cmp-done', 'teste', 'a11y']) USERS.push({ key: `u3-${t}-${vp}`, kind: 'done' });
 }
 USERS.push({ key: 'u3-race-mobile', kind: 'done' });
 USERS.push({ key: 'u3-pts-mobile', kind: 'main' });
@@ -159,6 +164,22 @@ async function expectClean(page: Page, w: Watch): Promise<void> {
 }
 
 const view = (page: Page) => page.locator('.view').last();
+/** Episode 1's Take the Test step (step 10; its questions live on e-book row 1). */
+const TEST_URL = '/#/episodio/1/10';
+/**
+ * The questions published for episode 1's test: of e-book 1's 20, the ones about episode 1, one part at a
+ * time (A 1, B 9, C 14, D 18, then A 7, B 10), in test order (`pickEpisodeTest`, 05 "six questions").
+ */
+const TEST_QS = [1, 7, 9, 10, 14, 18] as const;
+const TEST_SIZE = TEST_QS.length;
+/** The slice's screens, for a user with episode 1 done (its Concluído screen then offers the extras). */
+const SCREENS = ['trilha', 'concluido/1', 'ebook/1/five', 'ebook/1/real', 'ebook/1/lead', 'episodio/1/10'];
+/** The test's sticky progress row ("n de 6 respondidas"). */
+const progressOf = (page: Page) =>
+  view(page)
+    .locator('.row')
+    .filter({ has: page.locator('.bar.grow') })
+    .first();
 const spoken = (page: Page) => page.evaluate(() => (window as any).__spoken as { text: string; rate: number }[]);
 
 /** Buttons/links inside .view (and the topbar) without an accessible name. */
@@ -215,76 +236,86 @@ for (const vp of VPS) {
       deviceScaleFactor: VIEWPORTS[vp].deviceScaleFactor,
     });
 
-    test(`trilha: season header, chapters, nodes (${vp})`, async ({ page, context }) => {
+    test(`trilha: season pills, progress, one card per episode (${vp})`, async ({ page, context }) => {
       await prepApp(context, `u3-trilha-${vp}`);
       const w = watch(page);
       await page.goto('/#/trilha');
       const v = view(page);
-      await expect(v.locator('.trail')).toBeVisible({ timeout: 20_000 });
+      await expect(v.locator('.trail').first()).toBeVisible({ timeout: 20_000 });
+      const title = vp === 'mobile' ? page.locator('.topbar') : v.locator('h1.h1');
       if (vp === 'mobile') {
         await expect(page.locator('.topbar')).toContainText('Temporada 1');
         await expect(page.locator('.topbar')).toContainText('Arrival');
         await expect(page.locator('.tabbar')).toBeVisible();
       } else {
         await expect(v.locator('h1.h1')).toHaveText('Arrival');
-        await expect(v).toContainText('Temporada 1 · A1 · 20 episódios');
+        await expect(v.locator('.lbl').first()).toHaveText('Temporada 1');
         await expect(page.locator('aside.side')).toBeVisible();
         await expect(page.locator('.tabbar')).toHaveCount(0);
       }
-      await expect(v).toContainText('0 de 20');
-      await expect(v).toContainText('A família, a viagem de Robert ao Brasil');
-      // production extra (05 "U3 · Trilha"): one bar segment per episode; the current one is an empty
-      // ringed segment, never partly filled, and no separate "Agora" strip (the current card says it).
-      const sbar = v.locator('.seasonbar[role="progressbar"]');
+      // the season card: the 8 seasons as pills (the current one pressed), the progress and the synopsis
+      const seasons = v.locator('nav[aria-label="Temporadas"] button.pill');
+      await expect(seasons).toHaveText([
+        '1 · Arrival',
+        '2 · Settling In',
+        '3 · Behind the Counter',
+        '4 · First Customers',
+        '5 · The Deal',
+        '6 · Under Pressure',
+        '7 · Going Big',
+        '8 · Full Circle',
+      ]);
+      await expect(seasons.first()).toHaveAttribute('aria-pressed', 'true');
+      await expect(seasons.first()).toHaveClass(/navy/);
+      await expect(v.locator('nav[aria-label="Temporadas"] button.pill.navy')).toHaveCount(1);
+      await expect(v).toContainText('0 de 20 episódios concluídos');
+      const sbar = v.locator('.bar[role="progressbar"]');
       await expect(sbar).toHaveAttribute('aria-valuenow', '0');
       await expect(sbar).toHaveAttribute('aria-valuemax', '20');
-      await expect(sbar.locator(':scope > span')).toHaveCount(20);
-      await expect(sbar.locator(':scope > span.now')).toHaveCount(1);
-      await expect(sbar.locator(':scope > span').first()).toHaveClass('now');
-      await expect(sbar.locator(':scope > span.now i')).toHaveCount(0);
-      await expect(v.locator('a.sm', { hasText: /^Agora:/ })).toHaveCount(0);
-      // <details> with the 8 seasons
-      const det = v.locator('details');
-      await expect(det.locator('summary')).toHaveText('Ver as 8 temporadas');
-      await expect(det).not.toHaveAttribute('open', '');
-      await det.locator('summary').click();
-      await expect(det).toHaveAttribute('open', '');
-      await expect(det.locator('.pill')).toHaveCount(8);
-      await expect(det.locator('.pill.navy')).toHaveCount(1);
-      for (const s of [
-        'Arrival',
-        'Settling In',
-        'Behind the Counter',
-        'First Customers',
-        'The Deal',
-        'Under Pressure',
-        'Going Big',
-        'Full Circle',
-      ])
-        await expect(det).toContainText(s);
-      // 10 chapters, 20 episode nodes, 10 extras nodes
-      await expect(v.locator('.trail .chapter')).toHaveCount(10);
-      await expect(v.locator('.trail .chapter').first()).toHaveText('E-book 1 · Nice to Meet You');
-      await expect(v.locator('.trail .node:not(.aside)')).toHaveCount(20);
-      await expect(v.locator('.trail .node.aside')).toHaveCount(10);
-      // Ana: episode 1 current at step 6, nothing done
+      await expect(v).toContainText('A família, a viagem de Robert ao Brasil');
+      // one card per episode, each with its node and its materials
+      const cards = v.locator('section[aria-label^="Episódio "]');
+      await expect(cards).toHaveCount(20);
+      const nodes = v.locator('.trail .node');
+      await expect(nodes).toHaveCount(20);
+      // Ana: episode 1 current at step 6 (Take a Lesson), nothing done
       const now = v.locator('.trail .node.now');
       await expect(now).toHaveCount(1);
       await expect(now).toHaveAttribute('href', '#/episodio/1');
       await expect(now).toContainText('Good Morning');
-      await expect(now).toContainText('etapa 6 de 10');
+      await expect(now).toContainText('Take a Lesson · etapa 6 de 10');
       await expect(now.locator('.pill.or')).toHaveText('Agora');
-      await expect(now.locator('.segs, .seg').first()).toBeVisible();
+      // its step bar: ten even segments, five done and the current one
+      await expect(now.locator('.segs i')).toHaveCount(10);
+      await expect(now.locator('.segs i.done')).toHaveCount(5);
+      await expect(now.locator('.segs i.now')).toHaveCount(1);
       await expect(v.locator('.trail .node.done')).toHaveCount(0);
-      const ep2 = v.locator('.trail .node:not(.aside)').nth(1);
+      const ep2 = nodes.nth(1);
       await expect(ep2).toHaveClass(/locked/);
+      await expect(ep2).toContainText('This Is My Family');
       await expect(ep2).toContainText('A seguir');
       expect(await ep2.evaluate((e) => e.tagName)).toBe('DIV');
-      const x1 = v.locator('.trail .node.aside').first();
-      await expect(x1).toHaveClass(/locked/);
-      await expect(x1).toContainText('Extras e teste do e-book 1');
-      await expect(x1).toContainText('Liberam com os dois episódios');
-      await expect(v.locator('.trail .node.aside').last()).toContainText('Mais o Season Check');
+      // materials: the extras wait for the episode's end; episodes without extras say so
+      await expect(cards.first()).toContainText('Jornada de 10 etapas · materiais do episódio');
+      await expect(cards.first().locator('span.pill', { hasText: 'Take Some Extras' })).toHaveText(
+        'Take Some Extras · no fim do episódio',
+      );
+      await expect(cards.first().locator('a.pill')).toHaveCount(0);
+      await expect(cards.nth(2)).toContainText('Extra em preparação');
+      // the season test is linked once, from the last episode's card
+      const seasonTest = v.locator('a[href="#/temporada/1/teste"]');
+      await expect(seasonTest).toHaveCount(1);
+      await expect(seasonTest).toHaveText('Avaliação da temporada e certificado');
+      await expect(cards.last().locator('a[href="#/temporada/1/teste"]')).toHaveCount(1);
+      // another season: its pill is pressed, its title shows, its episodes are not there yet
+      await seasons.nth(1).click();
+      await expect(seasons.nth(1)).toHaveAttribute('aria-pressed', 'true');
+      await expect(seasons.first()).toHaveAttribute('aria-pressed', 'false');
+      await expect(title).toContainText('Settling In');
+      await expect(v).toContainText('Os episódios desta temporada estão em preparação.');
+      await expect(v.locator('.trail')).toHaveCount(0);
+      await seasons.first().click();
+      await expect(nodes).toHaveCount(20);
       // a locked node is inert, the current one opens the player
       await ep2.click();
       await expect(page).toHaveURL(/#\/trilha$/);
@@ -293,102 +324,93 @@ for (const vp of VPS) {
       await expectClean(page, w);
     });
 
-    test(`trilha: done episodes and the e-book extras node (${vp})`, async ({ page, context }) => {
+    test(`trilha: done episodes and their extras link (${vp})`, async ({ page, context }) => {
       await prepApp(context, `u3-done-${vp}`);
       const w = watch(page);
       await page.goto('/#/trilha');
       const v = view(page);
-      await expect(v.locator('.trail')).toBeVisible({ timeout: 20_000 });
-      await expect(v).toContainText('2 de 20');
-      const done = v.locator('.trail .node.done:not(.aside)');
+      await expect(v.locator('.trail').first()).toBeVisible({ timeout: 20_000 });
+      await expect(v).toContainText('2 de 20 episódios concluídos');
+      await expect(v.locator('.bar[role="progressbar"]')).toHaveAttribute('aria-valuenow', '2');
+      const done = v.locator('.trail .node.done');
       await expect(done).toHaveCount(2);
       await expect(done.nth(0)).toHaveAttribute('href', '#/episodio/1/1');
       await expect(done.nth(1)).toHaveAttribute('href', '#/episodio/2/1');
       await expect(done.nth(0)).toContainText('Concluído');
       await expect(done.nth(0).locator('.pill.gold')).toHaveText('+40');
-      const x1 = v.locator('a.node.aside.done');
-      await expect(x1).toHaveCount(1);
-      await expect(x1).toHaveAttribute('href', '#/ebook/1');
-      await expect(x1).toContainText('Take Five · Take the Lead · Take it for Real · teste');
-      await expect(x1).not.toContainText('/20');
-      await x1.click();
-      await expect(page).toHaveURL(/#\/ebook\/1$/);
-      await expect(view(page)).toContainText('Os episódios');
-      await expect(view(page)).toContainText('Concluído · abrir de novo');
-      // after a graded attempt the extras node shows the score ("· 20/20")
-      const O = { Origin: new URL(page.url()).origin, 'Content-Type': 'application/json' };
-      const sub = await page.request.post('/api/ebooks/1/test/submit', {
-        data: JSON.stringify({ answers: { 'eb1-t1': 1, 'eb1-t2': 0 } }),
-        headers: O,
-      });
-      expect(sub.status()).toBe(200);
-      const sc = (await sub.json()).score as number;
-      await page.goto('/#/trilha');
-      await page.reload();
-      await expect(view(page).locator('a.node.aside.done')).toContainText(`teste · ${sc}/20`, { timeout: 20_000 });
+      // the next published episode (5) is the current one, not started yet
+      const now = v.locator('.trail .node.now');
+      await expect(now).toHaveAttribute('href', '#/episodio/5');
+      await expect(now).toContainText('Comece por aqui');
+      // a done episode links its extras: its Concluído screen
+      const extras = v.locator('a.pill[href^="#/concluido/"]');
+      await expect(extras).toHaveCount(2);
+      await expect(extras.nth(0)).toHaveAttribute('href', '#/concluido/1');
+      await expect(extras.nth(1)).toHaveAttribute('href', '#/concluido/2');
+      await expect(extras.nth(0)).toHaveText('Take Some Extras');
+      await extras.nth(0).click();
+      await expect(page).toHaveURL(/#\/concluido\/1$/);
+      await expect(view(page)).toContainText('Episódio 01 concluído', { timeout: 20_000 });
+      await expect(view(page)).toContainText('Take some extras · opcionais');
       await expectClean(page, w);
     });
 
-    test(`ebook hub: scope, episodes, extras, test card, teaser (${vp})`, async ({ page, context }) => {
-      await prepApp(context, `u3-ebook-${vp}`);
+    test(`extras on the Concluído screen: cards, Take It Out, back to the episode (${vp})`, async ({
+      page,
+      context,
+    }) => {
+      await prepApp(context, `u3-extras-${vp}`);
       const w = watch(page);
-      await page.goto('/#/ebook/1');
+      await page.goto('/#/concluido/1');
       const v = view(page);
-      const head = vp === 'mobile' ? page.locator('.topbar') : v;
-      await expect(head).toContainText('Temporada 1 · E-book 01');
-      await expect(head).toContainText('Nice to Meet You');
-      if (vp === 'desktop') await expect(v.locator('h1.h1')).toHaveText('Nice to Meet You');
-      await expect(v).toContainText('Lições 1 e 2 · A1', { timeout: 20_000 });
-      await expect(v.locator('.pill').first()).toHaveText('E-book 01');
-      const eps = v.locator('a.card.row');
-      await expect(eps).toHaveCount(2);
-      await expect(eps.nth(0)).toHaveAttribute('href', '#/episodio/1/1');
-      await expect(eps.nth(0)).toContainText('Good Morning');
-      // production extra: where the learner is in episode 1 (Ana is at step 6)
-      await expect(eps.nth(0)).toContainText('Em andamento · etapa 6 de 10');
-      await expect(eps.nth(1)).toContainText('This Is My Family');
-      await expect(eps.nth(1)).toContainText('A fazer');
-      await expect(v).toContainText('Take some extras · opcionais');
-      const grid = v.locator('a[href="#/ebook/1/five"]').locator('xpath=..');
+      await expect(v).toContainText('Episódio 01 concluído', { timeout: 20_000 });
+      await expect(v.locator('.lbl', { hasText: 'Take some extras · opcionais' })).toBeVisible();
+      const five = v.locator('a.card[href="#/ebook/1/five"]');
+      await expect(five).toContainText('Take Five');
+      const grid = five.locator('xpath=..');
       const cols = await grid.evaluate((e) => getComputedStyle(e).gridTemplateColumns.split(' ').length);
       // prototype layout: the 4 extras as cards of one shape, 2 columns on desktop (Take It Out not a link)
       expect(cols).toBe(vp === 'desktop' ? 2 : 1);
-      await expect(v.locator('a[href="#/ebook/1/five"]')).toContainText('5 páginas');
-      await expect(v.locator('a[href="#/ebook/1/lead"]')).toContainText('~4 min');
-      await expect(v.locator('a[href="#/ebook/1/real"]')).toContainText('8 dicas');
+      await expect(five).toContainText('5 páginas');
+      await expect(v.locator('a.card[href="#/ebook/1/lead"]')).toContainText('~4 min');
+      await expect(v.locator('a.card[href="#/ebook/1/real"]')).toContainText('8 dicas');
       const out = v.locator('div.card').filter({ hasText: 'Take It Out' });
       await expect(out).toContainText('Em produção');
       await expect(v.locator('a.card').filter({ hasText: 'Take It Out' })).toHaveCount(0);
-      const test1 = v.locator('.card.navy').filter({ hasText: 'Take the episode test' });
-      // Desktop: "Recomenda, não bloqueia." is its own line (05 "U3 · E-book hub").
-      await expect(test1).toContainText('20 questões sobre as Lições 1 e 2. Nota de corte: 70%, ou 14 acertos.');
-      await expect(test1).toContainText('Recomenda, não bloqueia.');
-      await expect(test1).not.toContainText('Última tentativa');
-      await expect(test1.getByRole('button', { name: 'Fazer o teste · +50 pontos' })).toBeVisible();
-      await expect(v.locator('.card.dash').filter({ hasText: 'Na próxima' })).toContainText('Sunday Lunch');
-      // prototype: tabs:true, nav:'trilha' (the Trilha tab / side item stays lit on the hub)
-      if (vp === 'mobile') await expect(page.locator('.tabbar a.tab.on')).toHaveAttribute('href', '#/trilha');
-      else await expect(page.locator('aside.side')).toBeVisible();
-      // navigation: test button, extras, back
-      await test1.getByRole('button', { name: 'Fazer o teste · +50 pontos' }).click();
-      await expect(page).toHaveURL(/#\/ebook\/1\/teste$/);
+      // an extra opens its part; its back button returns to this episode's end
+      await five.click();
+      await expect(page).toHaveURL(/#\/ebook\/1\/five$/);
+      const head = vp === 'mobile' ? page.locator('.topbar') : view(page);
+      await expect(head).toContainText('Episódio 01 · Extra');
       await page.getByRole('button', { name: 'Voltar' }).click();
-      await expect(page).toHaveURL(/#\/ebook\/1$/);
+      await expect(page).toHaveURL(/#\/concluido\/1$/);
+      // episode 2 offers the extras of its own e-book row, and they lead back to episode 2's end
+      await page.goto('/#/concluido/2');
+      const five2 = view(page).locator('a.card[href$="/five"]');
+      await expect(five2).toHaveCount(1, { timeout: 20_000 });
+      await five2.click();
+      await expect(page).toHaveURL(/#\/ebook\/\d+\/five$/);
+      await expect(head).toContainText('Episódio 02 · Extra');
       await page.getByRole('button', { name: 'Voltar' }).click();
-      await expect(page).toHaveURL(/#\/trilha$/);
+      await expect(page).toHaveURL(/#\/concluido\/2$/);
       await expectClean(page, w);
     });
 
     test(`ebook parts: five and real (${vp})`, async ({ page, context }) => {
       await prepApp(context, `u3-parts-${vp}`);
       const w = watch(page);
-      await page.goto('/#/ebook/1');
-      await view(page).locator('a[href="#/ebook/1/five"]').click();
-      await expect(page).toHaveURL(/#\/ebook\/1\/five$/);
+      // Ana has not finished episode 1: its end screen shows her progress, not the extras yet
+      await page.goto('/#/concluido/1');
+      await expect(view(page)).toContainText('Episódio 01 · em andamento', { timeout: 20_000 });
+      await expect(view(page)).not.toContainText('Take some extras');
+      await page.goto('/#/ebook/1/five');
       const v = view(page);
       const head = vp === 'mobile' ? page.locator('.topbar') : v;
-      await expect(head).toContainText('E-book 01 · Extra');
+      await expect(head).toContainText('Episódio 01 · Extra', { timeout: 20_000 });
       await expect(head).toContainText('Take Five');
+      // the parts keep the tab bar / side nav, with Trilha lit (05 "E-book parts")
+      if (vp === 'mobile') await expect(page.locator('.tabbar a.tab.on')).toHaveAttribute('href', '#/trilha');
+      else await expect(page.locator('aside.side')).toBeVisible();
       await expect(v.locator('p.p-read').first()).toHaveText(
         'Páginas culturais bilíngues. Opcional, mas é aqui que mora o inglês que o livro não ensina.',
       );
@@ -405,12 +427,11 @@ for (const vp of VPS) {
       await idx.nth(4).click();
       await expect(pages.nth(4)).toBeInViewport({ timeout: 5000 });
       await page.getByRole('button', { name: 'Voltar' }).click();
-      await expect(page).toHaveURL(/#\/ebook\/1$/);
-      await view(page).locator('a[href="#/ebook/1/real"]').click();
-      await expect(page).toHaveURL(/#\/ebook\/1\/real$/);
+      await expect(page).toHaveURL(/#\/concluido\/1$/);
+      await page.goto('/#/ebook/1/real');
       const r = view(page);
       const cards = r.locator('.card.stack').filter({ hasText: 'Na rua' });
-      await expect(cards).toHaveCount(8);
+      await expect(cards).toHaveCount(8, { timeout: 20_000 });
       await expect(cards.first()).toContainText('No livro');
       await expect(cards.first()).toContainText('Good, thanks. You?');
       await expect(r).toContainText('Uma observação sobre sotaque');
@@ -485,11 +506,11 @@ for (const vp of VPS) {
       await expect(v).toContainText('5 de 5 falas');
       await expect(end.getByRole('button', { name: 'Fazer ao vivo com a Maggie' })).toBeVisible();
 
-      // ephemeral: leaving and coming back starts over
+      // ephemeral: leaving (back to the episode's end) and coming back starts over
       await page.getByRole('button', { name: 'Voltar' }).click();
-      await expect(page).toHaveURL(/#\/ebook\/1$/);
-      await view(page).locator('a[href="#/ebook/1/lead"]').click();
-      await expect(view(page).locator('.bub')).toHaveCount(1);
+      await expect(page).toHaveURL(/#\/concluido\/1$/);
+      await page.goto('/#/ebook/1/lead');
+      await expect(view(page).locator('.bub')).toHaveCount(1, { timeout: 20_000 });
       await expect(view(page).locator('.card.hi')).toHaveCount(0);
       // finish with a fix again, then reset; a clean run gives the "Nenhum ajuste" card
       for (const i of [2, 0, 0, 0, 0]) {
@@ -508,20 +529,17 @@ for (const vp of VPS) {
       await expectClean(page, w);
     });
 
-    test(`ebook teste: answers persist, server grading, review, redo, pass award (${vp})`, async ({
+    test(`Take the Test (step 10): answers persist, server grading, review, redo, pass award (${vp})`, async ({
       page,
       context,
     }) => {
       test.setTimeout(150_000);
       await prepApp(context, `u3-teste-${vp}`);
       const w = watch(page);
-      await page.goto('/#/ebook/1/teste');
+      await page.goto(TEST_URL);
       const v = view(page);
-      const progress = v
-        .locator('.row')
-        .filter({ has: page.locator('.bar') })
-        .first();
-      await expect(progress).toContainText('0 de 20', { timeout: 20_000 });
+      const progress = progressOf(page);
+      await expect(progress).toContainText(`0 de ${TEST_SIZE}`, { timeout: 20_000 });
       // The progress row sits on a sticky strip (05 "U3 · Teste"): the row or one of its parents sticks.
       expect(
         await progress.evaluate((e) => {
@@ -530,13 +548,15 @@ for (const vp of VPS) {
           return 'static';
         }),
       ).toBe('sticky');
+      // one question per part at least (05 "Take the Test: six questions")
       await expect(v.locator('.lbl.or')).toHaveText([
         'PARTE A · ESCOLHA A ALTERNATIVA CORRETA',
         'PARTE B · COMPLETE',
         'PARTE C · TRADUZA PARA O INGLÊS',
         'PARTE D · PRONÚNCIA',
       ]);
-      await expect(v.locator('input.input')).toHaveCount(9);
+      await expect(v.locator('.card span.num').filter({ hasText: /^\d+$/ })).toHaveText(TEST_QS.map(String));
+      await expect(v.locator('input.input')).toHaveCount(3);
 
       // choice → saved at once
       const save1 = page.waitForResponse((r) => r.url().includes('/api/ebooks/1/test/answers'));
@@ -544,132 +564,97 @@ for (const vp of VPS) {
       expect((await save1).status()).toBe(200);
       await expect(card(page, 1).getByRole('button', { name: 'I’m' })).toHaveClass(/pick/);
       await expect(card(page, 1).getByRole('button', { name: 'I’m' })).toHaveAttribute('aria-pressed', 'true');
-      await expect(progress).toContainText('1 de 20');
+      await expect(progress).toContainText(`1 de ${TEST_SIZE}`);
       // typed → saved after a pause
       const save2 = page.waitForResponse((r) => r.url().includes('/api/ebooks/1/test/answers'));
       await page.locator('#tq9').fill('name');
-      await expect(progress).toContainText('2 de 20');
+      await expect(progress).toContainText(`2 de ${TEST_SIZE}`);
       expect((await save2).status()).toBe(200);
-      // audio question
-      await card(page, 20).getByRole('button', { name: 'Ouvir o áudio' }).click();
-      await expect.poll(async () => (await spoken(page)).map((x) => x.text)).toContain('hi');
       // reload: answers come back from the server
       await page.reload();
-      await expect(progress).toContainText('2 de 20', { timeout: 20_000 });
+      await expect(progress).toContainText(`2 de ${TEST_SIZE}`, { timeout: 20_000 });
       await expect(card(page, 1).getByRole('button', { name: 'I’m' })).toHaveClass(/pick/);
       await expect(page.locator('#tq9')).toHaveValue('name');
-      // typed, then leaving at once: the pending answer is flushed on unmount
+      // typed, then leaving at once (back to step 9): the pending answer is flushed on unmount
       const save3 = page.waitForResponse((r) => r.url().includes('/api/ebooks/1/test/answers'));
       await page.locator('#tq10').fill('nice');
-      await page.getByRole('button', { name: 'Voltar' }).click();
-      await expect(page).toHaveURL(/#\/ebook\/1$/);
+      await page.getByRole('button', { name: 'Anterior' }).click();
+      await expect(page).toHaveURL(/#\/episodio\/1\/9$/);
       expect((await save3).status()).toBe(200);
-      await page.goto('/#/ebook/1/teste');
+      await page.goto(TEST_URL);
       await page.reload();
       await expect(page.locator('#tq10')).toHaveValue('nice', { timeout: 20_000 });
-      await expect(progress).toContainText('3 de 20');
+      await expect(progress).toContainText(`3 de ${TEST_SIZE}`);
 
-      // a failing attempt (13/20)
+      // a failing attempt (3/6)
       await answerAll(page, FAIL);
-      await expect(progress).toContainText('19 de 20');
+      await expect(progress).toContainText(`5 de ${TEST_SIZE}`);
       const sub = page.waitForResponse((r) => r.url().includes('/api/ebooks/1/test/submit'));
       await page.waitForTimeout(1200); // saves settled (the in-flight race has its own test)
       await v.getByRole('button', { name: 'Entregar o teste' }).click();
       const subRes = await sub;
       expect(subRes.status()).toBe(200);
-      expect((await subRes.json()).score).toBe(13);
+      expect((await subRes.json()).score).toBe(3);
       const res = v.locator('.card.navy').first();
       await expect(res).toContainText('Resultado');
-      await expect(res.locator('.num')).toHaveText('13');
-      await expect(res).toContainText('/20 · 65%');
-      await expect(res).toContainText('Abaixo de 70%.');
-      await expect(res).toContainText(
-        'A recomendação é repetir as Lições 1 e 2 antes de seguir. Recomenda, não bloqueia.',
-      );
-      await expect(v).toContainText('O que revisar');
+      await expect(res.locator('.num')).toHaveText('3');
+      await expect(res).toContainText(`/${TEST_SIZE} · 50%`);
+      // pass score: 14 of 20 kept as 5 of 6 (83%)
+      await expect(res).toContainText('Abaixo de 83%.');
+      await expect(res).toContainText('A recomendação é rever as etapas deste episódio. Recomenda, não bloqueia.');
+      await expect(v).toContainText('O que revisar · 3');
       const wrong = v.locator('.card').filter({ has: page.locator('.fb.err') });
-      await expect(wrong).toHaveCount(7);
-      await expect(wrong.locator('.num')).toHaveText(['1', '2', '4', '8', '15', '16', '20']);
+      await expect(wrong).toHaveCount(3);
+      await expect(wrong.locator('.num')).toHaveText(['1', '7', '18']);
       await expect(wrong.nth(0).locator('.fb.err')).toContainText('Am');
       await expect(wrong.nth(0).locator('.fb.ok')).toContainText('I’m');
-      await expect(wrong.nth(5).locator('.fb.err')).toContainText('Sem resposta');
-      await expect(wrong.nth(4).locator('.fb.ok')).toContainText('She’s an engineer.');
-      await expect(wrong.nth(0).locator('a.btn.link')).toHaveAttribute('href', '#/episodio/1/7');
+      await expect(wrong.nth(1).locator('.fb.ok')).toContainText('Good, thanks.');
+      await expect(wrong.nth(2).locator('.fb.err')).toContainText('Sem resposta');
+      await expect(wrong.nth(2).locator('.fb.ok')).toContainText('hello');
+      // review: the step under the current numbering (the old step 7, Take a Lesson, is step 6 now)
+      await expect(wrong.nth(0).locator('a.btn.link')).toHaveAttribute('href', '#/episodio/1/6');
       await expect(wrong.nth(0).locator('a.btn.link')).toHaveText('Revisar: Lição 1 · Take a Lesson');
       await expect(page.locator('#fxroot .pts-toast')).toHaveCount(0);
-      expect(await page.evaluate(() => document.querySelector('.scroll')?.scrollTop ?? 0)).toBe(0);
       // reload: the result is server state
       await page.reload();
-      await expect(view(page).locator('.card.navy .num').first()).toHaveText('13', { timeout: 20_000 });
+      await expect(view(page).locator('.card.navy .num').first()).toHaveText('3', { timeout: 20_000 });
       await expect(
         view(page)
           .locator('.card')
           .filter({ has: page.locator('.fb.err') }),
-      ).toHaveCount(7);
-      // review link opens the player
+      ).toHaveCount(3);
+      // review link opens the player at that step
       await view(page).locator('a.btn.link').first().click();
-      await expect(page).toHaveURL(/#\/episodio\/1\//);
-      // hub shows the last score
-      await page.goto('/#/ebook/1');
-      const hubTest = view(page).locator('.card.navy').filter({ hasText: 'Take the episode test' });
-      await expect(hubTest).toContainText('Última tentativa: 13/20', { timeout: 20_000 });
-      await hubTest.getByRole('button', { name: 'Refazer o teste' }).click();
-      await expect(page).toHaveURL(/#\/ebook\/1\/teste$/);
-      // the result is still there; "Refazer o teste" clears it
+      await expect(page).toHaveURL(/#\/episodio\/1\/6$/);
+      // back on the test step, the result is still there; "Refazer o teste" clears it
+      await page.goto(TEST_URL);
+      await expect(view(page).locator('.card.navy .num').first()).toHaveText('3', { timeout: 20_000 });
       const redo = page.waitForResponse((r) => r.url().includes('/api/ebooks/1/test/answers'));
       await view(page).getByRole('button', { name: 'Refazer o teste' }).click();
       expect((await redo).status()).toBe(200);
-      await expect(progress).toContainText('0 de 20');
+      await expect(progress).toContainText(`0 de ${TEST_SIZE}`);
       await page.reload();
-      await expect(
-        view(page)
-          .locator('.row')
-          .filter({ has: page.locator('.bar') })
-          .first(),
-      ).toContainText('0 de 20', {
-        timeout: 20_000,
-      });
-      // prototype testRedo keeps testScore: the hub still says "Última tentativa: 13/20" / "Refazer o teste"
-      await page.goto('/#/ebook/1');
-      const hubAfterRedo = view(page).locator('.card.navy').filter({ hasText: 'Take the episode test' });
-      await expect(hubAfterRedo).toBeVisible({ timeout: 20_000 });
-      await expect
-        .soft(hubAfterRedo, 'hub keeps the last score after Refazer (prototype keeps testScore)')
-        .toContainText('Última tentativa: 13/20');
-      await page.goto('/#/ebook/1/teste');
-      await expect(
-        view(page)
-          .locator('.row')
-          .filter({ has: page.locator('.bar') })
-          .first(),
-      ).toContainText('0 de 20', {
-        timeout: 20_000,
-      });
+      await expect(progressOf(page)).toContainText(`0 de ${TEST_SIZE}`, { timeout: 20_000 });
 
-      // pass (20/20): +50 pontos
+      // pass (6/6): +50 pontos
       await answerAll(page, PASS);
       const sub2 = page.waitForResponse((r) => r.url().includes('/api/ebooks/1/test/submit'));
       await page.waitForTimeout(1200);
       // the sticky "Entregar" in the progress row submits too
       await view(page).getByRole('button', { name: 'Entregar', exact: true }).click();
       const r2 = await (await sub2).json();
-      expect(r2.score).toBe(20);
+      expect(r2.score).toBe(TEST_SIZE);
       expect(r2.award?.awarded).toBe(true);
       await expect(page.locator('#fxroot .pts-toast').first()).toHaveText('+50 pontos');
       const res2 = view(page).locator('.card.navy').first();
-      await expect(res2.locator('.num')).toHaveText('20');
-      await expect(res2).toContainText('/20 · 100%');
+      await expect(res2.locator('.num')).toHaveText(String(TEST_SIZE));
+      await expect(res2).toContainText(`/${TEST_SIZE} · 100%`);
       await expect(res2).toContainText('Acima da nota de corte.');
-      await expect(res2).toContainText('O e-book 1 está fechado. Revise os pontos abaixo antes do E-book 2.');
+      await expect(res2).toContainText('Teste do episódio concluído. Revise os pontos abaixo.');
       await expect(view(page)).not.toContainText('O que revisar');
       // second pass: no second award
       await view(page).getByRole('button', { name: 'Refazer o teste' }).click();
-      await expect(
-        view(page)
-          .locator('.row')
-          .filter({ has: page.locator('.bar') })
-          .first(),
-      ).toContainText('0 de 20');
+      await expect(progressOf(page)).toContainText(`0 de ${TEST_SIZE}`);
       await answerAll(page, PASS);
       const sub3 = page.waitForResponse((r) => r.url().includes('/api/ebooks/1/test/submit'));
       await page.waitForTimeout(1800); // earlier toasts gone
@@ -678,8 +663,9 @@ for (const vp of VPS) {
       expect(r3.award?.awarded ?? false).toBe(false);
       await page.waitForTimeout(600);
       await expect(page.locator('#fxroot .pts-toast')).toHaveCount(0);
-      await view(page).getByRole('button', { name: 'Voltar à trilha' }).click();
-      await expect(page).toHaveURL(/#\/trilha$/);
+      // the step's own way on: the player foot finishes the episode
+      await expect(page.locator('.player-foot .btn.next')).toContainText('Concluir episódio');
+      await expect(page.locator('.player-foot .btn.next')).toBeEnabled();
       await expectClean(page, w);
     });
 
@@ -687,20 +673,21 @@ for (const vp of VPS) {
       await prepApp(context, `u3-a11y-${vp}`);
       const w = watch(page);
       const report: Record<string, unknown> = {};
-      for (const route of ['trilha', 'ebook/1', 'ebook/1/five', 'ebook/1/real', 'ebook/1/lead', 'ebook/1/teste']) {
+      for (const route of SCREENS) {
         await page.goto(`/#/${route}`);
         await expect(view(page).locator('.card').first()).toBeVisible({ timeout: 20_000 });
         await page.waitForTimeout(300);
         report[route] = await unnamedControls(page);
         expect.soft(report[route], `unnamed controls on ${route}`).toEqual([]);
       }
-      // keyboard focus on a trail node, a lead option, a test choice
+      // keyboard focus on a season pill, a trail node, an extra, a lead option, a page chip, a test choice
       const checks: [string, string][] = [
+        ['trilha', 'nav[aria-label="Temporadas"] button'],
         ['trilha', '.trail a.node'],
-        ['ebook/1', 'a.card'],
+        ['concluido/1', 'a.card[href^="#/ebook/"]'],
         ['ebook/1/lead', 'button.opt'],
         ['ebook/1/five', 'nav button.chip'],
-        ['ebook/1/teste', 'button.pillopt'],
+        ['episodio/1/10', 'button.pillopt'],
       ];
       for (const [route, sel] of checks) {
         await page.goto(`/#/${route}`);
@@ -735,7 +722,7 @@ for (const vp of VPS) {
       const page = await ctx.newPage();
       const w = watch(page);
       mkdirSync(join(OUT, 'shots'), { recursive: true });
-      for (const route of ['trilha', 'ebook/1', 'ebook/1/five', 'ebook/1/real', 'ebook/1/lead', 'ebook/1/teste']) {
+      for (const route of SCREENS) {
         await page.goto(`${sl.origin}/#/${route}`);
         await expect(page.locator('.view .card').first()).toBeVisible({ timeout: 20_000 });
         await page.waitForTimeout(700);
@@ -756,7 +743,7 @@ for (const width of [375, 320]) {
     await prepApp(context, 'u3-a11y-mobile');
     const w = watch(page);
     const report: Record<string, unknown> = {};
-    for (const route of ['trilha', 'ebook/1', 'ebook/1/five', 'ebook/1/real', 'ebook/1/lead', 'ebook/1/teste']) {
+    for (const route of SCREENS) {
       await page.goto(`/#/${route}`);
       await expect(view(page).locator('.card').first()).toBeVisible({ timeout: 20_000 });
       await page.waitForTimeout(400);
@@ -801,8 +788,8 @@ test('keyboard: lead options, help phrases and test choices work with Enter/Spac
   await page.keyboard.press('Space');
   await expect(v.locator('.bub.me')).toHaveCount(2);
   await expect(v.locator('.bub.her')).toHaveCount(3);
-  await page.goto('/#/ebook/1/teste');
-  const c1 = card(page, 2).locator('button.pillopt').nth(0);
+  await page.goto(TEST_URL);
+  const c1 = card(page, 7).locator('button.pillopt').nth(0);
   await expect(c1).toBeVisible({ timeout: 20_000 });
   await c1.focus();
   const save = page.waitForResponse((r) => r.url().includes('/api/ebooks/1/test/answers'));
@@ -817,8 +804,8 @@ test('trilha: unscripted episodes before the current one are "Em produção"', a
   const w = watch(page);
   await page.goto('/#/trilha');
   const v = view(page);
-  await expect(v.locator('.trail')).toBeVisible({ timeout: 20_000 });
-  const nodes = v.locator('.trail .node:not(.aside)');
+  await expect(v.locator('.trail').first()).toBeVisible({ timeout: 20_000 });
+  const nodes = v.locator('.trail .node');
   const nowHref = await v
     .locator('.trail .node.now')
     .getAttribute('href')
@@ -868,18 +855,20 @@ test('lead: the +5 lands in the server total, once per turn a day; seasons open 
   await page.waitForTimeout(500);
   await expect(page.locator('#fxroot .pts-toast')).toHaveCount(0);
   expect(await pointsOf()).toBe(p0 + 5);
-  // Trilha: the season list opens with the keyboard and shows a focus ring
+  // Trilha: the season pills work from the keyboard and show a focus ring
   await page.goto('/#/trilha');
-  await expect(view(page).locator('details summary')).toBeVisible({ timeout: 20_000 });
+  const pills = view(page).locator('nav[aria-label="Temporadas"] button');
+  await expect(pills.first()).toBeVisible({ timeout: 20_000 });
   await page
     .locator('body')
     .click({ position: { x: 1, y: 1 } })
     .catch(() => {});
-  expect(await tabTo(page, 'details summary')).toBe(true);
-  expect.soft(visibleRing(await focusRing(page)), 'focus ring on the season summary').toBe(true);
+  expect(await tabTo(page, 'nav[aria-label="Temporadas"] button[aria-pressed="false"]')).toBe(true);
+  expect.soft(visibleRing(await focusRing(page)), 'focus ring on a season pill').toBe(true);
   await page.keyboard.press('Enter');
-  await expect(view(page).locator('details')).toHaveAttribute('open', '');
-  // the back buttons of the e-book screens get a ring too
+  await expect(pills.nth(1)).toHaveAttribute('aria-pressed', 'true');
+  await expect(view(page)).toContainText('Os episódios desta temporada estão em preparação.');
+  // the back buttons of the extras get a ring too, and lead back to the episode's end
   await page.goto('/#/ebook/1/real');
   await expect(view(page).locator('.card').first()).toBeVisible({ timeout: 20_000 });
   await page
@@ -889,7 +878,7 @@ test('lead: the +5 lands in the server total, once per turn a day; seasons open 
   expect(await tabTo(page, '[aria-label="Voltar"]')).toBe(true);
   expect.soft(visibleRing(await focusRing(page)), 'focus ring on Voltar').toBe(true);
   await page.keyboard.press('Enter');
-  await expect(page).toHaveURL(/#\/ebook\/1$/);
+  await expect(page).toHaveURL(/#\/concluido\/1$/);
   await expectClean(page, w);
 });
 
@@ -898,16 +887,10 @@ test('lead: the +5 lands in the server total, once per turn a day; seasons open 
 test('teste: a pick still being saved is graded by the submit (slow network)', async ({ page, context }) => {
   await prepApp(context, 'u3-race-mobile');
   const w = watch(page);
-  await page.goto('/#/ebook/1/teste');
-  await expect(
-    view(page)
-      .locator('.row')
-      .filter({ has: page.locator('.bar') })
-      .first(),
-  ).toContainText('0 de 20', {
-    timeout: 20_000,
-  });
-  const { 20: _last, ...rest } = PASS;
+  await page.goto(TEST_URL);
+  await expect(progressOf(page)).toContainText(`0 de ${TEST_SIZE}`, { timeout: 20_000 });
+  const last = Math.max(...TEST_QS);
+  const { [last]: lastAnswer, ...rest } = PASS;
   await answerAll(page, rest);
   await page.waitForTimeout(1500); // everything so far is saved
   // slow network: the answers PUT takes 1.5 s
@@ -915,14 +898,15 @@ test('teste: a pick still being saved is graded by the submit (slow network)', a
     await new Promise((r) => setTimeout(r, 1500));
     await route.continue();
   });
-  await card(page, 20).locator('button.pillopt').nth(1).click();
+  await card(page, last).locator('button.pillopt').nth(Number(lastAnswer)).click();
   const sub = page.waitForResponse((r) => r.url().includes('/api/ebooks/1/test/submit'));
   await view(page).getByRole('button', { name: 'Entregar o teste' }).click();
   const r = await (await sub).json();
   const wrong = (r.results ?? []).filter((x: { correct: boolean }) => !x.correct).map((x: { n: number }) => x.n);
   expect.soft(wrong, 'questions graded wrong although answered right on screen').toEqual([]);
-  expect.soft(r.score, 'server score of a 20/20 sheet').toBe(20);
+  expect.soft(r.score, `server score of a ${TEST_SIZE}/${TEST_SIZE} sheet`).toBe(TEST_SIZE);
   // what the learner sees: score vs the review list
+  await expect(view(page).locator('.card.navy .num').first()).toBeVisible();
   const shown = await view(page).locator('.card.navy .num').first().textContent();
   const reviewCards = await view(page)
     .locator('.card')
@@ -930,39 +914,13 @@ test('teste: a pick still being saved is graded by the submit (slow network)', a
     .count();
   expect
     .soft({ shown, reviewCards }, 'result card consistent with the review list')
-    .toEqual({ shown: '20', reviewCards: 0 });
+    .toEqual({ shown: String(TEST_SIZE), reviewCards: 0 });
   await page.unroute('**/api/ebooks/1/test/answers');
   await expectClean(page, w);
 });
 
-// ---------------------------------------------------------------- folds, double taps, failures, bad routes
-
-test('trilha (phone): folded e-books unfold and fold back; nodes stay in the DOM', async ({ page, context }) => {
-  await prepApp(context, 'u3-extra-mobile');
-  const w = watch(page);
-  await page.goto('/#/trilha');
-  const v = view(page);
-  await expect(v.locator('.trail')).toBeVisible({ timeout: 20_000 });
-  const toggles = v.locator('.trail .chapter button[aria-expanded]');
-  // Ana is in e-book 1: e-books 3..10 start folded.
-  await expect(toggles).toHaveCount(8);
-  await expect(v.locator('.trail .node:not(.aside)')).toHaveCount(20);
-  const t = toggles.first();
-  await expect(t).toHaveAttribute('aria-expanded', 'false');
-  const region = page.locator(`#${await t.getAttribute('aria-controls')}`);
-  await expect(region).toBeHidden();
-  await expect(t).toContainText('05');
-  await t.click();
-  await expect(t).toHaveAttribute('aria-expanded', 'true');
-  await expect(region).toBeVisible();
-  await expect(region.locator('.node')).toHaveCount(3);
-  // keyboard folds it back
-  await t.focus();
-  await page.keyboard.press('Enter');
-  await expect(t).toHaveAttribute('aria-expanded', 'false');
-  await expect(region).toBeHidden();
-  await expectClean(page, w);
-});
+// ---------------------------------------------------------------- double taps, failures, bad routes
+// (The phone Trilha no longer folds e-books: it shows one season at a time, one card per episode.)
 
 test('lead: a fast double tap on an option sends one line and one award request', async ({ page, context }) => {
   await prepApp(context, 'u3-extra-mobile');
@@ -986,7 +944,7 @@ test('teste: a failed submit shows an error, keeps the sheet and can be retried'
   await prepApp(context, 'u3-err-mobile');
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(e.message));
-  await page.goto('/#/ebook/1/teste');
+  await page.goto(TEST_URL);
   const v = view(page);
   await expect(v.locator('button.pillopt').first()).toBeVisible({ timeout: 20_000 });
   await card(page, 1).locator('button.pillopt').nth(1).click();
@@ -1022,7 +980,7 @@ test('teste: a failed submit shows an error, keeps the sheet and can be retried'
 test('teste: answer saves go out one at a time, in order; a reset lands after them', async ({ page, context }) => {
   await prepApp(context, 'u3-order-mobile');
   const w = watch(page);
-  await page.goto('/#/ebook/1/teste');
+  await page.goto(TEST_URL);
   const v = view(page);
   await expect(v.locator('button.pillopt').first()).toBeVisible({ timeout: 20_000 });
   // every answers PUT is slow; count how many are on the wire at once
@@ -1076,11 +1034,14 @@ test('teste: answer saves go out one at a time, in order; a reset lands after th
   await expectClean(page, w);
 });
 
-test('routes: unknown e-book parts and other e-books do not break the app', async ({ page, context }) => {
+test('routes: unknown e-book parts, the removed hub and test, other e-books do not break the app', async ({
+  page,
+  context,
+}) => {
   await prepApp(context, 'u3-extra-mobile');
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(e.message));
-  for (const r of ['ebook/1/xyz', 'ebook/2', 'ebook/2/teste', 'ebook/1/teste/../five']) {
+  for (const r of ['ebook/1/xyz', 'ebook/1', 'ebook/1/teste', 'ebook/2', 'ebook/2/teste', 'ebook/1/teste/../five']) {
     await page.goto(`/#/${r}`);
     await page.waitForTimeout(800);
     await expect(page.getByText('Algo deu errado nesta tela.')).toHaveCount(0);
@@ -1164,49 +1125,22 @@ test('test API: auth, CSRF, validation, closed e-books', async ({ playwright }) 
 // ---------------------------------------------------------------- test answers
 
 type Answers = Record<number, number | string>;
-/** 13/20: wrong = 1, 2, 4, 8, 15, 16 (blank), 20. */
+/** 3/6 on episode 1's six questions: wrong = 1, 7, 18 (blank). */
 const FAIL: Answers = {
   1: 0,
-  2: 1,
-  3: 1,
-  4: 0,
-  5: 0,
-  6: 1,
-  7: 1,
-  8: 0,
+  7: 0,
   9: 'name',
   10: 'nice',
-  11: 'and',
-  12: 'this',
-  13: 'she is',
   14: 'good morning i am ana',
-  15: 'She is engineer',
-  17: 'Who is this? She is our neighbor.',
-  18: 1,
-  19: 1,
-  20: 0,
 };
+/** 6/6 on episode 1's six questions. */
 const PASS: Answers = {
   1: 1,
-  2: 0,
-  3: 1,
-  4: 1,
-  5: 0,
-  6: 1,
   7: 1,
-  8: 2,
   9: 'name',
   10: 'Nice',
-  11: 'And',
-  12: 'This',
-  13: 'She’s',
   14: 'Good morning. I’m Ana.',
-  15: 'She’s an engineer.',
-  16: 'This is my father. His name is Paulo.',
-  17: 'Who’s this? She’s our neighbor.',
   18: 1,
-  19: 1,
-  20: 1,
 };
 
 const card = (page: Page, n: number) =>
@@ -1366,11 +1300,6 @@ const leadSteps: Steps = async (page, side) => {
     await page.waitForTimeout(1200);
   }
 };
-const testSteps: Steps = async (page) => {
-  await answerAll(page, FAIL);
-  await page.locator('.view').getByRole('button', { name: 'Entregar o teste' }).click();
-  await expect(page.locator('.view')).toContainText('Resultado', { timeout: 10_000 });
-};
 
 test.describe('U3 parity with the prototype', () => {
   let proto: StaticServer;
@@ -1383,16 +1312,16 @@ test.describe('U3 parity with the prototype', () => {
   for (const vp of VPS) {
     test(`DOM parity (${vp})`, async ({ browser }) => {
       test.setTimeout(240_000);
+      // The prototype's e-book hub (#/ebook/1) and test (#/ebook/1/teste) have no app counterpart at those
+      // routes any more: the hub left the course and the test is the player's step 10 (spec 05 "Step
+      // order"), so only the Trilha and the three extras are compared.
       const cases: [string, string, Kind, string, Steps?][] = [
         ['trilha', `u3-cmp-main-${vp}`, 'main', 'trilha'],
         ['trilha-done', `u3-cmp-done-${vp}`, 'done', 'trilha'],
-        ['ebook-1', `u3-cmp-main-${vp}`, 'main', 'ebook/1'],
         ['ebook-five', `u3-cmp-main-${vp}`, 'main', 'ebook/1/five'],
         ['ebook-real', `u3-cmp-main-${vp}`, 'main', 'ebook/1/real'],
         ['ebook-lead', `u3-cmp-main-${vp}`, 'main', 'ebook/1/lead'],
         ['ebook-lead-end', `u3-cmp-lead-${vp}`, 'main', 'ebook/1/lead', leadSteps],
-        ['ebook-teste', `u3-cmp-main-${vp}`, 'main', 'ebook/1/teste'],
-        ['ebook-teste-result', `u3-cmp-teste-${vp}`, 'done', 'ebook/1/teste', testSteps],
       ];
       const summary: Record<string, number> = {};
       for (const [name, user, kind, route, steps] of cases) {

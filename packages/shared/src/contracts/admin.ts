@@ -26,6 +26,7 @@ import {
   PronNote,
   RealCard,
 } from '../content/schema';
+import { youtubeId } from '../domain/youtube';
 import { QuotaInfo } from '../state';
 import { Feedback, PronTip, ReportResult } from './ai';
 import { adminAiProvidersApi } from './aiProviders';
@@ -57,6 +58,21 @@ import { adminVoicesApi } from './voices';
 // permission it needs; every mutation is audited with a JSON diff. Media fields are media ids.
 
 const MediaId = IdString.nullable();
+/**
+ * PROD (0020): a YouTube video given as a link (watch?v=, youtu.be/, /shorts/, /embed/) or a bare id,
+ * stored normalized as the 11-character id.
+ */
+const YoutubeVideo = z.string().transform((s, ctx) => {
+  const id = youtubeId(s);
+  if (!id) {
+    ctx.addIssue({
+      code: 'custom',
+      message: 'Cole um link do YouTube (youtube.com/watch?v=…, youtu.be/…, youtube.com/shorts/… ou /embed/…).',
+    });
+    return z.NEVER;
+  }
+  return id;
+});
 const Reason = z.string().trim().min(1).max(LIMITS.freeTextMax);
 
 // ---------- Auth ----------
@@ -272,6 +288,8 @@ export const EpisodeRow = z.object({
   songMedia: MediaId,
   songTitle: z.string().nullable(),
   sceneMedia: MediaId,
+  /** PROD (0020): the scene video as a YouTube video id, instead of an uploaded file (sceneMedia). */
+  sceneYoutube: YoutubeVideo.nullable().default(null),
   /** PROD (0014): Take a Look's context audio. */
   lookMedia: MediaId.default(null),
   sceneNote: z.string().nullable(),

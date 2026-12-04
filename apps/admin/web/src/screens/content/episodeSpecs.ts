@@ -128,7 +128,15 @@ const OLHAR: Spec[] = [
     opt: 'null',
     hint: '"1º Ouça o contexto e prepare a mente": toca antes do vídeo. Opcional.',
   },
-  { t: 'media', k: 'sceneMedia', label: 'Vídeo da cena', kind: 'video', opt: 'null' },
+  {
+    t: 'media',
+    k: 'sceneMedia',
+    label: 'Vídeo da cena',
+    kind: 'video',
+    opt: 'null',
+    yt: 'sceneYoutube',
+    hint: 'Envie o arquivo ou cole um link do YouTube.',
+  },
   { t: 'text', k: 'sceneNote', label: 'Nota da cena', opt: 'null', rows: 2 },
   {
     t: 'list',
@@ -399,7 +407,7 @@ export function tabOf(path: string): TabId {
   const head = path.split('.')[0] ?? '';
   if (head === 'songMedia') return 'musica';
   for (const [tab, specs] of Object.entries(TAB_SPECS) as [TabId, readonly Spec[]][]) {
-    if (specs.some((s) => s.k === head)) return tab;
+    if (specs.some((s) => s.k === head || (s.t === 'media' && s.yt === head))) return tab;
   }
   return 'geral';
 }

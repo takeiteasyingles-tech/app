@@ -9,3 +9,4 @@ export * from './Nav';
 export * from './Progress';
 export * from './Topbar';
 export * from './UserPic';
+export * from './YoutubeFrame';

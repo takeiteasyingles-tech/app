@@ -6,6 +6,8 @@ import type { Block, BlockRow, EpisodeVoices } from '@tie/shared/content/schema'
 import { adminVoicesApi } from '@tie/shared/contracts/voices';
 import { micSpeaker, type SpeakerLine } from '@tie/shared/domain/micSpeaker';
 import { lyricLineAt } from '@tie/shared/domain/songSync';
+import { YOUTUBE_ID_RE } from '@tie/shared/domain/youtube';
+import { YoutubeFrame } from '@tie/ui/components';
 import type { ComponentChildren } from 'preact';
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { call, errorMessage } from '../../api';
@@ -106,6 +108,9 @@ function castHue(cast: readonly string[], who: string): string {
 }
 const arr = <T,>(v: unknown): T[] => (Array.isArray(v) ? (v as T[]) : []);
 const str = (v: unknown): string => (typeof v === 'string' ? v : '');
+
+/** The draft's YouTube scene, only once it is a valid video id (the field may hold a half-typed link). */
+const ytId = (v: unknown): string | null => (typeof v === 'string' && YOUTUBE_ID_RE.test(v) ? v : null);
 
 function MediaById({ id, label }: { id: string | null; label: string }) {
   const m = useMedia(id);
@@ -418,7 +423,16 @@ function Body({ d, tab }: { d: Any; tab: TabId }) {
       const scene = (
         <div class="card stack">
           {d.lookMedia ? <MediaById id={d.lookMedia as string} label="1º Áudio de contexto" /> : null}
-          <MediaById id={(d.sceneMedia as string) ?? null} label={d.lookMedia ? '2º Cena' : 'Cena'} />
+          {ytId(d.sceneYoutube) ? (
+            <div class="stack" style={{ '--gap': '6px' }}>
+              <span class="lbl">{d.lookMedia ? '2º Cena' : 'Cena'}</span>
+              <div class="ad-pyt">
+                <YoutubeFrame id={ytId(d.sceneYoutube) as string} title="Cena (YouTube)" />
+              </div>
+            </div>
+          ) : (
+            <MediaById id={(d.sceneMedia as string) ?? null} label={d.lookMedia ? '2º Cena' : 'Cena'} />
+          )}
           {str(d.sceneNote) ? <p class="sm">{str(d.sceneNote)}</p> : null}
         </div>
       );

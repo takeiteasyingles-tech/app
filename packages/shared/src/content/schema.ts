@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { EBOOK_EXTRAS, ELEVEN_VOICE_ID_RE, STEP_COUNT } from '../constants';
+import { YOUTUBE_ID_RE } from '../domain/youtube';
 
 // Published content snapshots (R2 content/{ver}/*). Field names follow the prototype's js/data/* so the
 // screen port stays mechanical; tuples ([en, pt], [name, ini, color]) became objects.
@@ -535,6 +536,11 @@ export const Episode = z.object({
   songAudio: OptMedia,
   songTitle: z.string(),
   sceneVideo: OptMedia,
+  /**
+   * PROD (0020): the scene video as a YouTube video id (played in a youtube-nocookie iframe) instead of
+   * an uploaded file; when set, sceneVideo is null.
+   */
+  sceneYoutube: z.string().regex(YOUTUBE_ID_RE).nullable().optional(),
   /** PROD (0014): Take a Look's context audio, "1º Ouça o contexto e prepare a mente". */
   lookAudio: OptMedia.optional(),
   /** PROD (0014): questions of the episode test (Take the Test, the last step); 0 = no test. */
