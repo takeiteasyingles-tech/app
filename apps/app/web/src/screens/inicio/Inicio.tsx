@@ -534,7 +534,7 @@ function CourseCard({
       <div class="stack" style={{ '--gap': grow ? '10px' : '8px' }}>
         <div class="row" style={{ '--gap': '0' }}>
           <div class="segs grow">{segs}</div>
-          <span class="stepcount" style={grow ? { fontSize: '1rem' } : undefined}>{`${stepN}/10`}</span>
+          <span class="stepcount" style={grow ? { fontSize: '1rem' } : undefined}>{`${stepN}/${total}`}</span>
         </div>
         <div class="sm" style={grow ? { fontSize: '1rem' } : { lineHeight: '1.4' }}>
           {cur.started ? 'Você está em ' : 'Primeira etapa: '}

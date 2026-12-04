@@ -1,6 +1,6 @@
-// The 9 step bodies of the episode player (prototipo/js/screens/player.js STEP, without its e-book), with the
+// The step bodies of the episode player (prototipo/js/screens/player.js STEP, without its e-book), with the
 // prototype's exact markup, classes, inline styles and pt-BR copy so tie.css renders them the same.
-// Steps 1-3 follow the production order (STEP: song, e-book, intro), not the prototype's.
+// Production order (STEP): In this episode, the song, Take a Look … Take Action, the sing-along, Take the Test.
 import { STEP } from '@tie/shared/constants';
 import { Btn, Icon } from '@tie/ui';
 import { YoutubeFrame } from '@tie/ui/components';
@@ -122,7 +122,7 @@ function Song({ Ep, P, step, a, tap }: StepCtx): StepOut {
     ),
     body: (
       <>
-        {/* Step 10's instruction scrolls away with the lyrics instead of making the fixed dock taller. */}
+        {/* The sing-along's instruction scrolls away with the lyrics instead of making the fixed dock taller. */}
         {step === STEP.SING ? (
           <div class="pl-sing">
             <span class="pl-singi" aria-hidden="true">
