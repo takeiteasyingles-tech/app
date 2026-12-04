@@ -6,6 +6,7 @@ import { randomBytes } from 'node:crypto';
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { type BrowserContext, expect, type Page, test } from '@playwright/test';
+import { KNOWN_AT, notKnownDays } from '@tie/shared/domain/srs';
 import { APP_DIRS, slot as slotOf } from '../../parity/src/config';
 import { FIXTURE_PASSWORD, fixtureUsers, storageOf } from '../../parity/src/fixture/state';
 import { type StaticServer, servePrototype } from '../../parity/src/servePrototype';
@@ -264,6 +265,37 @@ const protoHoje = (t: string, step: number) =>
     .replace(/EXTRA · /g, 'FLIX · ')
     .replace(/Temporada (\d+) · E-book \d+/, (_, n: string) => `Temporada ${n.padStart(2, '0')}`);
 
+/**
+ * The Cards answers (spec 05 "Cards: Já sei / Não sei"): a flipped card offers two answers where the
+ * prototype offers four grades (De novo / Difícil / Bom / Fácil), so the answers, their hints and keys
+ * are never compared with the prototype. "Não sei" (first button, key 1) leaves today's queue and comes
+ * back in notKnownDays(en) days; "Já sei" (second button, key 2) never comes back. Neither keeps a card
+ * due the same day, so every answer takes one card off today's count. Both pay the card's +2 (once per
+ * card per day), as the prototype's grades did.
+ */
+const answersOf = (page: Page) => page.locator('button.card.stack.tc');
+const NAO_SEI = 0;
+const JA_SEI = 1;
+/** The flipped card's call to answer. */
+const FLIPPED = 'Você sabia? Responda abaixo · +2 pontos';
+const DAY_MS = 86_400_000;
+
+/** The server's due time for the deck card whose English side is `en`. */
+async function dueAtOf(page: Page, en: string): Promise<number> {
+  const deck = (await apiState(page)).deck as { en: string; at: number }[];
+  const c = deck.find((x) => norm(x.en) === norm(en));
+  expect(c, `deck card "${en}"`).toBeTruthy();
+  return c?.at ?? 0;
+}
+
+/** "Não sei" answered between t0 and t1: the server put the card notKnownDays(en) days ahead. */
+async function expectBackInDays(page: Page, en: string, t0: number, t1: number) {
+  const days = notKnownDays(en);
+  const at = await dueAtOf(page, en);
+  expect(at, `"${en}" back in ${days} days`).toBeGreaterThanOrEqual(t0 + days * DAY_MS - 60_000);
+  expect(at, `"${en}" back in ${days} days`).toBeLessThanOrEqual(t1 + days * DAY_MS + 60_000);
+}
+
 // =====================================================================================
 // Hoje
 // =====================================================================================
@@ -499,16 +531,16 @@ test.describe('Revisão (#/revisao)', () => {
     const said = await page.evaluate(() => (window as unknown as { __said: string[] }).__said);
     expect(said.some((t) => norm(t) === en)).toBe(true);
 
-    // Flip
+    // Flip: the two answers (spec 05 "Cards: Já sei / Não sei"; the prototype's four grades are not compared).
     await flash.click();
-    await expect(flash).toContainText('Como foi? Escolha abaixo · +2 pontos');
+    await expect(flash).toContainText(FLIPPED);
     await expect(flash.locator('.p-read')).toBeVisible();
-    const grades = page.locator('button.card.stack.tc');
-    await expect(grades).toHaveCount(4);
-    await expect(grades.nth(0)).toContainText('De novo');
-    await expect(grades.nth(1)).toContainText('Difícil');
-    await expect(grades.nth(2)).toContainText('Bom');
-    await expect(grades.nth(3)).toContainText('Fácil');
+    const grades = answersOf(page);
+    await expect(grades).toHaveCount(2);
+    await expect(grades.nth(NAO_SEI)).toContainText('Não sei');
+    await expect(grades.nth(NAO_SEI)).toContainText(`volta em ${notKnownDays(en)} dias`);
+    await expect(grades.nth(JA_SEI)).toContainText('Já sei');
+    await expect(grades.nth(JA_SEI)).toContainText('não volta mais');
     await assertNamedControls(page);
     // Flip back
     await flash.click();
@@ -516,13 +548,16 @@ test.describe('Revisão (#/revisao)', () => {
     await expect(grades).toHaveCount(0);
     await flash.click();
 
-    // Grade "Bom"
+    // "Não sei": the server schedules the card notKnownDays(en) days ahead, +2 pontos.
     const resp = page.waitForResponse(
       (r) => /\/api\/srs\/cards\/[^/]+\/grade$/.test(r.url()) && r.request().method() === 'POST',
     );
-    await grades.nth(2).click();
+    const t0 = Date.now();
+    await grades.nth(NAO_SEI).click();
     const r = await resp;
+    const t1 = Date.now();
     expect(r.status()).toBe(200);
+    expect(r.request().postDataJSON()).toEqual({ grade: 5 });
     const body = (await r.json()) as { award?: { points: number; awarded: boolean } | null; due: number };
     expect(body.award?.awarded).toBe(true);
     expect(body.award?.points).toBe(2);
@@ -533,24 +568,31 @@ test.describe('Revisão (#/revisao)', () => {
 
     const after = await apiState(page);
     expect(after.game.points).toBe(before.game.points + 2);
+    await expectBackInDays(page, en, t0, t1);
 
     // Persisted
     await page.reload();
     await expect(title).toContainText(`${q0.due - 1} ${q0.due - 1 === 1 ? 'cartão hoje' : 'cartões hoje'}`);
-    const q1 = (await (await page.request.get('/api/srs/queue')).json()) as { due: number };
+    const q1 = (await (await page.request.get('/api/srs/queue')).json()) as { due: number; nextAt: number | null };
     expect(q1.due).toBe(q0.due - 1);
 
-    // "De novo" keeps the card due (back of the queue)
+    // "Já sei": the card leaves the reviews for good (due at KNOWN_AT, never the queue's next time).
     const en2 = norm(await flash.locator('.h1').textContent());
     await flash.click();
     const resp2 = page.waitForResponse((x) => /\/grade$/.test(x.url()));
-    await page.locator('button.card.stack.tc').nth(0).click();
-    expect((await resp2).status()).toBe(200);
-    await expect(title).toContainText(`${q0.due - 1} `);
-    if (q0.due - 1 > 1) expect(norm(await flash.locator('.h1').textContent())).not.toBe(en2);
+    await answersOf(page).nth(JA_SEI).click();
+    const r2 = await resp2;
+    expect(r2.status()).toBe(200);
+    expect(r2.request().postDataJSON()).toEqual({ grade: 4 });
+    await expect(title).toContainText(`${q0.due - 2} ${q0.due - 2 === 1 ? 'cartão hoje' : 'cartões hoje'}`);
+    if (q0.due - 2 > 0) expect(norm(await flash.locator('.h1').textContent())).not.toBe(en2);
+    expect(await dueAtOf(page, en2)).toBeGreaterThanOrEqual(KNOWN_AT);
+    const q2 = (await (await page.request.get('/api/srs/queue')).json()) as { due: number; nextAt: number | null };
+    expect(q2.due).toBe(q0.due - 2);
+    expect(q2.nextAt ?? 0).toBeLessThan(KNOWN_AT);
   });
 
-  test('mobile: keyboard (Space flips, 1–4 grade) and empty state "Cards em dia"', async ({ page }) => {
+  test('mobile: keyboard (Space flips, 1/2 answer) and empty state "Cards em dia"', async ({ page }) => {
     await login(page, 'ana.s8@parity.test');
     await page.goto('/#/revisao');
     const flash = page.locator('button.flash');
@@ -572,16 +614,25 @@ test.describe('Revisão (#/revisao)', () => {
     });
     expect(outline).not.toMatch(/^none/);
 
-    // Grade everything "Fácil" through the keyboard until the queue is empty.
+    // Answer everything through the keyboard until the queue is empty: 1 ("Não sei", grade 5) and 2 ("Já sei",
+    // grade 4) in turn, starting with 1, so at least one card is scheduled ("O próximo volta …"). Keys 3 and 4
+    // (the prototype's Bom / Fácil) no longer answer.
     let n = 0;
     while ((await flash.count()) > 0 && n < 60) {
       await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
       await page.keyboard.press('Space');
-      await expect(flash).toContainText('Como foi?');
+      await expect(flash).toContainText('Você sabia?');
       await page.waitForTimeout(150);
+      if (n === 0) {
+        await page.keyboard.press('4');
+        await page.waitForTimeout(150);
+        await expect(flash).toContainText('Você sabia?');
+      }
       const resp = page.waitForResponse((x) => /\/grade$/.test(x.url()));
-      await page.keyboard.press('4');
-      expect((await resp).status()).toBe(200);
+      await page.keyboard.press(n % 2 === 0 ? '1' : '2');
+      const r = await resp;
+      expect(r.status()).toBe(200);
+      expect(r.request().postDataJSON()).toEqual({ grade: n % 2 === 0 ? 5 : 4 });
       n++;
       await page.waitForTimeout(50);
     }
@@ -618,7 +669,8 @@ test.describe('Revisão (#/revisao)', () => {
       r.fulfill({ status: 500, contentType: 'application/json', body: JSON.stringify({ error: 'internal' }) }),
     );
     await flash.click();
-    await page.locator('button.card.stack.tc').nth(3).click();
+    // "Já sei" moves the card out of the reviews at once (optimistic); the refusal brings it back.
+    await answersOf(page).nth(JA_SEI).click();
     await expect(page.locator('#fxroot .toast')).toBeVisible();
     await expect(flash.locator('.h1')).toHaveText(en);
     expect(norm(await page.locator('header.topbar').textContent())).toBe(title);
@@ -708,6 +760,9 @@ test.describe('Conquistas (#/conquistas)', () => {
     const top = page.locator('header.topbar');
     await expect(top).toContainText('Sua caminhada');
     await expect(top).toContainText('Conquistas');
+    // The topbar draws before the catalog is in: read the screen only once it has rendered.
+    await expect(page.locator('.badges .medal')).toHaveCount(14);
+    await expect(page.locator('.card.navy')).toContainText('pontos');
     const d = await conquistasDigest(page);
     expect(d.level).toContain(`${st.game.points} pontos`);
     expect(d.level).toMatch(/Faltam \d+ pontos para o nível \d+ · .+|Nível máximo alcançado\./);
@@ -753,7 +808,7 @@ test.describe('Conquistas (#/conquistas)', () => {
     {
       await flash.click();
       const resp = page.waitForResponse((x) => /\/grade$/.test(x.url()));
-      await page.locator('button.card.stack.tc').nth(3).click();
+      await answersOf(page).nth(JA_SEI).click();
       expect((await resp).status()).toBe(200);
       await page.goto('/#/conquistas');
       await expect(page.locator('.card.navy')).toContainText(`${st.game.points + 2} pontos`);
@@ -825,7 +880,8 @@ test.describe('cross-screen', () => {
       const [m0done, m0total] = m0.split('/').map(Number) as [number, number];
       await expect(missions).toContainText('Revisar 5 cartões');
 
-      // Revisão through the sidebar; grade 5 cards (clicks and keyboard)
+      // Revisão through the sidebar; answer 5 cards (clicks on "Não sei", key 2 for "Já sei"): either answer
+      // takes the card off today's count.
       await page.locator('aside.side a[href="#/revisao"]').click();
       await expect(page).toHaveURL(/#\/revisao$/);
       const badge = page.locator('aside.side a[href="#/revisao"] .badge');
@@ -837,12 +893,12 @@ test.describe('cross-screen', () => {
         const resp = page.waitForResponse((r) => /\/api\/srs\/cards\/[^/]+\/grade$/.test(r.url()));
         if (i % 2 === 0) {
           await flash.click();
-          await page.locator('button.card.stack.tc').nth(2).click(); // Bom
+          await answersOf(page).nth(NAO_SEI).click();
         } else {
           await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
           await page.keyboard.press('Space');
-          await expect(flash).toContainText('Como foi?');
-          await page.keyboard.press('3'); // Bom
+          await expect(flash).toContainText('Você sabia?');
+          await page.keyboard.press('2'); // Já sei
         }
         const r = await resp;
         expect(r.status()).toBe(200);
@@ -962,7 +1018,7 @@ test.describe('round 3', () => {
     await expect(flash).toBeVisible();
     await assertNoHorizontalOverflow(page, 'revisao front');
     await flash.click();
-    await expect(page.locator('button.card.stack.tc')).toHaveCount(4);
+    await expect(answersOf(page)).toHaveCount(2);
     await assertNoHorizontalOverflow(page, 'revisao back');
     await page.goto('/#/conquistas');
     await expect(page.locator('.badges .medal')).toHaveCount(14);
@@ -986,7 +1042,7 @@ test.describe('round 3', () => {
 
   test.describe('desktop', () => {
     test.use(DESKTOP);
-    test('Revisão: "Ver a tradução", legend, deck stats, speaker, click grade → server + toast', async ({ page }) => {
+    test('Revisão: "Ver a tradução", legend, deck stats, speaker, click answer → server + toast', async ({ page }) => {
       await login(page, 'ana@parity.test');
       const before = await apiState(page);
       const q0 = (await (await page.request.get('/api/srs/queue')).json()) as { due: number; total: number };
@@ -998,9 +1054,12 @@ test.describe('round 3', () => {
       const stats = page.locator('.gamebar').filter({ hasText: 'no baralho' });
       await expect(stats).toContainText(`${q0.due}para agora`);
       await expect(stats).toContainText(`${before.deck.length}no baralho`);
-      await expect(page.locator('.card').filter({ hasText: 'Como avaliar' })).toContainText(
-        'Espaço vira o cartão; as teclas 1 a 4 escolhem a nota.',
-      );
+      // The legend names the two answers and their keys (spec 05 "Cards: Já sei / Não sei").
+      const legend = page.locator('.card').filter({ hasText: 'Como responder' });
+      await expect(legend).toContainText('1Não seivolta em alguns dias');
+      await expect(legend).toContainText('2Já seinão volta mais');
+      await expect(legend).toContainText('Espaço vira o cartão; as teclas 1 e 2 respondem.');
+      await expect(page.getByText('Como avaliar')).toHaveCount(0);
       const flash = page.locator('button.flash');
       const en = norm(await flash.locator('.h1').textContent());
       // Speaker
@@ -1014,14 +1073,22 @@ test.describe('round 3', () => {
       await ver.click();
       await expect(flash.locator('.p-read')).toBeVisible();
       await expect(ver).toHaveCount(0);
-      const grades = page.locator('button.card.stack.tc');
-      await expect(grades).toHaveCount(4);
+      const grades = answersOf(page);
+      await expect(grades).toHaveCount(2);
       const resp = page.waitForResponse(
         (r) => /\/api\/srs\/cards\/[^/]+\/grade$/.test(r.url()) && r.request().method() === 'POST',
       );
-      await grades.nth(1).click(); // Difícil (10 min)
+      const t0 = Date.now();
+      await grades.nth(NAO_SEI).click();
       const r = await resp;
+      const t1 = Date.now();
       expect(r.status()).toBe(200);
+      await expectBackInDays(page, en, t0, t1);
+      // "Voltam depois" counts the card among the scheduled ones.
+      const later = (before.deck as { at: number }[]).filter((x) => x.at > t0 && x.at < KNOWN_AT).length + 1;
+      await expect(page.locator('.card').filter({ hasText: 'Voltam depois' })).toContainText(
+        `${later} ${later === 1 ? 'agendado' : 'agendados'}`,
+      );
       const aw = ((await r.json()) as { award: { points: number; dayPoints: number } }).award;
       expect(aw.points).toBe(2);
       await expect(page.locator('#fxroot .pts-toast')).toHaveText('+2 pontos');
@@ -1050,7 +1117,10 @@ test.describe('round 3', () => {
       if (!(await flash.count())) break;
       await flash.click();
       const resp = page.waitForResponse((x) => /\/api\/srs\/cards\/[^/]+\/grade$/.test(x.url()));
-      await page.locator('button.card.stack.tc').nth(3).click();
+      // Both answers count as a review; neither brings the card back today.
+      await answersOf(page)
+        .nth(i % 2 === 0 ? JA_SEI : NAO_SEI)
+        .click();
       const r = await resp;
       expect(r.status()).toBe(200);
       const b = (await r.json()) as { award: { newBadges: { id: string }[] } };
@@ -1077,7 +1147,7 @@ test.describe('round 3', () => {
 test.describe('round 4', () => {
   test.describe('desktop', () => {
     test.use(DESKTOP);
-    test('Revisão by keyboard only: focused card flips once, Ouvir speaks, Enter on a grade grades', async ({
+    test('Revisão by keyboard only: focused card flips once, Ouvir speaks, Enter on an answer answers', async ({
       page,
     }) => {
       await login(page, 'ana@parity.test');
@@ -1134,25 +1204,26 @@ test.describe('round 4', () => {
       expect(onVer, '"Ver a tradução" reachable by Tab').toBe(true);
       expect((await focusOutline())?.outline).not.toMatch(/^none|0px$/);
       await page.keyboard.press('Enter');
-      const grades = page.locator('button.card.stack.tc');
-      await expect(grades).toHaveCount(4);
-      // Tab into the grades (focus moved away from the removed button: walk until a grade has focus)
+      const grades = answersOf(page);
+      await expect(grades).toHaveCount(2);
+      // Tab into the answers (focus moved away from the removed button: walk until an answer has focus)
       let onGrade = false;
       for (let i = 0; i < 12 && !onGrade; i++) {
         await page.keyboard.press('Tab');
         onGrade = await page.evaluate(() => document.activeElement?.matches('button.card.stack.tc') ?? false);
       }
-      expect(onGrade, 'grade buttons reachable by Tab').toBe(true);
+      expect(onGrade, 'answer buttons reachable by Tab').toBe(true);
       expect((await focusOutline())?.outline).not.toMatch(/^none|0px$/);
-      expect((await focusOutline())?.label).toMatch(/^De novo/);
-      // Two more Tabs: "Bom" (2 days) so the card leaves today's queue
+      expect((await focusOutline())?.label).toMatch(/^Não sei/);
+      // One more Tab: "Já sei" (the card leaves the reviews for good)
       await page.keyboard.press('Tab');
-      await page.keyboard.press('Tab');
-      expect((await focusOutline())?.label).toMatch(/^Bom/);
+      expect((await focusOutline())?.label).toMatch(/^Já sei/);
+      expect((await focusOutline())?.outline).not.toMatch(/^none|0px$/);
       const resp = page.waitForResponse((r) => /\/api\/srs\/cards\/[^/]+\/grade$/.test(r.url()));
       await page.keyboard.press('Enter');
       const r = await resp;
       expect(r.status()).toBe(200);
+      expect(r.request().postDataJSON()).toEqual({ grade: 4 });
       await expect(page.locator('#fxroot .pts-toast')).toHaveText('+2 pontos');
       await expect(h1).toHaveText(`${due0 - 1} ${due0 - 1 === 1 ? 'cartão hoje' : 'cartões hoje'}`);
       expect((await apiState(page)).game.points).toBe(before.game.points + 2);
@@ -1275,7 +1346,8 @@ test.describe('round 5', () => {
       await pctx.close();
       expect(info).toBe(pinfo);
 
-      // Rapid keyboard grading: Space/3 three times without waiting for the server.
+      // Rapid keyboard answers: Space then 1 or 2 ("Não sei" / "Já sei") three times without waiting for the
+      // server.
       const h1 = page.getByRole('heading', { level: 1 });
       const due0 = Number((await h1.textContent())?.match(/\d+/)?.[0]);
       const k = Math.min(3, due0 - 1);
@@ -1293,7 +1365,7 @@ test.describe('round 5', () => {
       await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
       for (let i = 0; i < k; i++) {
         await page.keyboard.press('Space');
-        await page.keyboard.press('3');
+        await page.keyboard.press(i % 2 === 0 ? '1' : '2');
       }
       await expect.poll(() => responses.length, { timeout: 10_000 }).toBe(k);
       const rs = await Promise.all(responses);
@@ -1318,7 +1390,7 @@ test.describe('round 5', () => {
         });
         await page.getByRole('button', { name: /Ver a tradução/ }).click();
         const resp = page.waitForResponse((r) => /\/api\/srs\/cards\/[^/]+\/grade$/.test(r.url()));
-        await page.locator('button.card.stack.tc').nth(3).click();
+        await answersOf(page).nth(JA_SEI).click();
         await page.locator('aside.side a[href="#/inicio"]').click();
         await expect(page).toHaveURL(/#\/inicio$/);
         const r = await resp;
@@ -1377,22 +1449,23 @@ test.describe('round 6', () => {
     const id0 = added[0]?.id ?? '';
 
     // ---- API abuse (from the page, so Origin and cookie are the app's) ----
-    expect((await pageFetch(page, `/api/srs/cards/${id0}/grade`, { method: 'POST', body: { grade: 4 } })).status).toBe(
-      400,
-    );
-    expect((await pageFetch(page, `/api/srs/cards/${id0}/grade`, { method: 'POST', body: { grade: -1 } })).status).toBe(
-      400,
-    );
-    expect(
-      (await pageFetch(page, `/api/srs/cards/${id0}/grade`, { method: 'POST', body: { grade: '2' } })).status,
-    ).toBe(400);
-    expect(
-      (await pageFetch(page, '/api/srs/cards/nope-404/grade', { method: 'POST', body: { grade: 2 } })).status,
-    ).toBe(404);
-    // Another learner's card (the fixture's main user owns fx-card-001)
-    expect(
-      (await pageFetch(page, '/api/srs/cards/fx-card-001/grade', { method: 'POST', body: { grade: 2 } })).status,
-    ).toBe(404);
+    // GradeBody takes 0-5 (0-3 the prototype's grades for older clients, 4 "Já sei", 5 "Não sei").
+    for (const grade of [6, -1, '2', 2.5, null]) {
+      expect(
+        (await pageFetch(page, `/api/srs/cards/${id0}/grade`, { method: 'POST', body: { grade } })).status,
+        `grade ${JSON.stringify(grade)}`,
+      ).toBe(400);
+    }
+    for (const grade of [2, 5]) {
+      expect((await pageFetch(page, '/api/srs/cards/nope-404/grade', { method: 'POST', body: { grade } })).status).toBe(
+        404,
+      );
+      // Another learner's card (the fixture's main user owns fx-card-001); "Não sei" (5) reads the card's
+      // text first, and still finds nothing of someone else's.
+      expect(
+        (await pageFetch(page, '/api/srs/cards/fx-card-001/grade', { method: 'POST', body: { grade } })).status,
+      ).toBe(404);
+    }
     // No Origin (APIRequestContext does not send one) → CSRF refusal
     const noOrigin = await page.request.post(`/api/srs/cards/${id0}/grade`, { data: { grade: 2 } });
     expect(noOrigin.status()).toBe(403);
@@ -1444,21 +1517,24 @@ test.describe('round 6', () => {
       'mais 2 que você levou dos Extras e das conversas no Mic. Seu baralho tem 2 cartões.',
     );
 
-    // ---- "De novo" twice on the same card the same day: +2 once ----
+    // ---- Each card answered once (+2 each), then the same card again the same day: +2 once ----
     const pts0 = (await apiState(page)).game.points;
     const g1 = page.waitForResponse((r) => /\/api\/srs\/cards\/[^/]+\/grade$/.test(r.url()));
-    await page.locator('button.card.stack.tc').nth(0).click();
+    await answersOf(page).nth(NAO_SEI).click();
     const b1 = (await (await g1).json()) as { award: { awarded: boolean; points: number } | null };
     expect(b1.award?.awarded).toBe(true);
     await expect(page.locator('#fxroot .pts-toast')).toHaveText('+2 pontos');
-    // De novo keeps it due: the other card is next, then this one comes back.
+    // "Não sei" takes it off today's queue: the other card is next.
     await expect(h1).toHaveText(B?.en ?? '');
-    await expect(page.locator('header.topbar')).toContainText('2 cartões hoje');
+    await expect(page.locator('header.topbar')).toContainText('1 cartão hoje');
     await flash.click();
     if (B === c0) {
       await expect(flash).toContainText('Extra · <i>Cena</i>');
       await expect(flash.locator('.p-read')).toContainText('<script>window.__xss=2</script>Olá');
       await expect(flash.locator('.p-read')).toContainText('<b>nota</b>');
+    } else {
+      await expect(flash).toContainText('Mic · teste');
+      await expect(flash.locator('.p-read')).toContainText('Segundo');
     }
     expect(
       await page.evaluate(() => ({
@@ -1467,26 +1543,49 @@ test.describe('round 6', () => {
       })),
     ).toEqual({ xss: null, n: 0 });
     const g2 = page.waitForResponse((r) => /\/grade$/.test(r.url()));
-    await page.locator('button.card.stack.tc').nth(3).click(); // Fácil
+    await answersOf(page).nth(JA_SEI).click();
     const r2 = await g2;
     expect(r2.status()).toBe(200);
-    const total2 = ((await r2.json()) as { award: { total: number } }).award.total;
+    const a2 = ((await r2.json()) as { award: { total: number; points: number; awarded: boolean } }).award;
+    expect(a2.awarded).toBe(true);
+    expect(a2.points).toBe(2);
+    const total2 = a2.total;
+    // Nothing due: A comes back in notKnownDays(A.en) days, B never.
+    await expect(page.getByText('Cards em dia.')).toBeVisible();
+    await expect(
+      page.getByText(`Nenhum cartão para agora. O próximo volta em ${notKnownDays(A?.en ?? '')} dias.`),
+    ).toBeVisible();
+
+    // The same card due again today: only the prototype's "De novo" (grade 0, which GradeBody still takes
+    // from older clients) keeps a card due now, so the API puts A back in today's queue. A card that was not
+    // due pays nothing.
+    const idA = added.find((x) => norm(x.en) === norm(A?.en))?.id ?? '';
+    expect(idA).not.toBe('');
+    const again = await pageFetch(page, `/api/srs/cards/${idA}/grade`, { method: 'POST', body: { grade: 0 } });
+    expect(again.status, again.text).toBe(200);
+    expect((JSON.parse(again.text) as { award: { awarded: boolean } | null }).award?.awarded ?? false).toBe(false);
+    await page.reload();
+    await expect(page.locator('header.topbar')).toContainText('1 cartão hoje');
     await expect(h1).toHaveText(A?.en ?? '');
     await expect(page.locator('#fxroot .pts-toast')).toHaveCount(0, { timeout: 8_000 });
     await flash.click();
     const g3 = page.waitForResponse((r) => /\/grade$/.test(r.url()));
-    await page.locator('button.card.stack.tc').nth(3).click();
+    await answersOf(page).nth(JA_SEI).click();
     const b3 = (await (await g3).json()) as { award: { awarded: boolean; points: number; total: number } | null };
     expect(b3.award?.awarded ?? false, 'second award for the same card today').toBe(false);
     await page.waitForTimeout(400);
     await expect(page.locator('#fxroot .pts-toast')).toHaveCount(0);
+    // Every card known: the empty state says so.
     await expect(page.getByText('Cards em dia.')).toBeVisible();
-    // +2 per first review of each card, nothing for the replay (whose answer may still carry the
-    // "Revisar 5 cartões" mission bonus: that mission is done once nothing is due, as in the prototype).
-    expect(total2).toBe(pts0 + 4);
+    await expect(page.getByText('Você já sabe todos os cartões do seu baralho.', { exact: false })).toBeVisible();
+    // +2 per first review of each card, nothing for the replay. The "Revisar 5 cartões" mission bonus (+15,
+    // once) may come with either of the last two answers: that mission is done once nothing is due, as in the
+    // prototype.
+    expect([pts0 + 4, pts0 + 4 + 15]).toContain(total2);
     expect(b3.award?.points ?? 0).toBe(0);
     const final = b3.award?.total ?? total2;
-    expect([total2, total2 + 15]).toContain(final);
+    expect([pts0 + 4, pts0 + 4 + 15]).toContain(final);
+    expect(final).toBeGreaterThanOrEqual(total2);
     expect((await apiState(page)).game.points).toBe(final);
     await page.goto('/#/conquistas');
     await expect(page.locator('.card.navy')).toContainText(`${final} pontos`);
@@ -1517,7 +1616,9 @@ test.describe('round 6', () => {
     for (let i = 0; i < n && !hit; i++) {
       await flash.click();
       const resp = page.waitForResponse((x) => /\/api\/srs\/cards\/[^/]+\/grade$/.test(x.url()));
-      await page.locator('button.card.stack.tc').nth(2).click();
+      await answersOf(page)
+        .nth(i % 2 === 0 ? NAO_SEI : JA_SEI)
+        .click();
       const r = await resp;
       expect(r.status()).toBe(200);
       const a = ((await r.json()) as { award: { goalHit?: boolean; dayPoints: number; levelUp?: unknown } }).award;
@@ -1602,11 +1703,13 @@ test.describe('round 7', () => {
     await page.goto('/#/revisao');
     const flash = page.locator('button.flash');
     await expect(flash).toBeVisible();
-    // Equal due times: either card may come first. Grade the short one away ("Bom") if it leads.
+    // Equal due times: either card may come first. Answer the short one away ("Não sei") if it leads.
     if (norm(await flash.locator('.h1').textContent()) === 'short card') {
       await flash.click();
+      // Two words: back in 3 days.
+      await expect(answersOf(page).nth(NAO_SEI)).toContainText('volta em 3 dias');
       const g = page.waitForResponse((r) => /\/api\/srs\/cards\/[^/]+\/grade$/.test(r.url()));
-      await page.locator('button.card.stack.tc').nth(2).click();
+      await answersOf(page).nth(NAO_SEI).click();
       expect((await g).status()).toBe(200);
     }
     await expect(flash.locator('.h1')).toHaveText(long);
@@ -1621,6 +1724,8 @@ test.describe('round 7', () => {
     await flash.click();
     await expect(flash.locator('.p-read')).toBeVisible();
     await overflow('revisao long back');
+    // One unbroken word counts as a single word: "Não sei" brings it back in 4 days.
+    await expect(answersOf(page).nth(NAO_SEI)).toContainText('volta em 4 dias');
     // The flash card stays inside the viewport.
     const box = await flash.boundingBox();
     expect.soft((box?.x ?? 0) + (box?.width ?? 0), 'flash card right edge').toBeLessThanOrEqual(375 + 1);
@@ -1628,7 +1733,7 @@ test.describe('round 7', () => {
     // Session gone (cookie cleared / expired): grading sends the learner to entrar, no crash.
     await context.clearCookies();
     const resp = page.waitForResponse((r) => /\/api\/srs\/cards\/[^/]+\/grade$/.test(r.url()));
-    await page.locator('button.card.stack.tc').nth(2).click();
+    await answersOf(page).nth(NAO_SEI).click();
     expect((await resp).status()).toBe(401);
     await expect(page).toHaveURL(/#\/entrar$/, { timeout: 15_000 });
     await expect(page.locator('#fxroot .pts-toast')).toHaveCount(0);
@@ -1723,7 +1828,7 @@ test.describe('round 9', () => {
     }
   });
 
-  test('mobile: a double-click on a grade sends one request and awards once', async ({ page }) => {
+  test('mobile: a double-click on an answer sends one request and awards once', async ({ page }) => {
     await signupFresh(page, 'Nina');
     const add = await pageFetch(page, '/api/srs/cards', {
       method: 'POST',
@@ -1746,11 +1851,12 @@ test.describe('round 9', () => {
       if (/\/api\/srs\/cards\/[^/]+\/grade$/.test(r.url()) && r.method() === 'POST') posts.push(r.url());
     });
     await flash.click();
-    const bom = page.locator('button.card.stack.tc').nth(2);
-    await expect(bom).toBeVisible();
-    await bom.dblclick();
+    const naoSei = answersOf(page).nth(NAO_SEI);
+    // Two words: "Não sei" brings the card back in 3 days.
+    await expect(naoSei).toContainText('volta em 3 dias');
+    await naoSei.dblclick();
     await page.waitForTimeout(800);
-    // The second click lands on the next card's face (grades gone), so it flips at most: one grade.
+    // The second click lands where the answers were (gone with the next card's face), so it answers nothing.
     expect(posts.length, posts.join(',')).toBe(1);
     await expect(page.locator('header.topbar')).toContainText('2 cartões hoje');
     expect((await apiState(page)).game.points).toBe(pts0 + 2);
