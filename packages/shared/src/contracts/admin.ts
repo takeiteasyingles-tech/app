@@ -485,7 +485,6 @@ export const BLOB_KEYS = [
   'mic_follow',
   'mic_pron',
   'mic_help',
-  'ebook_teasers',
   'scene_images',
   'ui_images',
   'onboarding_meta',
@@ -600,7 +599,7 @@ export const ExerciseItemEdit = editable(ExerciseItemRow);
 const EbookEditable = editable(EbookRow.omit({ updatedAt: true }).extend({ title: RequiredTitle }));
 export const EbookEdit = {
   ...EbookEditable,
-  update: EbookEditable.update.extend({
+  update: EbookEditable.update.omit({ title: true, epsLabel: true, scope: true, real: true, pdfMedia: true }).extend({
     testEnabled: EbookRow.shape.testEnabled.removeDefault().optional(),
     testRequiredEpisodes: EbookRow.shape.testRequiredEpisodes.removeDefault().optional(),
     testMinCompleted: EbookRow.shape.testMinCompleted.removeDefault().optional(),

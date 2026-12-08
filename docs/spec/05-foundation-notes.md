@@ -1,5 +1,12 @@
 # Spec 05: Notes from the foundation verifier, for the slice agents
 
+## Reading material retirement (2026-12)
+
+The course no longer offers E-book, Livro or reading PDFs. Migration 0021 clears legacy book
+content. Episode tests and optional Take Five/Take the Lead retain their existing storage rows;
+old releases are sanitized on delivery and course PDF media is blocked. Season certificate PDFs
+remain available. Historical e-book descriptions below are superseded by this decision.
+
 The foundation (F0) has been built and verified. The first section lists known issues; each slice applies the ones that fall in its area. The second section lists conventions every slice follows.
 
 ## Known minor issues

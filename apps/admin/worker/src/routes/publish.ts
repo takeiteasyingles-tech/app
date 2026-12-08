@@ -80,7 +80,6 @@ const currentVersion = async (db: D1Database): Promise<string | null> =>
 /** Tables whose rows show a title to learners, with how each row is named in an issue. */
 const TITLED: readonly (readonly [keyof ContentRows, string, (r: Record<string, unknown>) => string])[] = [
   ['episodes', 'Episódio', (r) => String(r.num)],
-  ['ebooks', 'E-book', (r) => String(r.num)],
   ['extras', 'Extra', (r) => String(r.id)],
   ['albums', 'Álbum', (r) => String(r.id)],
   ['album_tracks', 'Faixa', (r) => String(r.id)],
@@ -96,11 +95,9 @@ const TITLED: readonly (readonly [keyof ContentRows, string, (r: Record<string, 
  */
 export function blankTitleIssues(rows: ContentRows): CompileIssue[] {
   const out: CompileIssue[] = [];
-  const liveEbooks = new Set(rows.episodes.filter((e) => e.status === 'published').map((e) => e.ebook_num));
   for (const [table, noun, name] of TITLED) {
     for (const r of rows[table] as unknown as Record<string, unknown>[]) {
       if (typeof r.title === 'string' && r.title.trim() !== '') continue;
-      if (table === 'ebooks' && !liveEbooks.has(r.num as number)) continue;
       out.push({ file: table, path: `${name(r)}.title`, message: `${noun} ${name(r)} está sem título.` });
     }
   }

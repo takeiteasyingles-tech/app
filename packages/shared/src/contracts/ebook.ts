@@ -6,13 +6,6 @@ import { endpoint } from './http';
 
 export const EbookParams = NumParams;
 
-export const DownloadRes = z.object({
-  ebook: z.int().positive(),
-  /** Real PDF when the e-book has one in R2; the step unlocks either way. */
-  pdf: z.string().nullable(),
-});
-export type DownloadRes = z.infer<typeof DownloadRes>;
-
 /** Answers keyed by question id; null clears one. `reset` (testRedo) clears answers and the done flag. */
 export const TestAnswersBody = z.object({
   answers: z.record(z.string().max(40), TestAnswer.nullable()),
@@ -49,14 +42,6 @@ export const TestResult = z.object({
 export type TestResult = z.infer<typeof TestResult>;
 
 export const ebookApi = {
-  download: endpoint({
-    method: 'POST',
-    path: '/api/ebooks/:n/download',
-    access: 'user',
-    params: EbookParams,
-    res: DownloadRes,
-    rateLimit: 'RL_API',
-  }),
   testAnswers: endpoint({
     method: 'PUT',
     path: '/api/ebooks/:n/test/answers',

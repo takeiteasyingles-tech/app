@@ -220,6 +220,9 @@ export function stampCols(
  * materials). A persona sent with a new assistant needs ai.persona (spec 05 note #1).
  */
 export async function createEntity(db: D1Database, e: Entity, body: Item, writer: Writer): Promise<Item> {
+  if (e.name === 'ebooks') {
+    throw new ApiError('bad_request', 'Os dados de teste e Extras são criados junto com o episódio.');
+  }
   const now = Date.now();
   const persona = typeof body.persona === 'string' ? body.persona : undefined;
   if (persona !== undefined && !can(writer.roles, 'ai.persona')) {
@@ -245,10 +248,8 @@ export async function createEntity(db: D1Database, e: Entity, body: Item, writer
       stmts.push(
         q(
           db,
-          `INSERT INTO ebooks(num,title,eps_label,pass_score,updated_at)
-          SELECT COALESCE(MAX(num),0)+1,?, ?,0,? FROM ebooks`,
-          `E-book · ${String(item.title)}`,
-          `Episódio ${id}`,
+          `INSERT INTO ebooks(num,title,pass_score,updated_at)
+          SELECT COALESCE(MAX(num),0)+1,'',0,? FROM ebooks`,
           now,
         ),
         q(db, 'UPDATE episodes SET ebook_num=(SELECT MAX(num) FROM ebooks) WHERE num=?', id),

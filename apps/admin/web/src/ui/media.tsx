@@ -341,7 +341,7 @@ export function DropZone({
       <div class="grow">
         <div class="h3">{children ?? 'Arraste arquivos para cá'}</div>
         <div class="xs">
-          {kind ? KIND_LABEL[kind] : 'Imagem, áudio, vídeo ou PDF'} · até {fmtBytes(LIMITS.mediaMaxBytes)}
+          {kind ? KIND_LABEL[kind] : 'Imagem, áudio ou vídeo'} · até {fmtBytes(LIMITS.mediaMaxBytes)}
         </div>
       </div>
       <input

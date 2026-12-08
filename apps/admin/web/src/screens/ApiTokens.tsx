@@ -23,7 +23,7 @@ const SCOPE_INFO: Record<ApiTokenScope, [string, string]> = {
   'content.read': ['Ler conteúdo', 'Todo o conteúdo do curso, as publicações e a prévia da publicação.'],
   'content.edit': [
     'Criar, editar e excluir',
-    'Temporadas, episódios, exercícios, conclusões, e-books, testes, Extras, Mic, assistentes e cadastro, no rascunho; faz backup do conteúdo.',
+    'Temporadas, episódios, exercícios, conclusões, testes, Extras, Mic, assistentes e cadastro, no rascunho; faz backup do conteúdo.',
   ],
   'content.publish': [
     'Publicar',

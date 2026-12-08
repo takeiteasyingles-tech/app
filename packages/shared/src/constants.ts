@@ -141,7 +141,6 @@ export const MEDIA_MIME = [
   'audio/wav',
   'video/mp4',
   'video/webm',
-  'application/pdf',
 ] as const;
 
 export const DEFAULT_TZ = 'America/Sao_Paulo';

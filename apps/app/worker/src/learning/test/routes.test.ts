@@ -66,7 +66,7 @@ describe('learning routes', () => {
     const call = app(world());
     expect((await call('POST', '/api/progress/advance', { ep: 1, step: 11 })).status).toBe(400);
     expect((await call('POST', '/api/progress/exercise', { itemId: 'x', choice: 7 })).status).toBe(400);
-    expect((await call('POST', '/api/ebooks/abc/download')).status).toBe(400);
+    expect((await call('POST', '/api/ebooks/abc/download')).status).toBe(404);
   });
 
   it('serve the happy path end to end', async () => {
@@ -80,10 +80,7 @@ describe('learning routes', () => {
     expect(adv.status).toBe(200);
     expect(await adv.json()).toMatchObject({ prog: 2, award: { kind: 'step', awarded: true } });
 
-    expect(await (await call('POST', '/api/ebooks/1/download')).json()).toEqual({
-      ebook: 1,
-      pdf: '/m/media/bb/ebook1.pdf',
-    });
+    expect((await call('POST', '/api/ebooks/1/download')).status).toBe(404);
     // The test opens once both episodes of e-book 1 are done (the trilha's rule).
     expect((await call('PUT', '/api/ebooks/1/test/answers', { answers: { 'eb1-t1': 0 } })).status).toBe(409);
     w.db.exec(

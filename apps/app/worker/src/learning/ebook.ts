@@ -1,6 +1,4 @@
 import {
-  type DownloadRes,
-  mediaUrl,
   type Ok,
   STEP,
   type TestAnswer,
@@ -11,7 +9,7 @@ import {
 } from '@tie/shared';
 import { episodeTestPassScore, pickEpisodeTest } from '@tie/shared/domain/episodeTest';
 import { testGate } from '@tie/shared/domain/testGate';
-import { all, batch, batchRun, fail, one, type Query, q, run } from '@tie/worker-core';
+import { all, batch, batchRun, fail, type Query, q } from '@tie/worker-core';
 import { contentSource, ebookOpen } from './content';
 import type { LearningDeps } from './deps';
 import { checkAnswer, type GradableQuestion, isCorrect, type TestQuestionRow, toGradable } from './grade';
@@ -25,7 +23,6 @@ export const MAX_ANSWERS_PER_REQUEST = 200;
 interface EbookRow {
   num: number;
   pass_score: number;
-  pdf_key: string | null;
   test_enabled?: number;
   test_required_episodes?: string;
   test_min_completed?: number | null;
@@ -35,41 +32,6 @@ interface AnswerRow {
   question_id: string;
   choice_idx: number | null;
   text_value: string | null;
-}
-
-/**
- * POST /api/ebooks/:n/download: marks it downloaded (unlocks player step 3); returns the PDF when
- * there is one. Only e-books of a published episode (ebookOpen); nothing is written otherwise.
- */
-export async function download(d: LearningDeps, n: number): Promise<DownloadRes> {
-  const [availability, book] = await Promise.all([
-    ebookOpen(d, n),
-    one<EbookRow>(
-      d.db,
-      `SELECT b.num, b.pass_score, m.r2_key AS pdf_key FROM ebooks b LEFT JOIN media m ON m.id = b.pdf_media
-       WHERE b.num = ?`,
-      n,
-    ),
-  ]);
-  if (!book) throw fail('not_found');
-  if (!availability.open) throw fail('content_unavailable');
-  // Keeps the first download time.
-  await run(
-    d.db,
-    'INSERT OR IGNORE INTO user_ebooks(user_id, ebook_num, downloaded_at) VALUES(?, ?, ?)',
-    d.userId,
-    n,
-    d.now,
-  );
-  // Snapshot mode: only the published file's PDF (none when compile.ts did not ship this e-book, so an
-  // unpublished PDF edit never leaks through the live row). D1 mode: the live row's.
-  const pdf =
-    availability.source === 'snapshot'
-      ? (availability.snapshot?.pdf ?? null)
-      : book.pdf_key
-        ? mediaUrl(book.pdf_key)
-        : null;
-  return { ebook: book.num, pdf };
 }
 
 /** A snapshot test question in the D1 row shape toGradable() reads. */

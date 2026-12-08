@@ -53,7 +53,6 @@ describe('endpoint tables', () => {
   });
 
   it('builds paths', () => {
-    expect(buildPath(ebookApi.download.path, { n: 1 })).toBe('/api/ebooks/1/download');
     expect(contentFileUrl('abcdef12', 'ep/1.json')).toBe('/api/content/v/abcdef12/ep/1.json');
     expect(() => buildPath('/x/:id', {})).toThrow();
   });

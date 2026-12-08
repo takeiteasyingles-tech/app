@@ -100,7 +100,7 @@ const mediaRow = (r: MediaDb): MediaRow => ({
 
 route(routes, api.list, async (c) => {
   const query = queryOf(c, api.list.query);
-  const where: string[] = [];
+  const where: string[] = ["kind <> 'pdf'"];
   const binds: Bind[] = [];
   if (query.kind) {
     where.push('kind = ?');
@@ -297,6 +297,7 @@ async function serveStaffMedia(c: Ctx): Promise<Response> {
   if (!key) throw new ApiError('not_found');
   let res: Response;
   if (key.startsWith('media/')) {
+    if (key.toLowerCase().endsWith('.pdf')) throw new ApiError('not_found');
     res = await serveObject(c.env.MEDIA, key, c.req.raw, { cacheControl: CONTENT_MEDIA_CACHE });
   } else if (key.startsWith('users/')) {
     // Learner uploads (photos under review, removed ones kept as evidence): moderators and admins.

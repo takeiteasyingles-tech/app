@@ -28,7 +28,7 @@ const SCOPE_OPTS: readonly (readonly [BackupScope, string])[] = [
 
 const SCOPE_HINT: Record<BackupScope, string> = {
   full: 'Banco inteiro: conteúdo, alunos, progresso, pontos, configurações e auditoria (sem sessões ativas).',
-  content: 'Só o curso: temporadas, episódios, exercícios, e-books, testes, Extras, Mic, assistentes e cadastro.',
+  content: 'Só o curso: temporadas, episódios, exercícios, testes, Extras, Mic, assistentes e cadastro.',
 };
 
 const KIND: Record<BackupKind, [string, string]> = {
@@ -73,7 +73,7 @@ const TABLE_LABEL: Record<string, string> = {
   mic_phrases: 'frases do Mic',
   exercises: 'exercícios',
   exercise_items: 'questões de exercício',
-  ebooks: 'e-books',
+  ebooks: 'testes e Extras',
   ebook_test_questions: 'questões de teste',
   extras: 'Extras',
   albums: 'álbuns',
@@ -297,7 +297,7 @@ function BackupList({
       body: (
         <div class="stack" style={{ '--gap': '10px' }}>
           <p class="sm">
-            Temporadas, episódios, exercícios, e-books, testes, Extras e o resto do curso voltam a ser como neste
+            Temporadas, episódios, exercícios, testes, Extras e o resto do curso voltam a ser como neste
             backup, e vão direto para o app. Alunos, progresso e pontos não mudam. Antes, o painel guarda um backup do
             conteúdo atual.
           </p>

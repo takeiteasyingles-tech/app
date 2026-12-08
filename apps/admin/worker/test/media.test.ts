@@ -79,10 +79,10 @@ describe('media library', () => {
   });
 
   it('lists with filters and pages', async () => {
-    for (let i = 0; i < 3; i++) await upload(pngBytes(10 + i, 10), 'image/png', `img-${i}.png`);
-    await upload(new TextEncoder().encode('%PDF-1.7\n%x'), 'application/pdf', 'ebook.pdf');
+    for (let i = 0; i < 4; i++) await upload(pngBytes(10 + i, 10), 'image/png', `img-${i}.png`);
+    expect((await upload(new TextEncoder().encode('%PDF-1.7\n%x'), 'application/pdf', 'ebook.pdf')).status).toBe(415);
     const pdfs = await editor.client.json(`${M.list.path}?kind=pdf`);
-    expect(pdfs.body.items.map((m: { mime: string }) => m.mime)).toEqual(['application/pdf']);
+    expect(pdfs.body.items).toEqual([]);
     const named = await editor.client.json(`${M.list.path}?q=img-1`);
     expect(named.body.items).toHaveLength(1);
     const first = await editor.client.json(`${M.list.path}?limit=3`);

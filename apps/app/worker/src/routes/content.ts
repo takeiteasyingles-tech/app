@@ -46,6 +46,31 @@ const CACHE_ORIGIN = 'https://tie-content.internal';
 /** Re-issue tie_m when it is missing, foreign or has less than this left (it lives 12h). */
 const MEDIA_REFRESH_MS = 6 * HOUR;
 
+/** Older immutable releases can still be requested by hash. Remove retired reading material there too. */
+function withoutCourseMaterials(file: string, source: string): string {
+  if (file !== 'catalog.json' && !file.startsWith('ep/') && !file.startsWith('ebook/')) return source;
+  const value = JSON.parse(source) as Record<string, unknown>;
+  if (file === 'catalog.json') {
+    delete value.ebooks;
+    if (Array.isArray(value.episodes)) {
+      for (const episode of value.episodes as Record<string, unknown>[]) {
+        if (Array.isArray(episode.extras)) episode.extras = episode.extras.filter((part) => part !== 'real');
+      }
+    }
+  } else if (file.startsWith('ep/')) {
+    delete value.ebookEps;
+    delete value.ebookTitle;
+    delete value.scope;
+  } else {
+    for (const field of ['title', 'epsLabel', 'scope', 'real', 'pdf', 'teaser']) delete value[field];
+    if (Array.isArray(value.extrasOn)) value.extrasOn = value.extrasOn.filter((part) => part !== 'real');
+    if (Array.isArray(value.extrasCards)) {
+      value.extrasCards = (value.extrasCards as { go?: string }[]).filter((card) => !card.go?.endsWith('/real'));
+    }
+  }
+  return JSON.stringify(value);
+}
+
 // ---------- Readers (shared by the routes and ContentService) ----------
 
 interface CurrentRow {
@@ -135,8 +160,9 @@ routes.get(api.manifest.path, requireUser(), rateLimit('RL_API'), async (c) => {
 routes.get(api.file.path, requireUser(), rateLimit('RL_API'), vParam(ContentFileParams), async (c) => {
   const s = sessionOf(c);
   const { ver, file } = c.req.valid('param');
-  const text = await readContentFile(c.env, ver, file);
-  if (text === null) throw fail('not_found');
+  const source = await readContentFile(c.env, ver, file);
+  if (source === null) throw fail('not_found');
+  const text = withoutCourseMaterials(file, source);
   if (file.startsWith('extra/') && !hasFeature(s.plan?.features, PLAN_FEATURES.premiumExtras)) {
     let premium = false;
     try {
@@ -156,8 +182,8 @@ routes.get(api.file.path, requireUser(), rateLimit('RL_API'), vParam(ContentFile
     }
     if (premium) throw fail('plan_required');
   }
-  const etag = `"${ver}:${file}"`;
-  const headers = { ETag: etag, 'Cache-Control': IMMUTABLE };
+  const etag = `"${ver}:${file}:reading-removed"`;
+  const headers = { ETag: etag, 'Cache-Control': 'private, no-cache' };
   if (etagMatches(c.req.header('If-None-Match'), etag)) return c.body(null, 304, headers);
   return c.body(text, 200, { ...headers, 'Content-Type': JSON_TYPE });
 });
@@ -174,7 +200,7 @@ async function sharedParsedFile<T>(env: Pick<Env, 'MEDIA'>, ver: string, file: s
   if (parsed.has(k)) return parsed.get(k) as T;
   const text = await readContentFile(env, ver, file);
   if (text === null) return null;
-  const value = JSON.parse(text) as T;
+  const value = JSON.parse(withoutCourseMaterials(file, text)) as T;
   if (parsed.size >= PARSED_MAX) parsed.delete(parsed.keys().next().value as string);
   parsed.set(k, value);
   return value;

@@ -8,11 +8,11 @@ import { Icon } from '@tie/ui';
 import { layoutOf } from '../../shell';
 import { loadEbook, state, useContent } from '../../store';
 
-type Part = 'five' | 'lead' | 'real' | 'out';
+type Part = 'five' | 'lead' | 'out';
 
 /** Which extra a card is, from its route ("ebook/1/five"); no route = Take It Out, in production. */
 function partOf(x: EbookExtraCard): Part {
-  const m = /\/(five|lead|real)$/.exec(x.go);
+  const m = /\/(five|lead)$/.exec(x.go);
   return (m?.[1] as Part | undefined) ?? 'out';
 }
 
@@ -20,15 +20,14 @@ function partOf(x: EbookExtraCard): Part {
 function hasContent(eb: Ebook, p: Part): boolean {
   if (p === 'five') return eb.five.length > 0;
   if (p === 'lead') return eb.lead.length > 0;
-  if (p === 'real') return eb.real.length > 0;
   return true;
 }
 
-export function EpisodeExtras({ ebook }: { ebook: number | null | undefined }) {
+export function EpisodeExtras({ ep, ebook }: { ep: number; ebook: number | null | undefined }) {
   const { data: eb } = useContent<Ebook>(() => (ebook ? loadEbook(ebook) : Promise.reject(new Error('none'))), [ebook]);
   if (!eb) return null;
-  const on = new Set<Part>(eb.extrasOn ?? ['five', 'lead', 'real', 'out']);
-  const cards = eb.extrasCards.filter((x) => on.has(partOf(x)) && hasContent(eb, partOf(x)));
+  const on = new Set<Part>((eb.extrasOn ?? ['five', 'lead', 'out']).filter((part): part is Part => part !== 'real'));
+  const cards = eb.extrasCards.filter((x) => !x.go.endsWith('/real') && on.has(partOf(x)) && hasContent(eb, partOf(x)));
   if (!cards.length) return null;
   const desk = layoutOf(state.value) === 'desktop';
   return (
@@ -36,7 +35,7 @@ export function EpisodeExtras({ ebook }: { ebook: number | null | undefined }) {
       <div class="lbl">Take some extras · opcionais</div>
       <div style={{ display: 'grid', gridTemplateColumns: desk ? '1fr 1fr' : '1fr', gap: '10px' }}>
         {cards.map((x) => {
-          const go = partOf(x) === 'out' ? '' : `ebook/${eb.num}/${partOf(x)}`;
+          const go = partOf(x) === 'out' ? '' : `episodio/${ep}/extras/${partOf(x)}`;
           const inner = (
             <>
               <div class={`row between ${go ? 'base' : ''}`}>

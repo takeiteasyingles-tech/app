@@ -33,7 +33,7 @@ function targetHref(e: AuditEntry): string | null {
     case 'mic_mission':
       return `conteudo/missoes/${e.targetId}`;
     case 'ebook':
-      return `conteudo/ebooks/${e.targetId}`;
+      return null;
     default:
       return null;
   }

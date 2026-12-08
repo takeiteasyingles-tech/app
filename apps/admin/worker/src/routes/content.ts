@@ -102,7 +102,6 @@ export const BLOB_SCHEMAS: Record<(typeof BLOB_KEYS)[number], z.ZodType> = {
   mic_follow: z.array(z.strictObject(ScriptLine.shape)),
   mic_pron: z.array(z.strictObject({ ...PronPhrase.shape, id: PronPhrase.shape.id.optional() })),
   mic_help: z.array(strict(Bilingual)),
-  ebook_teasers: z.record(NumKey, z.strictObject({ title: z.string(), sub: z.string() })),
   scene_images: z.strictObject({ default: IdString.nullable(), episodes: z.record(NumKey, IdString) }),
   ui_images: z.record(z.string().regex(/^[\w./-]{1,80}$/), IdString),
   onboarding_meta: z.strictObject({ remindMax: z.int().min(1).max(24) }),

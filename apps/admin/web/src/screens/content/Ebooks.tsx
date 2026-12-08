@@ -1,5 +1,4 @@
-// E-books: the list and the editor (Take Five blocks, Take it for Real cards, Take the Lead turns,
-// the chat, the Extras cards, the PDF) with the e-book test questions as child rows.
+// Legacy storage for the episode test and optional extras. There is no book or PDF editor.
 
 import { EBOOK_EXTRAS, type EbookExtra } from '@tie/shared/constants';
 import {
@@ -22,7 +21,7 @@ import { ExtrasVoices } from './ExtrasVoices';
 import { BLOCK_SPECS } from './episodeSpecs';
 
 const C = adminContentApi;
-const EB_KEYS = keysOf(EbookSchema.create);
+const EB_KEYS = keysOf(EbookSchema.update);
 const TQ_KEYS = keysOf(TestQuestionEdit.create);
 
 function RequiredEpisodes({ value, set, id, err }: CustomProps) {
@@ -76,11 +75,11 @@ const OPT_SPECS: Spec[] = [
   { t: 'text', k: 'fix', label: 'Correção (se errada)', opt: 'undef' },
 ];
 
-/** PROD (0018): which of the e-book extras the episode's Concluído screen offers. */
+/** Optional extras offered on the episode's completion screen. */
 const EXTRA_NAMES: Record<EbookExtra, string> = {
   five: 'Take Five · páginas culturais',
   lead: 'Take the Lead · conversa com a Margaret',
-  real: 'Take it for Real · o livro × a rua',
+  real: 'Take it for Real',
   out: 'Take It Out · quadrinhos (em produção)',
 };
 
@@ -100,7 +99,7 @@ function ExtrasOnField({ value, set, id }: CustomProps) {
       hint="Os extras ligados aparecem na tela de conclusão do episódio, em “Take some extras · opcionais”. Desligue os que não devem ficar. O conteúdo de cada um fica nas abas ao lado."
     >
       <div class="stack" style={{ '--gap': '10px' }}>
-        {EBOOK_EXTRAS.map((k) => (
+        {EBOOK_EXTRAS.filter((k) => k !== 'real').map((k) => (
           <div key={k} class="row" style={{ '--gap': '10px' }}>
             <Switch id={`${id}-${k}`} on={on.has(k)} onChange={(v) => toggle(k, v)} label={EXTRA_NAMES[k]} />
             <span>{EXTRA_NAMES[k]}</span>
@@ -113,12 +112,6 @@ function ExtrasOnField({ value, set, id }: CustomProps) {
 
 const SPECS: Record<string, readonly Spec[]> = {
   quais: [{ t: 'custom', k: 'extrasOn', label: 'Aparecem no fim do episódio', wide: true, render: ExtrasOnField }],
-  geral: [
-    { t: 'text', k: 'title', label: 'Título' },
-    { t: 'text', k: 'epsLabel', label: 'Episódios cobertos', opt: 'null', hint: 'Ex.: "Episódios 01 e 02".' },
-    { t: 'text', k: 'scope', label: 'O que o e-book cobre', opt: 'null', rows: 3 },
-    { t: 'media', k: 'pdfMedia', label: 'PDF do e-book', kind: 'pdf', opt: 'null' },
-  ],
   five: [
     {
       t: 'list',
@@ -127,20 +120,6 @@ const SPECS: Record<string, readonly Spec[]> = {
       item: 'bloco',
       of: BLOCK_SPECS,
       summary: (v) => [v.k, v.title].filter(Boolean).join(' · '),
-    },
-  ],
-  real: [
-    {
-      t: 'list',
-      k: 'real',
-      label: 'Cartões',
-      item: 'cartão',
-      summary: (v) => String(v.street ?? ''),
-      of: [
-        { t: 'text', k: 'street', label: 'Na rua' },
-        { t: 'text', k: 'book', label: 'No livro', hint: 'Vazio quando não está no livro.' },
-        { t: 'text', k: 'why', label: 'Por quê', rows: 2 },
-      ],
     },
   ],
   lead: [
@@ -259,19 +238,8 @@ const SPECS: Record<string, readonly Spec[]> = {
   ],
 };
 
-const TABS = [
-  ['geral', 'Geral'],
-  ['five', 'Take Five'],
-  ['real', 'Take it for Real'],
-  ['lead', 'Take the Lead'],
-  ['chat', 'Conversa'],
-  ['extras', 'Extras'],
-  ['regras', 'Regra de liberação'],
-  ['teste', 'Teste'],
-] as const;
-
 const ALL = Object.values(SPECS).flat();
-const tabOf = tabFinder(SPECS, 'geral');
+const tabOf = tabFinder(SPECS, 'teste');
 const bySort = (a: TestQuestionRow, b: TestQuestionRow) => a.n - b.n;
 
 async function loadDoc(num: number, signal: AbortSignal): Promise<Doc> {
@@ -300,7 +268,7 @@ function normalize(d: Doc): Doc {
 }
 
 function validate(d: Doc): Record<string, string> {
-  const out: Record<string, string> = { ...zodErrors(EbookSchema.create, pick(d, EB_KEYS)) };
+  const out: Record<string, string> = { ...zodErrors(EbookSchema.update, pick(d, EB_KEYS)) };
   const ns = new Map<number, number>();
   d.tq.forEach((q, i) => {
     Object.assign(out, prefixErrors(zodErrors(TestQuestionEdit.create, pick(q as unknown as Obj, TQ_KEYS)), `tq.${i}`));
@@ -314,7 +282,7 @@ function validate(d: Doc): Record<string, string> {
 
 async function persist(base: Doc, d: Doc): Promise<Doc> {
   const b: Doc = JSON.parse(JSON.stringify(base));
-  let stage = 'o e-book';
+  let stage = 'os dados do episódio';
   try {
     const patch = patchOf(pick(b, EB_KEYS), pick(d, EB_KEYS), EB_KEYS);
     if (Object.keys(patch).length) {
@@ -335,7 +303,7 @@ async function persist(base: Doc, d: Doc): Promise<Doc> {
     );
   } catch (e) {
     b.tq.sort(bySort);
-    throw new PartialSave(b, e, stage, stage === 'o e-book');
+    throw new PartialSave(b, e, stage, stage === 'os dados do episódio');
   }
   b.tq.sort(bySort);
   return b;
@@ -343,7 +311,6 @@ async function persist(base: Doc, d: Doc): Promise<Doc> {
 
 function Preview({ d, tab }: { d: Doc; tab: string }) {
   const five = (d.five as EbookRow['five']) ?? [];
-  const real = (d.real as EbookRow['real']) ?? [];
   return (
     <aside class="ad-preview" aria-label="Prévia para o aluno">
       <span class="lbl">Prévia no app</span>
@@ -355,27 +322,10 @@ function Preview({ d, tab }: { d: Doc; tab: string }) {
             ) : (
               <div class="card dash tc sm">As páginas aparecem aqui.</div>
             )
-          ) : tab === 'real' ? (
-            real.map((c, i) => (
-              <div key={i} class="card stack" style={{ '--gap': '6px' }}>
-                <span class="lbl or">Na rua</span>
-                <div class="en">{c.street}</div>
-                <div class="row" style={{ '--gap': '6px' }}>
-                  <span class="lbl">No livro</span>
-                  {c.book ? <span class="sm">{c.book}</span> : <span class="pill">Não está no livro</span>}
-                </div>
-                <div class="sm">{c.why}</div>
-              </div>
-            ))
           ) : (
             <div class="card stack" style={{ '--gap': '8px' }}>
-              <span class="lbl or">E-book {d.num}</span>
-              <div class="h2">{String(d.title ?? '')}</div>
-              {d.epsLabel ? <span class="pill bl">{String(d.epsLabel)}</span> : null}
-              {d.scope ? <p class="sm">{String(d.scope)}</p> : null}
-              <div class="xs">
-                Teste: {d.tq.length} questões · passa com {String(d.passScore)}
-              </div>
+              <span class="lbl or">Extras do episódio</span>
+              <div class="xs">{d.tq.length} questões no teste do episódio</div>
             </div>
           )}
         </div>
@@ -394,7 +344,6 @@ const EXTRAS_TABS = [
   ['quais', 'Quais aparecem'],
   ['five', 'Take Five'],
   ['lead', 'Take the Lead'],
-  ['real', 'Take it for Real'],
   ['extras', 'Cartões'],
   ['vozes', 'Vozes'],
 ] as const;
@@ -429,27 +378,17 @@ export function EbookEdit({
   extrasOnly = false,
 }: ScreenProps & { testOnly?: boolean; extrasOnly?: boolean }) {
   const num = Number(params.num);
-  const tabs = testOnly
-    ? TEST_TABS
-    : extrasOnly
-      ? EXTRAS_TABS
-      : params.ep
-        ? TABS.filter(([id]) => id !== 'regras' && id !== 'teste')
-        : TABS;
+  const tabs = testOnly ? TEST_TABS : EXTRAS_TABS;
   return (
     <DocEditor<Doc>
       load={(signal) => loadDoc(num, signal)}
       deps={[num, testOnly]}
-      title={(d) =>
-        testOnly
-          ? `Take the Test · episódio ${params.ep}`
-          : extrasOnly
-            ? `Take Some Extras · episódio ${params.ep}`
-            : `E-book ${d.num} · ${String(d.title || '')}`
+      title={() =>
+        testOnly ? `Take the Test · episódio ${params.ep}` : `Take Some Extras · episódio ${params.ep}`
       }
-      kicker={testOnly ? 'Teste do episódio' : extrasOnly ? 'Extras do fim do episódio' : 'E-book do episódio'}
+      kicker={testOnly ? 'Teste do episódio' : 'Extras do fim do episódio'}
       back={params.ep ? `conteudo/episodios/${params.ep}` : 'conteudo/temporadas'}
-      noun={testOnly ? 'Teste' : extrasOnly ? 'Extras' : 'E-book'}
+      noun={testOnly ? 'Teste' : 'Extras'}
       tabs={tabs}
       tab={tabs.some(([id]) => id === q.aba) ? q.aba : tabs[0]?.[0]}
       specs={testOnly ? TEST_SPECS : extrasOnly && params.ep ? extrasSpecs(Number(params.ep)) : SPECS}
@@ -478,16 +417,6 @@ export function EbookEdit({
         ) : (
           <Preview d={d} tab={tab} />
         )
-      }
-      remove={
-        testOnly || extrasOnly
-          ? undefined
-          : {
-              id: String(num),
-              body: 'Some do rascunho. Se houver episódios ligados a ele ou alunos com download ou teste, o servidor recusa.',
-              run: () => call(C.ebooks.remove, { params: { id: String(num) } }),
-              after: params.ep ? `conteudo/episodios/${params.ep}` : 'conteudo/temporadas',
-            }
       }
     />
   );

@@ -6,10 +6,10 @@ import { activator, Icon, Topbar } from '@tie/ui';
 import type { ComponentChildren } from 'preact';
 import { route } from '../../router';
 import { layoutOf } from '../../shell';
-import { loadEbook, state, useContent } from '../../store';
+import { state } from '../../store';
 
-/** The only e-book with screens (ROUTES: #/ebook/1 and #/ebook/1/:part). */
-export const ebookNumber = (): number => Number(route.value.params.num ?? 1);
+/** Episode number of the optional activity route. */
+export const episodeNumber = (): number => Number(route.value.params.ep ?? 1);
 
 export const pad2 = (n: number): string => String(n).padStart(2, '0');
 
@@ -18,12 +18,6 @@ export const sub = (t: string | undefined, name: string | undefined): string =>
   String(t || '')
     .split('{N}')
     .join(name || '');
-
-/** ebook/1.json, shared with every screen that asked for it. */
-export function useEbook() {
-  const num = ebookNumber();
-  return useContent<Ebook>(() => loadEbook(num), [num]);
-}
 
 /** "Lições 1 e 2" from the e-book's episodes. */
 export function lessonsLabel(eb: Pick<Ebook, 'episodes'>): string {
@@ -82,7 +76,7 @@ export function LoadFailed({ back, kicker, title }: { back: string; kicker: stri
       <div class="scroll">
         <div class="wrap stack" style={{ '--wrap': '760px', '--gap': '14px' }}>
           <div class="card stack" style={{ '--gap': '8px' }}>
-            <div class="h3">Não deu para abrir este e-book agora.</div>
+            <div class="h3">Não deu para abrir este extra agora.</div>
             <p class="p">Confira a internet e tente de novo.</p>
           </div>
         </div>
@@ -146,9 +140,9 @@ export function PartFrame({
   children?: ComponentChildren;
 }) {
   const desk = isDesk();
-  const EB = ebookNumber();
-  const kicker = kickerText ?? `E-book ${pad2(EB)} · ${kick}`;
-  const back = backTo ?? `ebook/${EB}`;
+  const ep = episodeNumber();
+  const kicker = kickerText ?? `Episódio ${pad2(ep)} · ${kick}`;
+  const back = backTo ?? `concluido/${ep}`;
   return (
     <>
       {desk ? null : <Topbar back={back} kicker={kicker} title={title} />}

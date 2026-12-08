@@ -73,7 +73,7 @@ describe('content CRUD', () => {
     expect(back.body.item).toMatchObject({ sceneMedia: 'm-video', sceneYoutube: null });
   });
 
-  it('validates test release rules and preserves them when only the book title changes', async () => {
+  it('validates test release rules and rejects changes to retired course books', async () => {
     const path = p(C.ebooks.update.path, 1);
     expect(
       (await editor.client.json(path, { method: 'PUT', json: { testRequiredEpisodes: [1, 2], testMinCompleted: 3 } }))
@@ -86,7 +86,9 @@ describe('content CRUD', () => {
     });
     expect(set.status).toBe(200);
     const rename = await editor.client.json(path, { method: 'PUT', json: { title: 'Livro do episódio' } });
-    expect(rename.body.item).toMatchObject({ testEnabled: false, testRequiredEpisodes: [1, 2], testMinCompleted: 2 });
+    expect(rename.status).toBe(400);
+    const current = await editor.client.json(p(C.ebooks.get.path, 1));
+    expect(current.body.item).toMatchObject({ testEnabled: false, testRequiredEpisodes: [1, 2], testMinCompleted: 2 });
   });
 
   it('lists, filters by parent and reads items in API shape', async () => {

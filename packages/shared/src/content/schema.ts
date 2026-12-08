@@ -40,24 +40,9 @@ export const EpisodeIndexEntry = z.object({
   season: z.int().positive().nullable(),
   ebook: z.int().positive().nullable(),
   extra: z.string().nullable().default(null),
-});
-export type EpisodeIndexEntry = z.infer<typeof EpisodeIndexEntry>;
-
-export const EbookIndexEntry = z.object({
-  num: z.int().positive(),
-  title: z.string(),
-  epsLabel: z.string().nullable(),
-  scope: z.string().nullable(),
-  episodes: z.array(z.int().positive()),
-  available: z.boolean(),
-  testQuestionCount: z.int().min(0).default(0),
-  testEnabled: z.boolean().default(true),
-  testRequiredEpisodes: z.array(z.int().positive()).default([]),
-  testMinCompleted: z.int().positive().nullable().default(null),
-  /** PROD (0018): the extras the episode end offers (switched on and with content), for the Trilha. */
   extras: z.array(z.enum(EBOOK_EXTRAS)).default([]),
 });
-export type EbookIndexEntry = z.infer<typeof EbookIndexEntry>;
+export type EpisodeIndexEntry = z.infer<typeof EpisodeIndexEntry>;
 
 // ---------- Onboarding option lists (option_lists table) ----------
 
@@ -360,7 +345,6 @@ export const Catalog = z.object({
   /** Episode titles by position (index = num - 1), as TIE.data.TITLES. */
   titles: z.array(z.string()),
   episodes: z.array(EpisodeIndexEntry),
-  ebooks: z.array(EbookIndexEntry),
   cast: z.record(z.string(), CastMember),
   onboarding: OnboardingLists,
   focus: z.record(z.string(), FocusCard),
@@ -528,9 +512,6 @@ export const Episode = z.object({
   status: EpisodeStatus,
   season: z.int().positive().nullable(),
   ebook: z.int().positive(),
-  ebookEps: z.string(),
-  ebookTitle: z.string(),
-  scope: z.string(),
   synopsis: z.string(),
   introAudio: OptMedia,
   songAudio: OptMedia,
@@ -615,12 +596,8 @@ export type TestPart = z.infer<typeof TestPart>;
 
 export const Ebook = z.object({
   num: z.int().positive(),
-  title: z.string(),
-  epsLabel: z.string(),
-  scope: z.string(),
   episodes: z.array(z.int().positive()),
   five: z.array(Block),
-  real: z.array(RealCard),
   lead: z.array(LeadTurn),
   chat: z.array(ChatTurn),
   extrasCards: z.array(EbookExtraCard),
@@ -629,14 +606,11 @@ export const Ebook = z.object({
    * Concluído screen offers, in this order. Absent = all of them.
    */
   extrasOn: z.array(z.enum(EBOOK_EXTRAS)).optional(),
-  pdf: OptMedia,
   passScore: z.int().min(0),
   testEnabled: z.boolean().default(true),
   testRequiredEpisodes: z.array(z.int().positive()).default([]),
   testMinCompleted: z.int().positive().nullable().default(null),
   test: z.array(TestPart),
-  /** "Na próxima" teaser card. */
-  teaser: z.object({ title: z.string(), sub: z.string() }).nullable(),
 });
 export type Ebook = z.infer<typeof Ebook>;
 

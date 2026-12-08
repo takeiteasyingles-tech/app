@@ -44,7 +44,7 @@ const TABLE_LABEL: Record<string, string> = {
   album_tracks: 'Faixa',
   assistants: 'Assistente',
   assistant_clips: 'Vídeo de assistente',
-  ebooks: 'E-book',
+  ebooks: 'Teste e Extras',
   option_lists: 'Lista do cadastro',
   content_blobs: 'Bloco de conteúdo',
   content_releases: 'Publicação',
@@ -62,7 +62,7 @@ function refHref(table: string, id: string): string | null {
     case 'assistant_clips':
       return `conteudo/assistentes/${id.split(':')[0]}`;
     case 'ebooks':
-      return `conteudo/ebooks/${id}`;
+      return null;
     case 'content_releases':
       return 'publicacoes';
     case 'option_lists':
@@ -212,7 +212,6 @@ export function Media({ q }: ScreenProps) {
               ['image', 'Imagens'],
               ['audio', 'Áudios'],
               ['video', 'Vídeos'],
-              ['pdf', 'PDFs'],
             ]}
           />
         </div>
@@ -238,7 +237,7 @@ export function Media({ q }: ScreenProps) {
         <Empty
           icon="image"
           title={search || kind ? 'Nada com esses filtros.' : 'A biblioteca está vazia.'}
-          body="Envie imagens, áudios, vídeos ou PDFs acima."
+          body="Envie imagens, áudios ou vídeos acima."
         />
       ) : (
         <>

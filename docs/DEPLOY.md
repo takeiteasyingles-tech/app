@@ -17,6 +17,7 @@ All commands run from the repo root in PowerShell unless a step says `cd`. `npx 
 - A Cloudflare account on the **Workers Paid** plan. Password hashing is PBKDF2 at 100k iterations, which needs more CPU per request than the free plan allows. Rate-limit bindings and Smart Placement also expect a paid account.
 - A registered `workers.dev` subdomain. Check it under Dashboard → Workers & Pages → your subdomain. This guide calls it `<subdomain>`.
 - Authentication. Either run `npx wrangler login`, or set an API token that has Workers Scripts:Edit, D1:Edit, Workers R2 Storage:Edit and Workers AI:Read:
+  On Windows, `npm run auth:cloudflare` opens the OAuth device login in the browser (no localhost callback) and verifies that the project uses OAuth. Wrangler can load `CLOUDFLARE_API_TOKEN` from the root `.env` file even after it is removed from the current shell. Comment out that line in `.env` and remove any shell variable before deploying; otherwise the API token takes priority over the browser login.
   ```powershell
   $env:CLOUDFLARE_API_TOKEN = '<token>'
   $env:CLOUDFLARE_ACCOUNT_ID = '<account id>'

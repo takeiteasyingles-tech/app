@@ -7,7 +7,7 @@
 import type { Block, BlockRow } from '@tie/shared/content/schema';
 import { activator, Btn, Icon } from '@tie/ui';
 import { useEffect, useRef, useState } from 'preact/hooks';
-import { ebookNumber } from './common';
+import { route } from '../../router';
 
 const BAD = 'EVITE';
 
@@ -280,10 +280,9 @@ function Index({
   );
 }
 
-/** The e-book's other parts, after the last page, so the reading leads somewhere next. */
-const more = (EB: number): readonly { go: string; name: string; meta: string; icon: string }[] => [
-  { go: `ebook/${EB}/lead`, name: 'Take the Lead', meta: 'Conversa com a Margaret', icon: 'chat' },
-  { go: `ebook/${EB}/real`, name: 'Take it for Real', meta: 'O livro × a rua', icon: 'bulb' },
+/** The next optional activity after the culture pages. */
+const more = (ep: number): readonly { go: string; name: string; meta: string; icon: string }[] => [
+  { go: `episodio/${ep}/extras/lead`, name: 'Take the Lead', meta: 'Conversa com a Margaret', icon: 'chat' },
 ];
 
 function More({ desk }: { desk: boolean }) {
@@ -299,7 +298,7 @@ function More({ desk }: { desk: boolean }) {
             : { padding: '4px 16px' }
         }
       >
-        {more(ebookNumber()).map((x, j) => (
+        {more(Number(route.value.params.ep)).map((x, j) => (
           <a
             key={x.go}
             href={`#/${x.go}`}

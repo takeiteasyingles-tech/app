@@ -78,7 +78,7 @@ function Hero() {
         <ul class="ad-hero-list" aria-label="O que dá para fazer aqui">
           <li>
             <Icon name="trail" size={20} />
-            <span>Episódios, e-books e Extras</span>
+            <span>Episódios, testes e Extras</span>
           </li>
           <li>
             <Icon name="users" size={20} />

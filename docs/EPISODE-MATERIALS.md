@@ -1,5 +1,16 @@
 # Organização por episódio
 
+## Remoção dos materiais de leitura (2026-12)
+
+E-book, Livro, Take it for Real (comparação com o livro), teaser "Na próxima" e PDFs de
+material foram retirados do aluno, do editor e da publicação. O antigo registro `ebooks`
+continua como armazenamento interno dos testes dos episódios e de Take Five/Take the Lead.
+A migração `0021_retire_course_books.sql` limpa os campos antigos na base. Os certificados
+da temporada continuam em PDF. Publicações antigas são filtradas nas rotas de conteúdo e
+o acesso aos PDFs antigos de material pela rota `/m/*` é bloqueado.
+
+As descrições históricas abaixo documentam etapas anteriores e são substituídas por esta seção.
+
 O admin usa Temporadas → Episódios. Dentro do episódio ficam a jornada de dez etapas (a última,
 Take the Test, é o teste do episódio), o extra e a avaliação da temporada. As rotas antigas
 continuam válidas para links da auditoria e da biblioteca de mídia; não há menus separados.

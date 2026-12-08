@@ -105,6 +105,7 @@ async function serve(c: Context<AppEnv>): Promise<Response> {
   let res: Response;
   if (key.startsWith('media/')) {
     if (!(await contentAllowed(c))) throw fail('unauthorized');
+    if (key.toLowerCase().endsWith('.pdf')) throw fail('not_found');
     res = await serveObject(c.env.MEDIA, key, c.req.raw, { cacheControl: CONTENT_MEDIA_CACHE });
   } else if (key.startsWith('users/')) {
     const row = await uploadAllowed(c, key);

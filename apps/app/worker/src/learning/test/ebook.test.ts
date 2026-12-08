@@ -1,6 +1,6 @@
 import { ApiError, STEP } from '@tie/shared';
 import { beforeEach, describe, expect, it } from 'vitest';
-import { download, saveAnswers, submitTest } from '../ebook';
+import { saveAnswers, submitTest } from '../ebook';
 import { isCorrect, toGradable } from '../grade';
 import { OTHER, publish, USER, type World, world } from './helpers/fixtures';
 
@@ -23,57 +23,6 @@ const ALL_RIGHT = {
   'eb1-t14': 'Good morning! I am Ana.',
   'eb1-t16': 'This is my dad. His name is Paulo',
 };
-
-describe('download', () => {
-  let w: World;
-  beforeEach(() => {
-    w = world();
-  });
-
-  it('records the download once and returns the PDF url when the e-book has one', async () => {
-    expect(await download(w.deps(), 1)).toEqual({ ebook: 1, pdf: '/m/media/bb/ebook1.pdf' });
-    expect(await download(w.deps(USER, Date.now()), 1)).toEqual({ ebook: 1, pdf: '/m/media/bb/ebook1.pdf' });
-    w.db.exec("UPDATE episodes SET status = 'published' WHERE num = 3");
-    expect(await download(w.deps(), 2)).toEqual({ ebook: 2, pdf: null });
-    expect(
-      w.db.rows('SELECT ebook_num, downloaded_at FROM user_ebooks WHERE user_id = ? ORDER BY ebook_num', USER),
-    ).toEqual([
-      { ebook_num: 1, downloaded_at: expect.any(Number) },
-      { ebook_num: 2, downloaded_at: expect.any(Number) },
-    ]);
-    expect(w.db.rows('SELECT * FROM user_ebooks WHERE user_id = ?', OTHER)).toEqual([]);
-  });
-
-  it('404s an unknown e-book without writing', async () => {
-    expect(await code(download(w.deps(), 99))).toBe('not_found');
-    expect(w.db.rows('SELECT * FROM user_ebooks')).toEqual([]);
-  });
-
-  it('refuses an e-book no published episode belongs to, without writing or revealing the PDF', async () => {
-    w.db.exec("UPDATE ebooks SET pdf_media = 'm_pdf' WHERE num = 2");
-    expect(await code(download(w.deps(), 2))).toBe('content_unavailable');
-    expect(w.db.rows('SELECT * FROM user_ebooks')).toEqual([]);
-  });
-
-  it('in snapshot mode, availability and the PDF come from the published content', async () => {
-    w.content = publish(w);
-    w.db.exec("UPDATE episodes SET status = 'published' WHERE num = 3"); // not published yet
-    expect(await code(download(w.deps(), 2))).toBe('content_unavailable');
-    w.db.exec('UPDATE ebooks SET pdf_media = NULL WHERE num = 1'); // unpublished edit
-    expect(await download(w.deps(), 1)).toEqual({ ebook: 1, pdf: '/m/media/bb/ebook1.pdf' });
-  });
-
-  it('in snapshot mode, an open e-book compile.ts did not ship never falls back to the live PDF', async () => {
-    // Ep 3 (e-book 2) is published, but e-book 2 has no test, so no snapshot file exists for it.
-    w.db.exec("UPDATE episodes SET status = 'published' WHERE num = 3");
-    w.content = publish(w);
-    expect(await w.content.ebook(2)).toBeNull();
-    // An editor attaches a PDF to e-book 2 without publishing.
-    w.db.exec("UPDATE ebooks SET pdf_media = 'm_pdf' WHERE num = 2");
-    expect(await download(w.deps(), 2)).toEqual({ ebook: 2, pdf: null });
-    expect(w.db.rows('SELECT ebook_num FROM user_ebooks WHERE user_id = ?', USER)).toEqual([{ ebook_num: 2 }]);
-  });
-});
 
 describe('typed answer grading (TEST acc lists, shared norm())', () => {
   const typed = (acc: string[]) =>

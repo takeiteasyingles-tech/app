@@ -30,7 +30,7 @@ export const KIND_LABEL: Record<string, string> = {
   dub: 'Dublagem',
   card: 'Cartão revisado',
   quiz_hit: 'Acerto em quiz',
-  test_pass: 'Teste do e-book',
+  test_pass: 'Teste do episódio',
   mission: 'Missão do dia',
   word: 'Palavra nova',
   season_pass: 'Teste da temporada',

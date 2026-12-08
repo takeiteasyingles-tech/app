@@ -20,6 +20,7 @@
     "format": "biome format --write .",
     "dev:app": "npm run dev -w @tie/app",
     "dev:admin": "npm run dev -w @tie/admin",
+    "auth:cloudflare": "node scripts/cloudflare-login.mjs",
     "db:migrate:local": "npm run db:migrate:local -w @tie/app",
     "seed": "npm run seed -w @tie/seed --",
     "seed:bootstrap-admin": "npm run bootstrap-admin -w @tie/seed --",

@@ -33,7 +33,6 @@ import {
   type ContentManifest,
   ContentManifest as ContentManifestSchema,
   Ebook,
-  type EbookIndexEntry,
   Episode,
   type EpisodeIndexEntry,
   Extra,
@@ -359,8 +358,6 @@ export interface SceneImagesBlob {
   default: string | null;
   episodes: Record<string, string>;
 }
-/** content_blobs.ebook_teasers: "Na próxima" card per e-book. */
-export type EbookTeasersBlob = Record<string, { title: string; sub: string }>;
 /** content_blobs.ui_images: key ('bg/home', 'avatar/user-1') → media id. */
 export type UiImagesBlob = Record<string, string>;
 /** content_blobs.onboarding_meta. */
@@ -518,23 +515,16 @@ export async function compileContent(rows: ContentRows, opts: CompileOptions): P
     );
   }
 
-  /** An e-book is available when it has its own pages or a test (the prototype only has e-book 1). */
+  /** Keep the episode's test and optional extras available even without reading material. */
   const ebookAvailable = (e: EbookRowDb): boolean =>
-    e.pdf_media != null ||
+    episodesSorted.some((ep) => ep.ebook_num === e.num && ep.status === 'published') ||
     (questionsByEbook.get(e.num)?.length ?? 0) > 0 ||
     J<unknown[]>(e.five, [], `ebooks.${e.num}.five`).length > 0 ||
     J<unknown[]>(e.lead, [], `ebooks.${e.num}.lead`).length > 0;
 
-  const episodeIndex: EpisodeIndexEntry[] = episodesSorted.map((e) => ({
-    num: e.num,
-    title: e.title,
-    status: e.status as EpisodeIndexEntry['status'],
-    season: e.season_n,
-    ebook: e.ebook_num,
-    extra: e.extra_id ?? null,
-  }));
   /** The extras an e-book row offers at its episode's end: switched on and with something to open. */
-  const offeredExtras = (e: EbookRowDb): (typeof EBOOK_EXTRAS)[number][] => {
+  const offeredExtras = (e: EbookRowDb | null): (typeof EBOOK_EXTRAS)[number][] => {
+    if (!e) return [];
     const on = quiet<string[]>(e.extras_on ?? JSON.stringify(EBOOK_EXTRAS), [...EBOOK_EXTRAS]);
     const cards = quiet<{ go?: string }[]>(e.extras_cards, []);
     const has = (k: string): boolean =>
@@ -542,20 +532,16 @@ export async function compileContent(rows: ContentRows, opts: CompileOptions): P
         ? cards.some((x) => !x.go)
         : quiet<unknown[]>((e as unknown as Record<string, string>)[k], []).length > 0 &&
           cards.some((x) => x.go?.endsWith(`/${k}`));
-    return EBOOK_EXTRAS.filter((k) => on.includes(k) && has(k));
+    return EBOOK_EXTRAS.filter((k) => k !== 'real' && on.includes(k) && has(k));
   };
-  const ebookIndex: EbookIndexEntry[] = ebooksSorted.map((e) => ({
+  const episodeIndex: EpisodeIndexEntry[] = episodesSorted.map((e) => ({
     num: e.num,
     title: e.title,
-    epsLabel: e.eps_label,
-    scope: e.scope,
-    episodes: epsOfEbook(e.num),
-    available: ebookAvailable(e),
-    testQuestionCount: questionsByEbook.get(e.num)?.length ?? 0,
-    testEnabled: e.test_enabled !== 0,
-    testRequiredEpisodes: J<number[]>(e.test_required_episodes ?? '[]', [], `ebooks.${e.num}.test_required_episodes`),
-    testMinCompleted: e.test_min_completed ?? null,
-    extras: offeredExtras(e),
+    status: e.status as EpisodeIndexEntry['status'],
+    season: e.season_n,
+    ebook: e.ebook_num,
+    extra: e.extra_id ?? null,
+    extras: e.ebook_num != null ? offeredExtras(ebookByNum.get(e.ebook_num) ?? null) : [],
   }));
 
   // ----- Onboarding option lists -----
@@ -763,7 +749,6 @@ export async function compileContent(rows: ContentRows, opts: CompileOptions): P
     seasons,
     titles: episodesSorted.map((e) => e.title),
     episodes: episodeIndex,
-    ebooks: ebookIndex,
     cast,
     onboarding,
     focus: blob('focus', {}),
@@ -802,9 +787,6 @@ export async function compileContent(rows: ContentRows, opts: CompileOptions): P
       status: e.status,
       season: e.season_n,
       ebook: e.ebook_num,
-      ebookEps: str(eb?.eps_label),
-      ebookTitle: str(eb?.title).toUpperCase(),
-      scope: str(eb?.scope),
       synopsis: str(e.synopsis),
       introAudio: url(e.intro_media, w('intro_media')),
       songAudio: url(e.song_media, w('song_media')),
@@ -864,8 +846,7 @@ export async function compileContent(rows: ContentRows, opts: CompileOptions): P
     episodeNums.push(e.num);
   }
 
-  // ----- E-books (available only) -----
-  const teasers = blob<EbookTeasersBlob>('ebook_teasers', {});
+  // ----- Episode tests and optional extras (legacy storage key) -----
   const ebookNums: number[] = [];
   for (const eb of ebooksSorted) {
     if (!ebookAvailable(eb)) continue;
@@ -897,21 +878,18 @@ export async function compileContent(rows: ContentRows, opts: CompileOptions): P
     }
     const draft = {
       num: eb.num,
-      title: eb.title,
-      epsLabel: str(eb.eps_label),
-      scope: str(eb.scope),
       episodes,
       five: J(eb.five, [], `ebooks.${eb.num}.five`),
-      real: J(eb.real, [], `ebooks.${eb.num}.real`),
       lead: J(eb.lead, [], `ebooks.${eb.num}.lead`),
       chat: J(eb.chat, [], `ebooks.${eb.num}.chat`),
-      extrasCards: J(eb.extras_cards, [], `ebooks.${eb.num}.extras_cards`),
+      extrasCards: J<{ go: string }[]>(eb.extras_cards, [], `ebooks.${eb.num}.extras_cards`).filter(
+        (card) => !card.go?.endsWith('/real'),
+      ),
       extrasOn: J<string[]>(
         eb.extras_on ?? JSON.stringify(EBOOK_EXTRAS),
         [...EBOOK_EXTRAS],
         `ebooks.${eb.num}.extras_on`,
-      ),
-      pdf: url(eb.pdf_media, `ebooks.${eb.num}.pdf_media`),
+      ).filter((part) => part !== 'real'),
       passScore: episodeTestPassScore(eb.pass_score, fullTestSize.get(eb.num) ?? 0, qs.length),
       testEnabled: eb.test_enabled !== 0,
       testRequiredEpisodes: J<number[]>(
@@ -921,7 +899,6 @@ export async function compileContent(rows: ContentRows, opts: CompileOptions): P
       ),
       testMinCompleted: eb.test_min_completed ?? null,
       test: parts.filter(Boolean),
-      teaser: teasers[String(eb.num)] ?? null,
     };
     files[file] = JSON.stringify(validate(Ebook, draft, file, issues));
     ebookNums.push(eb.num);

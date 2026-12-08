@@ -21,6 +21,8 @@ export interface CallOptions<E extends EndpointDef> {
   /** multipart endpoints (photo upload) send FormData instead of JSON. */
   form?: FormData;
   signal?: AbortSignal;
+  /** Bypass a previously cached immutable release when the server retires old content. */
+  cache?: RequestCache;
   /** Replayed outbox writes carry the same key so the server applies them once. */
   idempotencyKey?: string;
   /** With idempotencyKey: the user the write is for (a replay under another session is refused). */
@@ -129,6 +131,7 @@ export async function call<E extends EndpointDef>(ep: E, opts: CallOptions<E> = 
       body,
       credentials: 'same-origin',
       signal: opts.signal,
+      cache: opts.cache,
     });
   } catch (err) {
     throw new NetworkError(err);

@@ -41,7 +41,7 @@ function loadFile<T>(file: string): Promise<T> {
     const url = contentFileUrl(ver, file);
     let p = files.get(url) as Promise<T> | undefined;
     if (!p) {
-      p = call(contentApi.file, { params: { ver, file } }) as Promise<T>;
+      p = call(contentApi.file, { params: { ver, file }, cache: 'reload' }) as Promise<T>;
       files.set(url, p);
       p.catch(() => files.delete(url));
     }

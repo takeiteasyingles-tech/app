@@ -382,7 +382,6 @@ export function buildContent(D: Any, X: Extracted, media: MediaIndex, now: numbe
     mic_follow: M.FOLLOW,
     mic_pron: (M.PRON as Any[]).map((p, i) => ({ id: ids.pron(i), en: p.en, target: p.target, tip: p.tip })),
     mic_help: M.HELP,
-    ebook_teasers: { 1: X.ebookTeaser },
     scene_images: sceneImages,
     ui_images: uiImages,
     onboarding_meta: { remindMax: D.ONB.REMIND_MAX } satisfies OnboardingMetaBlob,

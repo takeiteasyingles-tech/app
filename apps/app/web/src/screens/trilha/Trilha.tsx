@@ -126,7 +126,7 @@ function Materials({ ep, c, open, done }: { ep: EpisodeIndexEntry; c: Catalog; o
   const extra = c.extras.find((x) => x.id === ep.extra);
   // PROD (spec 05 "Take Some Extras at the end of every episode"): the episode's extras, opened from
   // its end screen once it is done; before that, what finishing it unlocks.
-  const offered = c.ebooks.find((b) => b.num === ep.ebook)?.extras ?? [];
+  const offered = ep.extras.filter((x) => x !== 'real');
   return (
     <div class="stack" style={{ '--gap': '8px', padding: '0 12px 16px 44px' }}>
       <span class="xs">Jornada de {c.steps.length || STEP_COUNT} etapas · materiais do episódio</span>

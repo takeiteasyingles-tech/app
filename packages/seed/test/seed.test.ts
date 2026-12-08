@@ -204,7 +204,7 @@ describe('compiled snapshot of the real prototype', () => {
     expect(compiled.manifest.files).toEqual({
       catalog: 'catalog.json',
       episodes: [1, 2, 5],
-      ebooks: [1],
+      ebooks: [1, 3],
       extras: S.content.extras.map((x) => x.id),
     });
     const cat = Catalog.parse(JSON.parse(compiled.files['catalog.json'] as string));
@@ -233,8 +233,8 @@ describe('compiled snapshot of the real prototype', () => {
     // episodes 1 and 2 here, so one per part, then two more), 5 to pass.
     expect(eb.test.flatMap((p) => p.qs).map((q) => q.n)).toEqual([1, 2, 9, 10, 14, 18]);
     expect(eb.passScore).toBe(5);
-    expect(eb.teaser?.title).toMatch(/^O almoço/);
-    expect(eb.extrasCards).toHaveLength(4);
+    expect(eb).not.toHaveProperty('teaser');
+    expect(eb.extrasCards).toHaveLength(3);
   });
 
   it('is reproducible', async () => {

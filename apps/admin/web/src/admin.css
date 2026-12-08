@@ -1704,10 +1704,6 @@ img.ad-mprev {
   background: var(--navy);
   color: #fff;
 }
-.ad-mtile.k-pdf {
-  background: var(--blueT);
-  color: var(--blueD);
-}
 .ad-mfield {
   display: flex;
   align-items: center;

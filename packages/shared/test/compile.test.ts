@@ -409,10 +409,7 @@ describe('compileContent', () => {
     expect(cat.version).toBe(c.version);
     expect(cat.titles).toEqual(['Ep 1', 'Ep 2', 'Ep 3']);
     expect(cat.episodes.map((e) => e.status)).toEqual(['published', 'published', 'title_only']);
-    expect(cat.ebooks.map((e) => [e.num, e.available, e.episodes])).toEqual([
-      [1, true, [1, 2]],
-      [2, false, [3]],
-    ]);
+    expect(cat).not.toHaveProperty('ebooks');
     expect(cat.steps[0]).toEqual({ n: 1, name: 'Step 1', pt: 'etapa 1', group: 'ABERTURA' });
     expect(cat.steps[1]).not.toHaveProperty('group');
     expect(cat.onboarding.genres).toEqual({
@@ -490,8 +487,8 @@ describe('compileContent', () => {
     expect(e1.introAudio).toBe('/m/media/abcd1234/audio/intro.mp3');
     expect(e1.sceneVideo).toBe('/m/media/abcd1234/video/cena.mp4');
     expect(e1.sceneImage).toBe('/m/media/abcd1234/img/gen/bg/home.webp');
-    expect(e1.ebookTitle).toBe('NICE TO MEET YOU');
-    expect(e1.ebookEps).toBe('1–2');
+    expect(e1).not.toHaveProperty('ebookTitle');
+    expect(e1).not.toHaveProperty('ebookEps');
     expect(e1.lyrics.map((l) => l.id)).toEqual(['e1-ly0', 'e1-ly1']);
     expect(e1.lyrics[0]?.gap).toBe('morning');
     expect(e1.visual[0]).toEqual({ id: 'e1-vi0', en: 'door', pt: 'porta' });
@@ -540,7 +537,7 @@ describe('compileContent', () => {
       audio: 'hi',
     });
     expect(eb.test[1]?.qs[0]).toMatchObject({ id: 'eb1-t2', acc: ['name'], show: 'name', step: 8 });
-    expect(eb.teaser).toEqual({ title: 'O almoço', sub: 'E-book 2' });
+    expect(eb).not.toHaveProperty('teaser');
     expect(eb.episodes).toEqual([1, 2]);
   });
 
