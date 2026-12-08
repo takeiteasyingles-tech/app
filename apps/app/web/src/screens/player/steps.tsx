@@ -196,10 +196,10 @@ function Look({ Ep, s, P, a, tap, homeBg }: StepCtx, onVideoEnd: () => void): St
           {ctx ? '2º Assista o vídeo e prepare o coração.' : 'Assista o vídeo e prepare o coração.'}
         </div>
         {Ep.sceneYoutube ? (
-          // PROD (spec 05 "Scene video from YouTube"): YouTube's own player, its own play button and
-          // fullscreen; the end it reports completes the step like the file's `ended`.
+          // The custom poster hides YouTube metadata until playback starts; the video starts fullscreen.
           <div class="pl-video pl-yt">
-            <YoutubeFrame id={Ep.sceneYoutube} title={`Cena · ${Ep.title}`} onEnd={onVideoEnd} />
+            <YoutubeFrame id={Ep.sceneYoutube} title={`Cena · ${Ep.title}`} onEnd={onVideoEnd} locked={shut} />
+            {shut ? lock : null}
           </div>
         ) : Ep.sceneVideo ? (
           // Until the student presses play the scene is a clean poster (its first frame) with one play

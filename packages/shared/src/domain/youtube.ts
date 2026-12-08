@@ -48,6 +48,11 @@ export function youtubeEmbedUrl(id: string, origin?: string): string {
   return `${YOUTUBE_EMBED_ORIGIN}/embed/${encodeURIComponent(id)}?${q}`;
 }
 
+/** Thumbnail used as a clean poster before the learner starts the embedded scene. */
+export function youtubeThumbnailUrl(id: string): string {
+  return `https://i.ytimg.com/vi/${encodeURIComponent(id)}/hqdefault.jpg`;
+}
+
 /** The public watch link of a video id (what the admin shows back). */
 export function youtubeWatchUrl(id: string): string {
   return `https://www.youtube.com/watch?v=${encodeURIComponent(id)}`;

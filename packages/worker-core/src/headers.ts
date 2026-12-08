@@ -8,7 +8,7 @@ export const CSP = [
   // Assistia: Mic avatar embed (app). youtube-nocookie: YouTube scene videos (app player, admin preview).
   'frame-src https://challenges.cloudflare.com https://assistia-backend.perfectdesigner.workers.dev https://www.youtube-nocookie.com',
   "style-src 'self'",
-  "img-src 'self' data: blob:",
+  "img-src 'self' https://i.ytimg.com data: blob:",
   "media-src 'self' blob:",
   "font-src 'self'",
   "connect-src 'self' wss://api.elevenlabs.io", // ElevenLabs agent conversations (Mic, app)
