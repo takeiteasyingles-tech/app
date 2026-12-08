@@ -35,7 +35,8 @@ export function EpisodeExtras({ ep, ebook }: { ep: number; ebook: number | null 
       <div class="lbl">Take some extras · opcionais</div>
       <div style={{ display: 'grid', gridTemplateColumns: desk ? '1fr 1fr' : '1fr', gap: '10px' }}>
         {cards.map((x) => {
-          const go = partOf(x) === 'out' ? '' : `episodio/${ep}/extras/${partOf(x)}`;
+          const part = partOf(x);
+          const go = part === 'lead' ? 'maggie' : part === 'five' ? `episodio/${ep}/extras/five` : '';
           const inner = (
             <>
               <div class={`row between ${go ? 'base' : ''}`}>

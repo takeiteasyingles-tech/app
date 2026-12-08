@@ -280,11 +280,11 @@ function Index({
 }
 
 /** The next optional activity after the culture pages. */
-const more = (ep: number): readonly { go: string; name: string; meta: string; icon: string }[] => [
-  { go: `episodio/${ep}/extras/lead`, name: 'Take the Lead', meta: 'Conversa com a Margaret', icon: 'chat' },
+const more: readonly { go: string; name: string; meta: string; icon: string }[] = [
+  { go: 'maggie', name: 'Take the Lead', meta: 'Conversa com a Margaret', icon: 'chat' },
 ];
 
-function More({ desk, ep }: { desk: boolean; ep: number }) {
+function More({ desk }: { desk: boolean }) {
   // Desktop: two cards in a row. Phone: one card, the three parts as rows split by hairlines.
   return (
     <nav class="stack mt8" aria-label="Depois daqui" style={{ '--gap': '8px' }}>
@@ -297,7 +297,7 @@ function More({ desk, ep }: { desk: boolean; ep: number }) {
             : { padding: '4px 16px' }
         }
       >
-        {more(ep).map((x, j) => (
+        {more.map((x, j) => (
           <a
             key={x.go}
             href={`#/${x.go}`}
@@ -388,7 +388,7 @@ export function Five({ list, desk, ep }: { list: readonly Block[]; desk: boolean
           ) : null}
         </div>
       )}
-      {desk || cur === last ? <More desk={desk} ep={ep} /> : null}
+      {desk || cur === last ? <More desk={desk} /> : null}
     </div>
   );
 }
