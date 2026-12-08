@@ -25,7 +25,7 @@ export default function EpisodeExtraPart({ params }: ScreenProps) {
   if (!data) return <PartFrame kick="Extra" title={title} back={back} kicker={kicker} />;
   return (
     <PartFrame kick="Extra" title={title} back={back} kicker={kicker}>
-      {part === 'five' ? <Five list={data.materials.five} desk={isDesk()} /> : null}
+      {part === 'five' ? <Five list={data.materials.five} desk={isDesk()} ep={ep} /> : null}
       {part === 'lead' ? <Lead eb={data.materials} desk={isDesk()} /> : null}
     </PartFrame>
   );

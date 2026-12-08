@@ -62,9 +62,9 @@ describe('router', () => {
   it('PROD: the e-book hub and test are gone; its extras open from the episode end', () => {
     for (const h of ['#/ebook/1', '#/ebook/2/teste']) expect(parseHash(h).name).toBe('raiz');
     // spec 05 "Take Some Extras at the end of every episode".
-    for (const part of ['five', 'lead', 'real']) {
-      expect(parseHash(`#/ebook/11/${part}`)).toMatchObject({ name: 'ebookx', params: { num: '11', part } });
-    }
+    expect(parseHash('#/ebook/11/five')).toMatchObject({ name: 'legacyFive', params: { ebook: '11' } });
+    for (const part of ['lead', 'real']) expect(parseHash(`#/ebook/11/${part}`).name).toBe('raiz');
+    expect(parseHash('#/episodio/1/extras/five')).toMatchObject({ name: 'episodeExtra', params: { ep: '1', part: 'five' } });
   });
 
   it.each(HASHES.map((h) => [h]))('parses %j like the prototype', (hash) => {

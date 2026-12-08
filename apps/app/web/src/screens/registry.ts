@@ -33,6 +33,7 @@ export const SCREENS: Readonly<Record<ScreenName, ScreenDef>> = {
   conquistas: { component: lazy(() => import('./conquistas/Conquistas')), chrome: { tabs: true } },
   // v1 (spec 07, feature B).
   episodeExtra: { component: lazy(() => import('./ebook/EpisodeExtraPart')), chrome: { tabs: false } },
+  legacyFive: { component: lazy(() => import('./ebook/LegacyFive')), chrome: { tabs: false } },
   temporadaTeste: {
     component: lazy(() => import('./temporada/SeasonTest')),
     chrome: { tabs: true, nav: 'trilha' },

@@ -7,7 +7,6 @@
 import type { Block, BlockRow } from '@tie/shared/content/schema';
 import { activator, Btn, Icon } from '@tie/ui';
 import { useEffect, useRef, useState } from 'preact/hooks';
-import { route } from '../../router';
 
 const BAD = 'EVITE';
 
@@ -285,7 +284,7 @@ const more = (ep: number): readonly { go: string; name: string; meta: string; ic
   { go: `episodio/${ep}/extras/lead`, name: 'Take the Lead', meta: 'Conversa com a Margaret', icon: 'chat' },
 ];
 
-function More({ desk }: { desk: boolean }) {
+function More({ desk, ep }: { desk: boolean; ep: number }) {
   // Desktop: two cards in a row. Phone: one card, the three parts as rows split by hairlines.
   return (
     <nav class="stack mt8" aria-label="Depois daqui" style={{ '--gap': '8px' }}>
@@ -298,7 +297,7 @@ function More({ desk }: { desk: boolean }) {
             : { padding: '4px 16px' }
         }
       >
-        {more(Number(route.value.params.ep)).map((x, j) => (
+        {more(ep).map((x, j) => (
           <a
             key={x.go}
             href={`#/${x.go}`}
@@ -346,7 +345,7 @@ function More({ desk }: { desk: boolean }) {
  * purpose): the bar and the "Anterior / Próxima" buttons under the page switch it; the other pages
  * stay in the DOM, hidden. Desktop: "Depois daqui" under every page; phone: it closes the last page.
  */
-export function Five({ list, desk }: { list: readonly Block[]; desk: boolean }) {
+export function Five({ list, desk, ep }: { list: readonly Block[]; desk: boolean; ep: number }) {
   const host = useRef<HTMLDivElement>(null);
   const [pick, setPick] = useState(0);
   const cur = Math.min(pick, list.length - 1);
@@ -358,6 +357,7 @@ export function Five({ list, desk }: { list: readonly Block[]; desk: boolean }) 
   };
   const prev = list[cur - 1];
   const next = list[cur + 1];
+  const done = list.length > 0 && cur === last;
   return (
     <div ref={host} class="stack" style={{ '--gap': '14px', scrollMarginTop: '0' }}>
       <Index list={list} desk={desk} cur={cur} onPick={show} />
@@ -372,17 +372,23 @@ export function Five({ list, desk }: { list: readonly Block[]; desk: boolean }) 
           ) : (
             <span />
           )}
-          {next ? <Btn label={`Próxima: ${pageName(next)}`} iconR="next" onClick={() => show(cur + 1)} /> : null}
+          {next ? (
+            <Btn label={`Próxima: ${pageName(next)}`} iconR="next" onClick={() => show(cur + 1)} />
+          ) : done ? (
+            <Btn label="Voltar ao episódio concluído" go={`concluido/${ep}`} iconR="next" />
+          ) : null}
         </div>
       ) : (
         <div class="row" style={{ '--gap': '8px' }}>
           {cur > 0 ? <Btn label="Anterior" kind="ghost" icon="back" onClick={() => show(cur - 1)} /> : null}
           {next ? (
             <Btn label={`Próxima: ${pageName(next)}`} cls="grow" iconR="next" onClick={() => show(cur + 1)} />
+          ) : done ? (
+            <Btn label="Voltar ao episódio concluído" go={`concluido/${ep}`} cls="grow" iconR="next" />
           ) : null}
         </div>
       )}
-      {desk || cur === last ? <More desk={desk} /> : null}
+      {desk || cur === last ? <More desk={desk} ep={ep} /> : null}
     </div>
   );
 }

@@ -23,6 +23,7 @@ export type RouteName =
   | 'conquistas'
   // v1 (spec 07, feature B; PROD routes, no prototype counterpart).
   | 'episodeExtra'
+  | 'legacyFive'
   | 'temporadaTeste'
   | 'certificado';
 
@@ -46,6 +47,7 @@ export const ROUTES: readonly (readonly [RegExp, RouteName, (readonly string[])?
   [/^conquistas$/, 'conquistas'],
   // PROD (spec 05 "Take Some Extras at the end of every episode"): opened from the episode's end.
   [/^episodio\/(\d{1,9})\/extras\/(five|lead)$/, 'episodeExtra', ['ep', 'part']],
+  [/^ebook\/(\d{1,9})\/five$/, 'legacyFive', ['ebook']],
   [/^temporada\/(\d+)\/teste$/, 'temporadaTeste', ['n']],
   [/^certificado\/([\w-]+)$/, 'certificado', ['code']],
 ];
