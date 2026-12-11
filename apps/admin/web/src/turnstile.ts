@@ -13,8 +13,14 @@ const SCRIPT = 'https://challenges.cloudflare.com/turnstile/v0/api.js?render=exp
 const TEST_SITEKEY = '1x00000000000000000000AA';
 const DUMMY_TOKEN = 'XXXX.DUMMY.TOKEN.XXXX';
 const TOKEN_WAIT_MS = 20_000;
+/** While Cloudflare waits for the "Confirme que é humano" click, token() keeps waiting up to this. */
+const INTERACTIVE_WAIT_MS = 180_000;
 
 export const TURNSTILE_ERROR = 'Não deu para fazer a verificação de segurança. Confira a internet e tente de novo.';
+const TURNSTILE_CLICK = 'Marque a caixa “Confirme que é humano” acima do botão e clique em Entrar de novo.';
+
+// Error families that retrying cannot fix (bad sitekey/config, unsupported browser): fail at once.
+const isFatal = (code: string) => /^(1|4)\d{5}$/.test(code);
 
 const isLocal = () => /^(localhost|127\.0\.0\.1|\[::1\]|.+\.localhost)$/.test(location.hostname);
 
@@ -75,6 +81,9 @@ export function useTurnstile(action: 'login' | 'invite'): TurnstileHandle {
     token: '',
     dummy: false,
     failed: false,
+    /** Cloudflare is showing its checkbox and waits for a human click. */
+    interactive: false,
+    errorCode: '',
     waiters: [] as ((t: string | null) => void)[],
   }).current;
 
@@ -120,14 +129,25 @@ export function useTurnstile(action: 'login' | 'invite'): TurnstileHandle {
         'refresh-expired': 'auto',
         callback: (t: string) => {
           st.token = t;
+          st.errorCode = '';
           settle(t);
         },
         'expired-callback': () => {
           st.token = '';
         },
-        'error-callback': () => {
+        'before-interactive-callback': () => {
+          st.interactive = true;
+        },
+        'after-interactive-callback': () => {
+          st.interactive = false;
+        },
+        // Transient failures are retried by Turnstile itself (retry: 'auto'); token() times out if they
+        // persist. Only errors no retry can fix fail the waiting login at once.
+        'error-callback': (code?: unknown) => {
           st.token = '';
-          settle(null);
+          st.errorCode = String(code ?? '');
+          if (isFatal(st.errorCode)) settle(null);
+          return true;
         },
       });
     })().catch(() => {
@@ -158,21 +178,34 @@ export function useTurnstile(action: 'login' | 'invite'): TurnstileHandle {
       if (st.token) return Promise.resolve(st.token);
       if (st.failed) st.started = false;
       start();
+      const failure = () => new Error(st.errorCode ? `${TURNSTILE_ERROR} (código ${st.errorCode})` : TURNSTILE_ERROR);
       return new Promise<string>((resolve, reject) => {
+        const t0 = Date.now();
+        let timer: ReturnType<typeof setTimeout>;
         const done = (t: string | null) => {
           clearTimeout(timer);
           if (t) resolve(t);
-          else reject(new Error(TURNSTILE_ERROR));
+          else reject(failure());
         };
-        const timer = setTimeout(() => {
+        const giveUp = (err: Error) => {
           st.waiters = st.waiters.filter((w) => w !== done);
-          reject(new Error(TURNSTILE_ERROR));
-        }, TOKEN_WAIT_MS);
+          reject(err);
+        };
+        // A pending checkbox is not a failure: keep waiting while it is on screen, so the login goes on
+        // by itself after the click.
+        const check = () => {
+          if (!st.interactive) giveUp(failure());
+          else if (Date.now() - t0 >= INTERACTIVE_WAIT_MS) giveUp(new Error(TURNSTILE_CLICK));
+          else timer = setTimeout(check, 1000);
+        };
+        timer = setTimeout(check, TOKEN_WAIT_MS);
         st.waiters.push(done);
       });
     },
     reset() {
       if (st.dummy) return;
+      // Resetting would hide a checkbox that is still waiting for its click (interaction-only).
+      if (st.interactive && !st.token) return;
       st.token = '';
       if (st.api && st.widget) {
         try {
