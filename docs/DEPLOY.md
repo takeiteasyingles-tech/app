@@ -197,13 +197,11 @@ cd ../..
 
 ## 8. Build and deploy both Workers
 
-`wrangler deploy` uploads `dist/web` as it is; it does not build. Build first. The admin SPA reads its Turnstile site key **at build time**, from `VITE_TURNSTILE_SITEKEY`. The student app reads it at runtime from `/api/auth/config`.
+`wrangler deploy` uploads `dist/web` as it is; it does not build. Build first. Both SPAs read the Turnstile site key at runtime from their Worker's `TURNSTILE_SITEKEY` var: the student app from `/api/auth/config`, the admin from `/admin-api/auth/config`. No build-time variable is needed.
 
 ```powershell
 npm run build -w @tie/app
-$env:VITE_TURNSTILE_SITEKEY = '<turnstile site key>'
 npm run build -w @tie/admin
-Remove-Item Env:VITE_TURNSTILE_SITEKEY
 
 npm run deploy -w @tie/app     # check:models (Workers AI catalog), then wrangler deploy
 npm run deploy -w @tie/admin
@@ -259,7 +257,7 @@ Admin → **Operação → Backup** (admins, permission `backups.manage`). It ne
 
 ## Updating later
 
-- Code only: `npm run typecheck; npm test; npm run build` (with `VITE_TURNSTILE_SITEKEY` set for the admin), then `npm run deploy -w @tie/app` and `npm run deploy -w @tie/admin`.
+- Code only: `npm run typecheck; npm test; npm run build`, then `npm run deploy -w @tie/app` and `npm run deploy -w @tie/admin`.
 - New migration in `packages/db/migrations/`: `cd apps/app; npx wrangler d1 migrations apply tie-db --remote` **before** you deploy code that depends on it.
   - `0010_backups` (the Backup screen and its cron): apply it before deploying tie-admin, or the Backup screen and the cron answer errors.
   - `0006_step_order` (steps 1-3 become song → e-book → intro) changes the `steps` content rows: right after applying it and deploying both Workers, publish once from Admin → Publicações so `catalog.json` carries the new order. Until then the app shows the old step names on the new step bodies.

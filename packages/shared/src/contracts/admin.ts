@@ -90,6 +90,10 @@ export const AdminLoginBody = z.strictObject({
 });
 export type AdminLoginBody = z.infer<typeof AdminLoginBody>;
 
+/** Public config the login and invite screens need before any session (the Turnstile sitekey). */
+export const AdminAuthConfig = z.object({ turnstileSiteKey: z.string() });
+export type AdminAuthConfig = z.infer<typeof AdminAuthConfig>;
+
 export const InviteParams = z.object({ token: z.string().min(16).max(200) });
 export const InviteInfo = z.object({ email: z.string(), role: Role, expiresAt: Timestamp });
 export type InviteInfo = z.infer<typeof InviteInfo>;
@@ -840,6 +844,7 @@ export type AdminStats = z.infer<typeof AdminStats>;
 const items = <T extends z.ZodType>(item: T) => z.object({ items: z.array(item) });
 
 export const adminAuthApi = {
+  config: endpoint({ method: 'GET', path: '/admin-api/auth/config', access: 'public', res: AdminAuthConfig }),
   login: endpoint({
     method: 'POST',
     path: '/admin-api/auth/login',

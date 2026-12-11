@@ -7,7 +7,7 @@ import { call, errorMessage } from '../api';
 import { fmtLong } from '../format';
 import { replace } from '../router';
 import { ROLE_LABEL, signedIn } from '../session';
-import { siteKey, useTurnstile } from '../turnstile';
+import { useTurnstile } from '../turnstile';
 import { useLoad } from '../ui/async';
 import { Icon } from '../ui/icons';
 import { Button, Field, Skeleton, TextIn } from '../ui/kit';
@@ -154,9 +154,6 @@ function LoginForm() {
         <div class="fb err" role="alert">
           {err}
         </div>
-      ) : null}
-      {!siteKey() ? (
-        <div class="fb tip">A verificação de segurança não está configurada neste build (VITE_TURNSTILE_SITEKEY).</div>
       ) : null}
       <Button type="submit" label="Entrar" kind="navy" small={false} block busy={busy} />
       <p class="xs">Esqueceu a senha? Peça a um admin um link novo; ele sai da página do seu usuário.</p>

@@ -78,6 +78,10 @@ interface LoginRow {
 
 // ---------- Login / logout / me ----------
 
+// The sitekey is public: the login and invite screens read it at runtime, so the admin build needs no
+// build-time copy of it.
+route(routes, api.config, async (c) => c.json({ turnstileSiteKey: c.env.TURNSTILE_SITEKEY ?? '' }));
+
 route(routes, api.login, async (c) => {
   const body = await bodyOf(c, api.login.body);
   await checkRateLimit(c.env, 'RL_AUTH', `adm|${authRateKey(c, body.email)}`);

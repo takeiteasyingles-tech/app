@@ -3,9 +3,11 @@
 // "interaction-only", the script (allowed by the CSP) loads on the first focus in the form, and on
 // localhost (no sitekey configured) the always-pass test key stands in with a dummy token, without
 // loading the script.
-// The admin Worker has no public config endpoint, so the sitekey is a build-time value
-// (VITE_TURNSTILE_SITEKEY, the same value as the Worker's TURNSTILE_SITEKEY var).
+// The sitekey comes from the Worker at runtime (GET /admin-api/auth/config, its TURNSTILE_SITEKEY var),
+// so no build carries a copy that could be missing or stale.
+import { adminAuthApi } from '@tie/shared/contracts/admin';
 import { useEffect, useRef } from 'preact/hooks';
+import { call } from './api';
 
 const SCRIPT = 'https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit';
 const TEST_SITEKEY = '1x00000000000000000000AA';
@@ -16,10 +18,18 @@ export const TURNSTILE_ERROR = 'Não deu para fazer a verificação de seguranç
 
 const isLocal = () => /^(localhost|127\.0\.0\.1|\[::1\]|.+\.localhost)$/.test(location.hostname);
 
-export function siteKey(): string {
-  const k = import.meta.env.VITE_TURNSTILE_SITEKEY;
-  if (k) return k;
-  return isLocal() ? TEST_SITEKEY : '';
+let keyP: Promise<string> | null = null;
+
+/** The Worker's sitekey, fetched once; a failed fetch is retried on the next call. */
+function siteKey(): Promise<string> {
+  const fallback = isLocal() ? TEST_SITEKEY : '';
+  keyP ??= call(adminAuthApi.config)
+    .then((r) => r.turnstileSiteKey || fallback)
+    .catch(() => {
+      keyP = null;
+      return fallback;
+    });
+  return keyP;
 }
 
 interface TurnstileApi {
@@ -76,8 +86,8 @@ export function useTurnstile(action: 'login' | 'invite'): TurnstileHandle {
     if (st.started) return;
     st.started = true;
     st.failed = false;
-    const key = siteKey();
     void (async () => {
+      const key = await siteKey();
       if (!key) throw new Error('no sitekey');
       // Local dev with the always-pass test key: the Worker's test secret accepts any token without
       // calling Cloudflare, so the external script (and its iframe's console noise) is skipped.

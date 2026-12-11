@@ -14,6 +14,13 @@ const login = (c: Client, email: string, password: string) =>
 describe('login', () => {
   beforeEach(resetDb);
 
+  it('serves the Turnstile sitekey without a session', async () => {
+    const r = await new Client().json(A.config.path);
+    expect(r.status).toBe(200);
+    expect(r.body).toEqual({ turnstileSiteKey: expect.any(String) });
+    expect(r.body.turnstileSiteKey).not.toBe('');
+  });
+
   it('signs staff in with an 8h tie_adm cookie and returns roles and permissions', async () => {
     const since = Date.now();
     const s = await staff(['editor']);
