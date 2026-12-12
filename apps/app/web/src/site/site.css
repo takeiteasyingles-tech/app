@@ -1465,6 +1465,26 @@ section {
 }
 
 /* ---------- Manifesto ---------- */
+.fundadores {
+  position: relative;
+}
+.fundadores .split { align-items: center; }
+.founder-accent {
+  min-height: 340px;
+  border-radius: 28px;
+  padding: 36px;
+  background: radial-gradient(circle at 75% 22%, #edaa61, transparent 35%),
+    linear-gradient(145deg, #11385d, #071a35);
+  color: #fff;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  box-shadow: 0 24px 55px #071a3526;
+}
+.founder-accent span { font: 800 clamp(6rem, 16vw, 11rem)/1 var(--display); opacity: .65; }
+.founder-accent p { font: 800 clamp(1.6rem, 3vw, 2.5rem)/1.12 var(--display); max-width: 400px; margin: 0; }
+@media (max-width: 720px) { .founder-accent { min-height: 230px; } }
+
 .manifesto p {
   font-size: 1.15rem;
   max-width: 780px;

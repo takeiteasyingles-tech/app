@@ -6,6 +6,7 @@ import { contentApi } from './content';
 import { ebookApi } from './ebook';
 import { extrasApi } from './extras';
 import { feedbackApi } from './feedback';
+import { foundersApi } from './founders';
 import { gameApi } from './game';
 import { meApi } from './me';
 import { micApi } from './mic';
@@ -26,6 +27,7 @@ export * from './content';
 export * from './ebook';
 export * from './extras';
 export * from './feedback';
+export * from './founders';
 export * from './game';
 export * from './http';
 export * from './mcp';
@@ -56,6 +58,7 @@ export const appApi = {
   seasons: seasonsApi,
   certificates: certificatesApi,
   feedback: feedbackApi,
+  founders: { apply: foundersApi.apply },
 } as const;
 
 export { adminApi };

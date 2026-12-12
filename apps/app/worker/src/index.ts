@@ -14,6 +14,7 @@ import content, { contentServiceFactory } from './routes/content';
 import ebook from './routes/ebook';
 import extras from './routes/extras';
 import feedback from './routes/feedback';
+import founders from './routes/founders';
 import game from './routes/game';
 import home from './routes/home';
 import me from './routes/me';
@@ -48,6 +49,7 @@ app.use('/api/*', idempotency({ applies: (path) => isOutboxPath(path) }));
 const slices: Hono<AppEnv>[] = [
   home,
   auth,
+  founders,
   me,
   uploads,
   progress,

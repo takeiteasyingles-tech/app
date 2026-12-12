@@ -10,6 +10,27 @@ const M = appApi.me;
 beforeEach(resetDb);
 
 describe('signup → state → profile → logout → login', () => {
+  it('keeps waitlist applications separate and refuses signup without a valid invitation', async () => {
+    const c = new Client();
+    const body = {
+      email: 'founder@example.com',
+      fullName: 'Ana Souza',
+      name: 'Ana',
+      birth: '1990-05-20',
+      termsVersion: '2026-10',
+      acceptTerms: true,
+      turnstileToken: 'XXXX.DUMMY.TOKEN.XXXX',
+    };
+    const waitlist = await c.json(appApi.founders.apply.path, { json: body });
+    expect(waitlist.status).toBe(200);
+    expect(await one('SELECT email FROM founder_waitlist WHERE email = ?', body.email)).toEqual({ email: body.email });
+    expect(await one('SELECT id FROM users WHERE email = ?', body.email)).toBeNull();
+    const denied = await c.json<{ error: { code: string } }>(A.signup.path, {
+      json: signupBody(body.email, { inviteToken: 'invalid-founder-invitation' }),
+    });
+    expect(denied.status).toBe(403);
+    expect(denied.body.error.code).toBe('forbidden');
+  });
   it('runs the whole account lifecycle', async () => {
     const client = new Client();
     const reg = await client.json<{ user: { id: string; email: string; name: string } }>(A.signup.path, {

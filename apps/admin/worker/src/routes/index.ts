@@ -9,6 +9,7 @@ import auth from './auth';
 import backups from './backups';
 import content from './content';
 import feedback from './feedback';
+import founders from './founders';
 import mcp from './mcp';
 import media from './media';
 import moderation from './moderation';
@@ -30,6 +31,7 @@ const routes = new Hono<AppEnv>();
 for (const r of [
   auth,
   users,
+  founders,
   plans,
   publish,
   content,

@@ -101,6 +101,13 @@ export function blankTitleIssues(rows: ContentRows): CompileIssue[] {
       out.push({ file: table, path: `${name(r)}.title`, message: `${noun} ${name(r)} está sem título.` });
     }
   }
+  const publishedEbooks = new Set(
+    rows.episodes.filter((episode) => episode.status === 'published').map((episode) => episode.ebook_num),
+  );
+  for (const ebook of rows.ebooks) {
+    if (!publishedEbooks.has(ebook.num) || ebook.title.trim()) continue;
+    out.push({ file: 'ebooks', path: `${ebook.num}.title`, message: `E-book ${ebook.num} está sem título.` });
+  }
   return out;
 }
 

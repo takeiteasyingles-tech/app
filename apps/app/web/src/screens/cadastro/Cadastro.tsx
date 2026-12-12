@@ -663,6 +663,15 @@ export default function Cadastro({ params, q }: ScreenProps) {
   const k = st?.k ?? 'conta';
   const d = s.draft;
   const signedIn = !!s.user;
+  const [inviteToken] = useState(() => {
+    try {
+      const token = q.convite || sessionStorage.getItem('tie.founder-invite') || '';
+      if (token) sessionStorage.setItem('tie.founder-invite', token);
+      return token;
+    } catch {
+      return q.convite || '';
+    }
+  });
   const last = n === N;
   const ok = stepValid(k, d);
   const desk = layoutOf(s) === 'desktop';
@@ -723,6 +732,7 @@ export default function Cadastro({ params, q }: ScreenProps) {
       const [cfg, turnstileToken] = await Promise.all([authConfig(), ts.token()]);
       await call(authApi.signup, {
         body: {
+          inviteToken,
           ...fields,
           email: f.email.trim(),
           password: f.pass,
@@ -733,6 +743,11 @@ export default function Cadastro({ params, q }: ScreenProps) {
         },
       });
       setForm((x) => ({ ...x, pass: '' }));
+      try {
+        sessionStorage.removeItem('tie.founder-invite');
+      } catch {
+        /* Storage may be unavailable. */
+      }
       await afterAuth();
     } catch (x) {
       setBusy(false);

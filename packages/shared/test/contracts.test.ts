@@ -61,6 +61,7 @@ describe('endpoint tables', () => {
 describe('schemas', () => {
   it('normalizes signup and enforces the password and name rules', () => {
     const ok = SignupBody.parse({
+      inviteToken: 'founder-invitation-token',
       email: '  Ana@Example.COM ',
       password: 'segredo123',
       fullName: 'Ana Souza',
@@ -74,6 +75,7 @@ describe('schemas', () => {
     });
     expect(ok.email).toBe('ana@example.com');
     expect('extra' in ok).toBe(false);
+    expect(SignupBody.safeParse({ ...ok, inviteToken: '' }).success).toBe(false);
     // Spec 01: "Senha | 6+ chars" ("Mínimo de 6 caracteres").
     expect(SignupBody.safeParse({ ...ok, password: '12345' }).success).toBe(false);
     expect(SignupBody.safeParse({ ...ok, password: '123456' }).success).toBe(true);

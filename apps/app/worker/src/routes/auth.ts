@@ -95,6 +95,16 @@ routes.post(api.signup.path, vJson(api.signup.body), async (c) => {
     appSettingQuery(db, TERMS_SETTING),
   ]);
   if (existing.length) throw new ApiError('email_taken');
+  const invite = await one<{ id: string; email: string; full_name: string; name: string; birth: string }>(
+    db,
+    `SELECT id, email, full_name, name, birth FROM founder_waitlist
+     WHERE invite_hash = ? AND invite_expires_at > ? AND registered_at IS NULL`,
+    await hashToken(body.inviteToken),
+    now,
+  );
+  if (!invite || invite.email.toLowerCase() !== body.email.toLowerCase()) {
+    throw new ApiError('forbidden', 'Este convite expirou ou não corresponde ao e-mail informado.');
+  }
   const termsVersion = termsVersionOf(terms[0]?.value);
   if (body.termsVersion !== termsVersion) {
     throw new ApiError('validation_failed', 'Os termos foram atualizados. Recarregue a página.', {
@@ -117,7 +127,8 @@ routes.post(api.signup.path, vJson(api.signup.body), async (c) => {
     q(
       db,
       `INSERT INTO users(id, email, pass_hash, status, tz, failed_logins, terms_version, terms_accepted_at, created_at, last_login_at)
-       VALUES(?, ?, ?, 'active', ?, 0, ?, ?, ?, ?)`,
+       SELECT ?, ?, ?, 'active', ?, 0, ?, ?, ?, ? WHERE EXISTS
+       (SELECT 1 FROM founder_waitlist WHERE id = ? AND invite_hash = ? AND invite_expires_at > ? AND registered_at IS NULL)`,
       userId,
       body.email,
       passHash,
@@ -125,6 +136,19 @@ routes.post(api.signup.path, vJson(api.signup.body), async (c) => {
       termsVersion,
       now,
       now,
+      now,
+      invite.id,
+      await hashToken(body.inviteToken),
+      now,
+    ),
+    q(
+      db,
+      `UPDATE founder_waitlist SET invite_hash = NULL, registered_at = ?, user_id = ?
+      WHERE id = ? AND invite_hash = ? AND invite_expires_at > ? AND registered_at IS NULL`,
+      now,
+      userId,
+      invite.id,
+      await hashToken(body.inviteToken),
       now,
     ),
     q(
