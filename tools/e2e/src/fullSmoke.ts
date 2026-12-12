@@ -105,50 +105,11 @@ async function main() {
     const appCtx = await newContext(browser, env.origin);
     const page = await appCtx.newPage();
 
-    // 1. Founder application (app) → admin login + invitation → signup with the invite link +
-    // onboarding (UI). Signup is invitation-only since migration 0022. The app touches the shared
-    // local D1 first, as it always did here.
+    // 1. Signup + onboarding (UI).
     const id = randomBytes(4).toString('hex');
     const email = `smoke-${id}@e2e.test`;
     await page.goto('/#/entrar');
-    const cfg = ok(await api<{ termsVersion: string }>(page, 'GET', '/api/auth/config'), 'auth config');
-    ok(
-      await api(page, 'POST', '/api/founders', {
-        email,
-        fullName: 'Sofia Smoke',
-        name: 'Sofia',
-        birth: '1994-05-10',
-        termsVersion: cfg.termsVersion,
-        acceptTerms: true,
-        turnstileToken: 'XXXX.DUMMY.TOKEN.XXXX',
-      }),
-      'founder application',
-    );
-
-    const adminCtx = await newContext(browser, admin.origin);
-    const ad = await adminCtx.newPage();
-    await ad.goto('/#/entrar');
-    await ad.locator('#login-email').fill(SUPER_ADMIN_EMAIL);
-    await ad.locator('#login-pass').fill(FIXTURE_PASSWORD);
-    await ad.getByRole('button', { name: /^Entrar$/ }).click();
-    await ad.waitForFunction(() => !/#\/entrar$/.test(location.hash), null, { timeout: 20_000 });
-    const me = ok(await api<{ user: { roles: string[] } }>(ad, 'GET', '/admin-api/auth/me'), 'admin me');
-    assert.ok(me.user.roles.includes('super_admin'), `admin me: ${JSON.stringify(me.user)}`);
-    step(`admin login (${SUPER_ADMIN_EMAIL}, roles ${me.user.roles.join(', ')})`);
-
-    const founders = ok(
-      await api<{ items: { id: string; email: string }[] }>(ad, 'GET', '/admin-api/founders'),
-      'founders list',
-    );
-    const founder = founders.items.find((f) => f.email.toLowerCase() === email);
-    assert.ok(founder, `founder ${email} not in the admin list`);
-    const invite = ok(
-      await api<{ sent: boolean; url?: string }>(ad, 'POST', `/admin-api/founders/${founder.id}/invite`, {}),
-      'founder invite',
-    );
-    assert.ok(invite.url, `invite without a link to open (sent=${invite.sent})`);
-    const inviteUrl = new URL(invite.url);
-    await page.goto(`${inviteUrl.pathname}${inviteUrl.search}${inviteUrl.hash}`);
+    await page.getByText('Crie sua conta e garanta 4 episódios grátis').first().click();
     await page.locator('#onb-fullname').fill('Sofia Smoke');
     await page.locator('#onb-name').fill('Sofia');
     await page.locator('#onb-birth').fill('1994-05-10');
@@ -169,7 +130,7 @@ async function main() {
     await button(/Pular por enquanto|Começar o curso/).click();
     await page.waitForURL(/#\/inicio$/, { timeout: 20_000 });
     await page.getByRole('heading', { level: 1, name: /Oi, Sofia/ }).waitFor({ timeout: 20_000 });
-    step(`founder invite + signup + onboarding (${email}) → Hoje`);
+    step(`signup + onboarding (${email}) → Hoje`);
 
     // 2. Episode 1, the media steps up to Take It In (server-side gating; no e-book step since 0013).
     // step-ok marks the media of step s as played; advance names the step to move to (s + 1).
@@ -259,6 +220,18 @@ async function main() {
     assert.equal((await api(page, 'GET', photoUrl)).status, 200, 'owner cannot read the new photo');
     await screenOk(page, '/#/perfil', 'perfil');
     step(`report filed; photo uploaded (${up.status})`);
+
+    // 7. Admin: login through the admin SPA.
+    const adminCtx = await newContext(browser, admin.origin);
+    const ad = await adminCtx.newPage();
+    await ad.goto('/#/entrar');
+    await ad.locator('#login-email').fill(SUPER_ADMIN_EMAIL);
+    await ad.locator('#login-pass').fill(FIXTURE_PASSWORD);
+    await ad.getByRole('button', { name: /^Entrar$/ }).click();
+    await ad.waitForFunction(() => !/#\/entrar$/.test(location.hash), null, { timeout: 20_000 });
+    const me = ok(await api<{ user: { roles: string[] } }>(ad, 'GET', '/admin-api/auth/me'), 'admin me');
+    assert.ok(me.user.roles.includes('super_admin'), `admin me: ${JSON.stringify(me.user)}`);
+    step(`admin login (${SUPER_ADMIN_EMAIL}, roles ${me.user.roles.join(', ')})`);
 
     // 8. Content edit + publish → the app sees the new version.
     const epRes = ok(await api<{ item: { title: string } }>(ad, 'GET', '/admin-api/content/episodes/1'), 'episode 1');

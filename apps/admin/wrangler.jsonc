@@ -44,8 +44,7 @@
   "vars": {
     "TURNSTILE_SITEKEY": "0x4AAAAAAFUuLoTnJ7uVo25K",
     "APP_ORIGIN": "https://admin.takeiteasyingles.com.br",
-    "STUDENT_APP_ORIGIN": "https://takeiteasyingles.com.br",
-    "MAIL_FROM": "Take It Easy <onboarding@resend.dev>"
+    "STUDENT_APP_ORIGIN": "https://takeiteasyingles.com.br"
   },
   "env": {
     // `npm run dev` (wrangler dev --env local): the same bindings WITHOUT the remote-only `ai`, so
@@ -73,8 +72,7 @@
       "vars": {
         "TURNSTILE_SITEKEY": "0x4AAAAAAFUuLoTnJ7uVo25K",
         "APP_ORIGIN": "https://admin.takeiteasyingles.com.br",
-        "STUDENT_APP_ORIGIN": "https://takeiteasyingles.com.br",
-        "MAIL_FROM": "Take It Easy <onboarding@resend.dev>"
+        "STUDENT_APP_ORIGIN": "https://takeiteasyingles.com.br"
       }
     }
   }

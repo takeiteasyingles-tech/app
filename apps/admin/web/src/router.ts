@@ -11,7 +11,6 @@ export type RouteName =
   | 'users'
   | 'user'
   | 'students'
-  | 'founders'
   | 'student'
   | 'plans'
   | 'episodes'
@@ -53,7 +52,6 @@ export const ROUTES: readonly (readonly [RegExp, RouteName, (readonly string[])?
   [/^usuarios$/, 'users'],
   [new RegExp(`^usuarios/${ID}$`), 'user', ['id']],
   [/^alunos$/, 'students'],
-  [/^fundadores$/, 'founders'],
   [new RegExp(`^alunos/${ID}$`), 'student', ['id']],
   [/^planos$/, 'plans'],
   [/^conteudo(?:\/episodios)?$/, 'episodes'],

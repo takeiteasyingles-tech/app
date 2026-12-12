@@ -26,7 +26,6 @@ export const SCREENS: Partial<Record<RouteName, ScreenDef>> = {
   users: { load: m(() => import('./Users'), 'Users'), perm: 'users.read', nav: 'usuarios' },
   user: { load: m(() => import('./UserDetail'), 'UserDetail'), perm: 'users.read', nav: 'usuarios' },
   students: { load: m(() => import('./Users'), 'Students'), perm: 'users.read', nav: 'alunos' },
-  founders: { load: m(() => import('./Founders'), 'Founders'), perm: 'users.read', nav: 'fundadores' },
   student: { load: m(() => import('./UserDetail'), 'StudentDetail'), perm: 'users.read', nav: 'alunos' },
   plans: { load: m(() => import('./Plans'), 'Plans'), perm: 'plans.manage', nav: 'planos' },
   episodes: {

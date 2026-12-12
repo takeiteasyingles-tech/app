@@ -3,9 +3,8 @@
 import { createExecutionContext, type D1Migration, waitOnExecutionContext } from 'cloudflare:test';
 import { env } from 'cloudflare:workers';
 import { appApi } from '@tie/shared';
-import { createApp, type Env, fail, hashToken } from '@tie/worker-core';
+import { createApp, type Env, fail } from '@tie/worker-core';
 import auth from '../../routes/auth';
-import founders from '../../routes/founders';
 import me from '../../routes/me';
 import uploads from '../../routes/uploads';
 
@@ -17,7 +16,6 @@ export const ORIGIN = 'http://localhost';
 export function buildApp() {
   const app = createApp({ multipart: (path, method) => method === 'POST' && path === appApi.me.photoUpload.path });
   app.route('/', auth);
-  app.route('/', founders);
   app.route('/', me);
   app.route('/', uploads);
   app.all('*', () => {
@@ -72,23 +70,7 @@ export interface SendOpts {
 export class Client {
   readonly cookies = new Map<string, string>();
 
-  constructor(private readonly env: Env = testEnv) {}
-
   async send(path: string, opts: SendOpts = {}): Promise<Response> {
-    // Legacy lifecycle fixtures receive a real, one-time founder invitation.
-    const invite = opts.json as { email?: string; inviteToken?: string } | undefined;
-    if (path === appApi.auth.signup.path && invite?.email && invite.inviteToken === testInvite(invite.email)) {
-      const email = invite.email.trim().toLowerCase();
-      await exec(
-        `INSERT OR IGNORE INTO founder_waitlist
-        (id, email, full_name, name, birth, terms_version, terms_accepted_at, created_at, invite_hash, invite_expires_at)
-        VALUES (?, ?, 'Ana Souza', 'Ana', '1990-05-20', '2026-10', 0, 0, ?, ?)`,
-        `fixture-${email}`,
-        email,
-        await hashToken(invite.inviteToken),
-        Date.now() + 86400_000,
-      );
-    }
     const method = opts.method ?? (opts.json !== undefined || opts.body !== undefined ? 'POST' : 'GET');
     const headers = new Headers(opts.headers);
     if (!opts.noOrigin && !headers.has('Origin') && method !== 'GET') headers.set('Origin', ORIGIN);
@@ -102,7 +84,7 @@ export class Client {
       if (!headers.has('Content-Type')) headers.set('Content-Type', 'application/json');
     }
     const ctx = createExecutionContext();
-    const res = await app.fetch(new Request(ORIGIN + path, { method, headers, body }), this.env, ctx);
+    const res = await app.fetch(new Request(ORIGIN + path, { method, headers, body }), testEnv, ctx);
     await waitOnExecutionContext(ctx);
     for (const line of res.headers.getSetCookie()) {
       const [pair = '', ...attrs] = line.split(';');
@@ -123,8 +105,6 @@ export class Client {
 }
 
 export const TODAY_BIRTH = '1990-05-20';
-const TEST_INVITE = 'founder-test-invite-token';
-const testInvite = (email: string) => `${TEST_INVITE}:${email.trim().toLowerCase()}`;
 
 export function signupBody(email: string, extra: Record<string, unknown> = {}) {
   return {
@@ -137,7 +117,6 @@ export function signupBody(email: string, extra: Record<string, unknown> = {}) {
     termsVersion: '2026-10',
     acceptTerms: true,
     turnstileToken: 'XXXX.DUMMY.TOKEN.XXXX',
-    inviteToken: testInvite(email),
     ...extra,
   };
 }
@@ -158,7 +137,6 @@ export async function resetDb(): Promise<void> {
     [
       'DELETE FROM sessions',
       'DELETE FROM one_time_tokens',
-      'DELETE FROM founder_waitlist',
       'DELETE FROM user_plans',
       'DELETE FROM user_roles',
       'DELETE FROM moderation_items',

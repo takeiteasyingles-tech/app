@@ -123,14 +123,7 @@ Confirm with `npx wrangler secret list` in each app dir.
 
 ## 5a. Password-reset e-mail (Resend)
 
-Founder invitations also use Resend from `tie-admin`. Set its `RESEND_API_KEY` secret with
-`cd apps/admin; npx wrangler secret put RESEND_API_KEY`, and set `MAIL_FROM` on both Workers to
-an address on the verified domain. Without the admin key or on a delivery error, the panel
-shows a one-time link to send manually. Apply migrations `0022_founder_waitlist.sql` and
-`0023_founder_mail_status.sql` before
-deploying either Worker: new student accounts require a founder invitation token.
-
-"Esqueci a senha" on the student app e-mails a one-time link (`https://tie-app…/#/entrar?reset=<token>`, valid 1 hour, at most 3 per account per hour) through [Resend](https://resend.com)'s HTTP API. Tie-admin also sends founder invitations.
+"Esqueci a senha" on the student app e-mails a one-time link (`https://tie-app…/#/entrar?reset=<token>`, valid 1 hour, at most 3 per account per hour) through [Resend](https://resend.com)'s HTTP API. Only tie-app sends e-mail; tie-admin needs nothing.
 
 1. Create a Resend account (the free tier sends 100 e-mails/day, 3000/month).
 2. Resend → Domains → **Add domain**. Use a domain you control, ideally a subdomain such as `mail.<your domain>` so its reputation is separate from your main mail. Resend shows the DNS records to create at your DNS provider (in Cloudflare: Dashboard → your zone → DNS → Records):

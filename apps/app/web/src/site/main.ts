@@ -1,9 +1,11 @@
-// Course home (web/home.html): launch phase, the demo conversation with the Woods and the founder
-// waitlist form. A learner account is created later, after staff send a one-time invitation.
+// Course home (web/home.html): the page's phase (pre-premiere, MVP, official launch), the premiere
+// countdown, the demo conversation with the Woods and the sign-up form, which hands its fields to the
+// app's own sign-up (#/cadastro/1) where the visitor picks a password and the account is created.
 // The CSP forbids innerHTML: every node is built with the DOM API.
 import '@tie/ui/css/fonts.css';
 import './site.css';
-import { type Fase, SITE } from './config';
+import { writeSignupHandoff } from '../core/signupHandoff';
+import { APP_BASE, type Fase, SITE } from './config';
 import { CONVERSAS, type Opcao, type Personagem, RESULTADOS, type Tipo } from './conversa';
 
 /* ---------- Phase ---------- */
@@ -19,7 +21,7 @@ function faseAtual(): Fase {
 }
 const FASE = faseAtual();
 document.body.classList.add(`fase-${FASE}`);
-const CTA_EPISODIO = 'Quero ser Aluno Fundador';
+const CTA_EPISODIO = FASE === 'pre' ? 'Garantir meu acesso ao Episódio 1' : 'Assistir ao Episódio 1 grátis';
 
 const byId = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T | null;
 
@@ -178,7 +180,7 @@ if (pick && chat && body && opcoesEl && resEl && barra) {
   });
 }
 
-/* ---------- Founder waitlist ---------- */
+/* ---------- Sign-up: hands the fields over to the app's sign-up ---------- */
 
 /** Age from dd/mm/aaaa, or null when it is not a real past date. */
 function idade(str: string, hoje = new Date()): number | null {
@@ -194,7 +196,7 @@ function idade(str: string, hoje = new Date()): number | null {
   return anos;
 }
 
-/** dd/mm/aaaa → YYYY-MM-DD. */
+/** dd/mm/aaaa → YYYY-MM-DD (the app's date input). */
 const isoDe = (br: string) => br.split('/').reverse().join('-');
 
 const emailOk = (v: string) => /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(v);
@@ -215,44 +217,7 @@ function marcar(input: HTMLInputElement, ok: boolean): boolean {
   return ok;
 }
 
-let termsVersion = '';
-let founderToken = '';
-const status = byId('cadastro-status');
-const widget = byId('founder-turnstile');
-void fetch('/api/auth/config')
-  .then(async (res) => {
-    if (!res.ok) throw new Error('config');
-    const cfg = (await res.json()) as { termsVersion: string; turnstileSiteKey: string };
-    termsVersion = cfg.termsVersion;
-    if (!cfg.turnstileSiteKey || cfg.turnstileSiteKey === '1x00000000000000000000AA') {
-      founderToken = 'XXXX.DUMMY.TOKEN.XXXX';
-      return;
-    }
-    if (!widget) return;
-    const script = document.createElement('script');
-    script.src = 'https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit';
-    script.onload = () => {
-      const turnstile = (
-        window as Window & { turnstile?: { render: (e: HTMLElement, o: Record<string, unknown>) => void } }
-      ).turnstile;
-      turnstile?.render(widget, {
-        sitekey: cfg.turnstileSiteKey,
-        action: 'signup',
-        callback: (token: string) => {
-          founderToken = token;
-        },
-        'expired-callback': () => {
-          founderToken = '';
-        },
-      });
-    };
-    document.head.append(script);
-  })
-  .catch(() => {
-    if (status) status.textContent = 'Não foi possível carregar o cadastro. Atualize a página.';
-  });
-
-form?.addEventListener('submit', async (e) => {
+form?.addEventListener('submit', (e) => {
   e.preventDefault();
   const campo = (name: string) => form.elements.namedItem(name) as HTMLInputElement;
   const nome = campo('nome');
@@ -275,42 +240,18 @@ form?.addEventListener('submit', async (e) => {
     return;
   }
 
+  writeSignupHandoff({
+    fullName: nome.value.trim().replace(/\s+/g, ' '),
+    name: apelido.value.trim(),
+    birth: isoDe(nascimento.value),
+    email: email.value.trim(),
+  });
   const btn = form.querySelector<HTMLButtonElement>('button[type="submit"]');
-  if (!termsVersion || !founderToken) {
-    if (status) status.textContent = 'Aguarde a verificação de segurança e tente novamente.';
-    return;
-  }
   if (btn) btn.disabled = true;
-  if (status) status.textContent = 'Enviando seu cadastro…';
-  try {
-    const res = await fetch('/api/founders', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        fullName: nome.value.trim().replace(/\s+/g, ' '),
-        name: apelido.value.trim(),
-        birth: isoDe(nascimento.value),
-        email: email.value.trim(),
-        termsVersion,
-        acceptTerms: true,
-        turnstileToken: founderToken,
-      }),
-    });
-    if (!res.ok) throw new Error('Não foi possível concluir. Confira os dados e tente novamente.');
-    form.reset();
-    if (status)
-      status.textContent =
-        'Pronto! Você entrou na lista. Vamos avisar por e-mail quando seu convite estiver disponível.';
-  } catch (err) {
-    if (status) status.textContent = err instanceof Error ? err.message : 'Tente novamente.';
-  } finally {
-    founderToken = '';
-    if (btn) btn.disabled = false;
-    (window as Window & { turnstile?: { reset: () => void } }).turnstile?.reset();
-  }
+  location.assign(`${APP_BASE}#/cadastro/1`);
 });
 
-// Back from another page (bfcache): the button works again.
+// Back from the app's sign-up (bfcache): the button works again.
 window.addEventListener('pageshow', () => {
   const btn = form?.querySelector<HTMLButtonElement>('button[type="submit"]');
   if (btn) btn.disabled = false;

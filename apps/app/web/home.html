@@ -7,14 +7,14 @@
          sees: this sends them on to the app before anything renders (CSP: no inline scripts). -->
     <script src="/site/hop.js"></script>
     <title>Take It Easy · Inglês para quem fala português</title>
-    <meta name="description" content="Uma série em oito temporadas, do zero à fluência. Inscreva-se para ser Aluno Fundador e receba um convite para começar." />
+    <meta name="description" content="Uma série em oito temporadas, do zero ao B2. Você assiste, canta, fala e conversa com os personagens. Os 4 primeiros episódios são grátis." />
     <meta name="theme-color" content="#F8F5EB" />
     <link rel="canonical" href="https://takeiteasyingles.com.br/" />
     <meta property="og:type" content="website" />
     <meta property="og:locale" content="pt_BR" />
     <meta property="og:url" content="https://takeiteasyingles.com.br/" />
     <meta property="og:title" content="Take It Easy · Inglês para quem fala português" />
-    <meta property="og:description" content="Inglês para quem fala português. Entre na lista de Alunos Fundadores e receba seu convite." />
+    <meta property="og:description" content="Uma série em oito temporadas, do zero ao B2. Os 4 primeiros episódios são grátis." />
     <link rel="icon" href="/icons/icon.svg" type="image/svg+xml" />
     <link rel="icon" href="/icons/favicon-32.png" sizes="32x32" type="image/png" />
     <link rel="apple-touch-icon" href="/icons/apple-touch-180.png" />
@@ -31,7 +31,8 @@
           <a class="nav-link" href="#converse-agora">Teste seu inglês</a>
           <a class="nav-link" href="#planos">Planos</a>
           <a class="nav-link" href="#faq">Dúvidas</a>
-          <a class="btn btn-cta btn-small" href="#fundadores">Aluno Fundador · Cadastre-se já</a>
+          <a class="nav-entrar" href="/app#/entrar">Entrar</a>
+          <a class="btn btn-cta btn-small" href="#cadastro">Começar grátis</a>
         </nav>
       </div>
     </header>
@@ -42,14 +43,22 @@
         <img class="hero-element" src="/src/site/media/tie-elemento.svg" alt="" aria-hidden="true" />
         <div class="wrap split">
           <div>
-            <div class="badge-estreia"><span class="dot"></span>Inscrições abertas para Alunos Fundadores</div>
+            <div class="badge-estreia" data-fase="pre"><span class="dot"></span>Estreia 1º de dezembro</div>
             <h1>Inglês para quem fala português.</h1>
-            <p class="lead">Uma série em oito temporadas, do zero à fluência. Você assiste, canta, fala e conversa com os personagens.</p>
+            <p class="lead">Uma série em oito temporadas, do zero ao B2. Você assiste, canta, fala e conversa com os personagens.</p>
             <div class="hero-ctas">
-              <a class="btn btn-cta" href="#cadastro">Quero ser Aluno Fundador</a>
+              <a class="btn btn-cta" href="#cadastro">
+                <span data-fase="pre">Garantir meu acesso ao Episódio 1</span>
+                <span data-fase="live">Assistir ao Episódio 1 grátis</span>
+              </a>
               <a class="btn btn-ghost" href="#metodo">Veja como funciona</a>
             </div>
             <p class="cta-note"><strong>Os 4 primeiros episódios são grátis.</strong> Sem cartão de crédito.</p>
+            <div class="countdown" data-fase="pre" role="timer" aria-label="Contagem para a estreia">
+              <div><b data-cd="d">--</b><span>dias</span></div>
+              <div><b data-cd="h">--</b><span>horas</span></div>
+              <div><b data-cd="m">--</b><span>min</span></div>
+            </div>
           </div>
           <!-- App screen 1 · Hoje. The phone slots show real app screenshots (600 px wide, 9:19.5). To
                swap one for a video: replace its img with
@@ -390,7 +399,7 @@
         <div class="wrap">
           <div class="sec-head">
             <p class="eyebrow">Peça inteira, com começo, meio e fim</p>
-            <h2>Oito temporadas. Do zero à fluência.</h2>
+            <h2>Oito temporadas. Do zero ao B2.</h2>
             <p class="lead">Cada temporada tem 20 episódios e fecha com o Progress Check. Você vê o curso inteiro desde o primeiro dia.</p>
           </div>
           <ul class="temporadas">
@@ -398,7 +407,7 @@
               <span class="n">1</span>
               <div><b>Seeds of a Dream</b><span>A família Woods, a chegada do Lucas e a abertura da Woods &amp; Beans</span></div>
               <span class="cefr">A1</span>
-              <span class="status on" data-fase="ate-oficial">Ep. 1 a 4 grátis para os convidados · completa em fev/2027</span>
+              <span class="status on" data-fase="ate-oficial">Ep. 1 a 4 grátis em 1º/12 · completa em fev/2027</span>
               <span class="status on" data-fase="oficial">Disponível</span>
             </li>
             <li class="temp"><span class="n">2</span><div><b>Settling In</b><span>O mestrado, a loja e o primeiro apartamento</span></div><span class="cefr">A1+</span><span class="status">Em produção</span></li>
@@ -419,7 +428,7 @@
           <div class="sec-head">
             <p class="eyebrow">Planos</p>
             <h2>Quatro episódios por nossa conta. Depois, você decide.</h2>
-            <p class="lead">Comece pelos 4 primeiros episódios, sem cartão. <span data-fase="ate-oficial">A Temporada 1 completa estreia em fevereiro de 2027, e aí você escolhe se quer continuar.</span></p>
+            <p class="lead">Comece agora pelos 4 primeiros episódios, sem cartão. <span data-fase="ate-oficial">A Temporada 1 completa estreia em fevereiro de 2027, e aí você escolhe se quer continuar.</span></p>
           </div>
           <div class="aviso-planos" data-fase="ate-oficial">Planos pagos a partir de fevereiro de 2027</div>
           <div class="planos">
@@ -431,7 +440,7 @@
                 <li>10 minutos de conversa no Mic por mês</li>
                 <li>Sem cartão de crédito</li>
               </ul>
-              <a class="btn btn-ghost" href="#cadastro">Garantir minha vaga</a>
+              <a class="btn btn-ghost" href="#cadastro">Começar grátis</a>
             </div>
             <div class="plano">
               <h3>Mensal</h3>
@@ -441,7 +450,7 @@
                 <li>240 minutos de conversa no Mic por mês, cerca de 1 hora por semana</li>
                 <li>Cancele quando quiser, sem multa</li>
               </ul>
-              <a class="btn btn-ghost" href="#cadastro">Garantir minha vaga</a>
+              <a class="btn btn-ghost" href="#cadastro">Começar grátis</a>
             </div>
             <div class="plano destaque">
               <span class="selo">60% mais barato</span>
@@ -453,30 +462,10 @@
                 <li>240 minutos de conversa no Mic por mês, cerca de 1 hora por semana</li>
                 <li>Menos de R$ 100 por mês</li>
               </ul>
-              <a class="btn btn-cta" href="#cadastro">Garantir minha vaga</a>
+              <a class="btn btn-cta" href="#cadastro">Começar grátis</a>
             </div>
           </div>
           <div class="garantia"><b>7 dias</b><span>de garantia. Assinou e não gostou? Devolvemos o valor integral.</span></div>
-        </div>
-      </section>
-
-      <section class="fundadores sec-white" id="fundadores">
-        <div class="wrap split">
-          <div>
-            <p class="eyebrow">Lista de espera · Alunos Fundadores</p>
-            <h2>Seja um dos primeiros a entrar.</h2>
-            <p class="lead">O Take It Easy ainda não abriu para o público. Antes disso, estamos reunindo os nossos Alunos Fundadores.</p>
-            <h3>O que é um Aluno Fundador?</h3>
-            <p>É quem chega antes de todo mundo. Você entra na lista agora e recebe o convite antes da abertura ao público. Começa a série pelo Episódio 1 enquanto o curso ainda está ganhando forma, e o que você disser sobre os episódios, as músicas e as conversas com os personagens chega direto a quem está escrevendo o curso.</p>
-            <ul class="bullets">
-              <li>Convite antes da abertura ao público.</li>
-              <li>Os 4 primeiros episódios grátis, sem cartão de crédito.</li>
-              <li>A sua opinião ajuda a decidir o que vem nos próximos episódios.</li>
-            </ul>
-            <p><strong>As vagas são limitadas.</strong> Vamos abrir aos poucos, para acompanhar de perto cada Aluno Fundador. Os primeiros da lista são os primeiros convidados.</p>
-            <a class="btn btn-cta" href="#cadastro">Quero ser Aluno Fundador</a>
-          </div>
-          <div class="founder-accent" aria-hidden="true"><span>01</span><p>Faça parte do começo da história.</p></div>
         </div>
       </section>
 
@@ -518,8 +507,7 @@
       <section class="sec-white faq" id="faq">
         <div class="wrap">
           <div class="sec-head"><p class="eyebrow">Dúvidas</p><h2>Perguntas frequentes.</h2></div>
-          <details><summary>O que é um Aluno Fundador?</summary><p>É quem entra na lista antes da abertura ao público. A equipe libera os convites aos poucos, por e-mail, seguindo a ordem de cadastro.</p></details>
-          <details><summary>Preciso de cartão de crédito para começar?</summary><p>Não. Os 4 primeiros episódios são grátis. A lista de espera pede apenas seus dados básicos e e-mail.</p></details>
+          <details><summary>Preciso de cartão de crédito para começar?</summary><p>Não. Os 4 primeiros episódios são grátis e o cadastro pede só seus dados básicos e o e-mail.</p></details>
           <details><summary>O que tem nos episódios grátis?</summary><p>Os episódios 1 a 4 completos, com as 10 etapas, a música, o Take the Mic e o teste, mais 10 minutos de conversa no Mic por mês.</p></details>
           <details><summary>Quando posso assinar?</summary><p>Os planos pagos abrem no lançamento oficial, previsto para fevereiro de 2027, junto com a Temporada 1 completa.</p></details>
           <details><summary>Serve para quem nunca estudou inglês?</summary><p>Sim. A Temporada 1 começa do zero, e toda explicação é em português.</p></details>
@@ -534,18 +522,20 @@
       </section>
 
       <!-- ============ 18. CADASTRO ============ -->
+      <!-- Hands the fields to the app's own sign-up (#/cadastro/1), where the visitor creates a password. -->
       <section class="cadastro sec-navy" id="cadastro">
         <div class="wrap split">
           <div>
-            <p class="eyebrow">Lista de espera · Alunos Fundadores</p>
-            <h2>Guarde seu lugar no começo da história.</h2>
-            <p class="lead">Cadastre-se na lista. Vamos enviar o convite para criar sua conta quando liberarmos seu acesso.</p>
-            <p>Quem entra primeiro na lista é convidado primeiro. Os 4 primeiros episódios são grátis, sem cartão de crédito.</p>
+            <p class="eyebrow" data-fase="pre">Estreia 1º de dezembro</p>
+            <h2>Comece pelo Episódio 1.</h2>
+            <p class="lead">Os 4 primeiros episódios são grátis. Sem cartão de crédito.</p>
+            <p data-fase="pre">Crie sua conta agora. No dia da estreia, o Episódio 1 já vai estar esperando por você no app.</p>
+            <p data-fase="live">Crie sua conta e comece agora pelo Episódio 1.</p>
           </div>
 
           <div class="form-card">
             <form id="form-cadastro" novalidate>
-              <h3>Garanta sua vaga de Aluno Fundador</h3>
+              <h3>Crie seu acesso</h3>
               <div class="campo">
                 <label for="f-nome">Nome e sobrenome</label>
                 <input type="text" id="f-nome" name="nome" autocomplete="name" maxlength="120" required />
@@ -570,9 +560,12 @@
 
               <label class="check" id="check-termos"><input type="checkbox" name="aceite" id="f-termos" /> <span>Li e aceito os <a href="/app#/entrar?doc=termos" target="_blank" rel="noopener">Termos de Uso</a> e a <a href="/app#/entrar?doc=privacidade" target="_blank" rel="noopener">Política de Privacidade</a>.</span></label>
 
-              <div id="founder-turnstile"></div>
-              <button class="btn btn-cta" type="submit">Quero ser Aluno Fundador</button>
-              <p class="cta-note center" id="cadastro-status" role="status">Sem cartão de crédito. Sem compromisso.</p>
+              <button class="btn btn-cta" type="submit">
+                <span data-fase="pre">Garantir meu acesso ao Episódio 1</span>
+                <span data-fase="live">Assistir ao Episódio 1 grátis</span>
+              </button>
+              <p class="cta-note center">Sem cartão de crédito. No próximo passo, você cria sua senha.</p>
+              <p class="cta-note center">Já tem conta? <a href="/app#/entrar">Entrar</a></p>
             </form>
           </div>
         </div>
@@ -593,6 +586,7 @@
           <a href="#faq">Dúvidas</a>
         </nav>
         <nav aria-label="Documentos">
+          <a href="/app#/entrar">Entrar</a>
           <a href="/app#/entrar?doc=termos">Termos de Uso</a>
           <a href="/app#/entrar?doc=privacidade">Política de Privacidade</a>
           <a href="mailto:contato@takeiteasyingles.com.br">Contato</a>

@@ -16,7 +16,6 @@ export const TimeZone = z.string().min(1).max(64);
 
 /** Onboarding step 1 ("conta") creates the account. Age 5..110 is checked on the server. */
 export const SignupBody = z.object({
-  inviteToken: z.string().min(16).max(200),
   email: Email,
   password: Password,
   fullName: FullName,

@@ -1,4 +1,4 @@
-// Course home settings: launch dates that switch the page's plan information.
+// Course home settings: the premiere and launch dates that switch the page's phase.
 
 export type Fase = 'pre' | 'mvp' | 'oficial';
 

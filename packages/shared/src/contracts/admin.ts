@@ -47,7 +47,6 @@ import {
   TurnstileToken,
 } from './common';
 import { adminFeedbackApi } from './feedback';
-import { foundersApi } from './founders';
 import { BadgeRule } from './game';
 import { type EndpointDef, endpoint } from './http';
 import { adminSeasonTestApi } from './seasonTest';
@@ -1309,7 +1308,6 @@ export const adminApi = {
   seasonTest: adminSeasonTestApi,
   certificates: adminCertificatesApi,
   feedback: adminFeedbackApi,
-  founders: { list: foundersApi.list, invite: foundersApi.invite },
   stats: adminStatsApi,
   apiTokens: adminApiTokensApi,
   // Operação → Backup (contracts/backups.ts).

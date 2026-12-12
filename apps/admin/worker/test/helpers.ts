@@ -184,7 +184,6 @@ const USER_TABLES = [
   'backups',
   'sessions',
   'one_time_tokens',
-  'founder_waitlist',
   'moderation_items',
   'uploads',
   'ai_usage_events',

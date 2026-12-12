@@ -40,15 +40,6 @@ The foundation (F0) has been built and verified. The first section lists known i
 
 ## Accepted production deviations
 
-### Founder waitlist and invitation-only enrollment (2026-12-11)
-
-The public course home now collects founder applications in `founder_waitlist` instead of creating
-learner accounts. Staff review the queue under Admin → Alunos Fundadores and send one-time,
-seven-day invitations. The existing student login route remains accessible by direct URL, but its
-links are removed from the public home. New student signup requires a matching unexpired invite
-token; existing accounts can still log in. This is a launch decision requested after the original
-prototype was built (migrations 0022–0023, `foundersApi`).
-
 Screens that knowingly depart from the prototype's markup (the golden rule's "same DOM/classes"), because the prototype had a placeholder, a layout defect or a weaker behaviour there. Every behaviour in 01-features still works. The DOM-signature diffs against `prototipo/` for these routes are expected.
 
 ### Cross-cutting product changes (2026-10-18, from the client's tests on phones)
