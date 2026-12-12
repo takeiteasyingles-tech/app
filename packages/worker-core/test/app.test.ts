@@ -27,7 +27,7 @@ function build() {
   const app = createApp({ multipart: (path) => path === '/api/me/photo' });
   app.get('/api/ok', (c) => c.json({ ok: true }));
   app.post('/api/login', vJson(LoginBody), (c) => c.json({ email: c.req.valid('json').email }));
-  app.get('/api/ebooks/:n', vParam(z.object({ n: z.coerce.number().int().positive() })), (c) =>
+  app.get('/api/materials/:n', vParam(z.object({ n: z.coerce.number().int().positive() })), (c) =>
     c.json({ n: c.req.valid('param').n }),
   );
   app.post('/api/me/photo', (c) => c.json({ ok: true }));
@@ -80,8 +80,8 @@ describe('createApp', () => {
   });
 
   it('validates path params', async () => {
-    expect(await (await build().request('/api/ebooks/2', {}, env())).json()).toEqual({ n: 2 });
-    expect((await build().request('/api/ebooks/x', {}, env())).status).toBe(400);
+    expect(await (await build().request('/api/materials/2', {}, env())).json()).toEqual({ n: 2 });
+    expect((await build().request('/api/materials/x', {}, env())).status).toBe(400);
   });
 
   it('maps malformed JSON to bad_request', async () => {

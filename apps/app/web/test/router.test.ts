@@ -59,12 +59,14 @@ const HASHES = [
 
 describe('router', () => {
   const proto = prototypeRouter();
-  it('PROD: the e-book hub and test are gone; its extras open from the episode end', () => {
-    for (const h of ['#/ebook/1', '#/ebook/2/teste']) expect(parseHash(h).name).toBe('raiz');
+  it("PROD: the prototype's step 3 hub is gone; the extras open from the episode end", () => {
+    for (const h of ['#/ebook/1', '#/ebook/2/teste', '#/ebook/1/five', '#/ebook/1/lead'])
+      expect(parseHash(h).name).toBe('raiz');
     // spec 05 "Take Some Extras at the end of every episode".
-    expect(parseHash('#/ebook/11/five')).toMatchObject({ name: 'legacyFive', params: { ebook: '11' } });
-    for (const part of ['lead', 'real']) expect(parseHash(`#/ebook/11/${part}`).name).toBe('raiz');
-    expect(parseHash('#/episodio/1/extras/five')).toMatchObject({ name: 'episodeExtra', params: { ep: '1', part: 'five' } });
+    expect(parseHash('#/episodio/1/extras/five')).toMatchObject({
+      name: 'episodeExtra',
+      params: { ep: '1', part: 'five' },
+    });
   });
 
   it.each(HASHES.map((h) => [h]))('parses %j like the prototype', (hash) => {

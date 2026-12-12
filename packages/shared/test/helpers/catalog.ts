@@ -107,7 +107,7 @@ export function tsEpisode(D: Any, n: number) {
   const E = D.EPS[n];
   return {
     num: E.num as number,
-    ebook: E.ebook as number,
+    materials: E.ebook as number,
     sceneVideo: (E.sceneVideo as string) || null,
     visual: E.visual,
     awayExp: E.awayExp,

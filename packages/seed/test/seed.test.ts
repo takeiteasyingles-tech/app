@@ -3,7 +3,7 @@ import { createHash } from 'node:crypto';
 import { readdirSync, readFileSync } from 'node:fs';
 import { DatabaseSync } from 'node:sqlite';
 import { type CompiledContent, compileContent } from '@tie/shared/content/compile';
-import { Catalog, Ebook, Episode } from '@tie/shared/content/schema';
+import { Catalog, Episode, Materials } from '@tie/shared/content/schema';
 import { BadgeRule } from '@tie/shared/contracts/game';
 import { norm } from '@tie/shared/domain/norm';
 import { beforeAll, describe, expect, it } from 'vitest';
@@ -30,11 +30,11 @@ describe('extraction and transform', () => {
     expect(c.episodes).toHaveLength(20);
     expect(c.episodes.filter((e) => e.status === 'published').map((e) => e.num)).toEqual([1, 2, 5]);
     expect(c.extras).toHaveLength(9);
-    expect(c.ebook_test_questions).toHaveLength(20);
+    expect(c.episode_test_questions).toHaveLength(20);
     expect(c.assistants).toHaveLength(5);
     expect(c.assistant_clips).toHaveLength(20);
     expect(c.media.length).toBeGreaterThanOrEqual(60);
-    expect(c.ebooks).toHaveLength(10);
+    expect(c.episode_materials).toHaveLength(10);
     expect(c.steps).toHaveLength(10);
     expect(c.seasons).toHaveLength(8);
     expect(c.mic_missions).toHaveLength(8);
@@ -61,10 +61,7 @@ describe('extraction and transform', () => {
 
   it('extracts closure constants and inline copy from the screens', () => {
     expect(S.X.SEASONS[0]).toBe('Arrival');
-    expect(S.X.ebookTitles).toMatchObject({ 1: 'Nice to Meet You', 2: 'Sunday Lunch', 3: 'Welcome to Beacon' });
     expect(S.X.seasonSynopsis).toMatch(/^A família/);
-    expect(S.X.ebookTeaser.title).toMatch(/^O almoço de domingo/);
-    expect(S.X.ebookTeaser.sub).toMatch(/^E-book 2/);
     expect(S.X.sceneImages).toEqual({
       default: 'assets/img/gen/bg/home.webp',
       episodes: { 2: 'assets/img/gen/scene/cafe-counter.webp' },
@@ -117,7 +114,7 @@ describe('extraction and transform', () => {
 });
 
 describe('SQL', () => {
-  it('keeps episode-owned books and extras when seeding a populated database twice', () => {
+  it('keeps episode-owned materials and extras when seeding a populated database twice', () => {
     const db = new DatabaseSync(':memory:');
     try {
       db.exec('PRAGMA foreign_keys=ON');
@@ -126,17 +123,17 @@ describe('SQL', () => {
         .filter((name) => name.endsWith('.sql'))
         .sort())
         db.exec(readFileSync(new URL(file, migrations), 'utf8'));
-      const provisioning = `-- BEGIN EPISODE MATERIALS${readFileSync(new URL('0009_episode_materials.sql', migrations), 'utf8').split('-- BEGIN EPISODE MATERIALS')[1]}`;
+      const provisioning = readFileSync(new URL('../src/episodeMaterials.sql', import.meta.url), 'utf8');
       const sql = seedStatements(S.content, S.config).join('\n');
       db.exec(sql);
       db.exec(provisioning);
-      const first = db.prepare('SELECT num,ebook_num,extra_id FROM episodes ORDER BY num').all();
-      expect(new Set(first.map((row) => row.ebook_num)).size).toBe(20);
-      const count = db.prepare('SELECT COUNT(*) AS n FROM ebook_test_questions').get();
+      const first = db.prepare('SELECT num,materials_num,extra_id FROM episodes ORDER BY num').all();
+      expect(new Set(first.map((row) => row.materials_num)).size).toBe(20);
+      const count = db.prepare('SELECT COUNT(*) AS n FROM episode_test_questions').get();
       db.exec(sql);
       db.exec(provisioning);
-      expect(db.prepare('SELECT num,ebook_num,extra_id FROM episodes ORDER BY num').all()).toEqual(first);
-      expect(db.prepare('SELECT COUNT(*) AS n FROM ebook_test_questions').get()).toEqual(count);
+      expect(db.prepare('SELECT num,materials_num,extra_id FROM episodes ORDER BY num').all()).toEqual(first);
+      expect(db.prepare('SELECT COUNT(*) AS n FROM episode_test_questions').get()).toEqual(count);
       expect(db.prepare('PRAGMA foreign_key_check').all()).toEqual([]);
     } finally {
       db.close();
@@ -155,7 +152,7 @@ describe('SQL', () => {
     expect(seedPlan({ mode: 'remote' }, true)).toEqual({ contentMode: 'upsert', publish: 'always' });
     expect(seedPlan({ mode: 'local', persistTo: 'x' })).toEqual({ contentMode: 'upsert', publish: 'always' });
     const stmts = seedStatements(S.content, S.config, { contentMode: 'ignore' });
-    for (const s of stmts.filter((x) => /^INSERT INTO (episodes|extras|mic_phrases|ebooks) ?\(/.test(x))) {
+    for (const s of stmts.filter((x) => /^INSERT INTO (episodes|extras|mic_phrases|episode_materials) ?\(/.test(x))) {
       expect(s).toMatch(/ON CONFLICT\([^)]+\) DO NOTHING;$/);
     }
     expect(stmts.some((s) => /DO UPDATE SET/.test(s))).toBe(false);
@@ -204,7 +201,7 @@ describe('compiled snapshot of the real prototype', () => {
     expect(compiled.manifest.files).toEqual({
       catalog: 'catalog.json',
       episodes: [1, 2, 5],
-      ebooks: [1, 3],
+      materials: [1, 3],
       extras: S.content.extras.map((x) => x.id),
     });
     const cat = Catalog.parse(JSON.parse(compiled.files['catalog.json'] as string));
@@ -215,12 +212,17 @@ describe('compiled snapshot of the real prototype', () => {
     expect(cat.seasons[0]?.synopsis).toMatch(/^A família/);
   });
 
+  it('never mentions an e-book', () => {
+    for (const [file, text] of Object.entries(compiled.files))
+      expect(text.match(/.{0,40}\be-?book.{0,40}/i)?.[0], file).toBeUndefined();
+  });
+
   it('never contains a persona', () => {
     const personas = S.content.assistants.map((a) => a.persona as string);
     for (const text of Object.values(compiled.files)) for (const p of personas) expect(text.includes(p)).toBe(false);
   });
 
-  it('episode 1 and e-book 1 match the prototype', () => {
+  it('episode 1 and its materials match the prototype', () => {
     const e1 = Episode.parse(JSON.parse(compiled.files['ep/1.json'] as string));
     expect(e1.mic).toHaveLength(S.D.EPS[1].mic.length);
     expect(e1.ex.flatMap((x) => x.items)).toHaveLength(21);
@@ -228,8 +230,8 @@ describe('compiled snapshot of the real prototype', () => {
     const e2 = Episode.parse(JSON.parse(compiled.files['ep/2.json'] as string));
     expect(e2.sceneImage).toMatch(/scene\/cafe-counter\.webp$/);
     expect(e2.introAudio).toBeNull();
-    const eb = Ebook.parse(JSON.parse(compiled.files['ebook/1.json'] as string));
-    // PROD (spec 05 "Take the Test: six questions"): six of the prototype's 20 (this e-book row covers
+    const eb = Materials.parse(JSON.parse(compiled.files['materials/1.json'] as string));
+    // PROD (spec 05 "Take the Test: six questions"): six of the prototype's 20 (this row covers
     // episodes 1 and 2 here, so one per part, then two more), 5 to pass.
     expect(eb.test.flatMap((p) => p.qs).map((q) => q.n)).toEqual([1, 2, 9, 10, 14, 18]);
     expect(eb.passScore).toBe(5);
@@ -278,7 +280,6 @@ describe('fixtureToSql', () => {
       voice: null,
     },
     prog: { 1: 6 },
-    ebooks: { 1: true },
     epsDone: {},
     stepOk: { '1-4': true },
     scores: { '1-0': 7, '1-2': 9 },

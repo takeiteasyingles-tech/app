@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { EBOOK_EXTRAS, ELEVEN_VOICE_ID_RE, STEP_COUNT } from '../constants';
+import { ELEVEN_VOICE_ID_RE, EPISODE_EXTRAS, STEP_COUNT } from '../constants';
 import { YOUTUBE_ID_RE } from '../domain/youtube';
 
 // Published content snapshots (R2 content/{ver}/*). Field names follow the prototype's js/data/* so the
@@ -38,9 +38,9 @@ export const EpisodeIndexEntry = z.object({
   title: z.string(),
   status: EpisodeStatus,
   season: z.int().positive().nullable(),
-  ebook: z.int().positive().nullable(),
+  materials: z.int().positive().nullable(),
   extra: z.string().nullable().default(null),
-  extras: z.array(z.enum(EBOOK_EXTRAS)).default([]),
+  extras: z.array(z.enum(EPISODE_EXTRAS)).default([]),
 });
 export type EpisodeIndexEntry = z.infer<typeof EpisodeIndexEntry>;
 
@@ -477,7 +477,7 @@ export const EpisodeDone = z.object({
   nextSub: z.string(),
   nextNote: z.string(),
   cta: z.string(),
-  /** Hash route without "#/" (the seed maps the prototype's 'ep2'/'ebook1'/'home'). */
+  /** Hash route without "#/" (the seed maps the prototype's shortcuts: 'ep2', 'home'). */
   go: z.string(),
 });
 export type EpisodeDone = z.infer<typeof EpisodeDone>;
@@ -511,7 +511,7 @@ export const Episode = z.object({
   title: z.string(),
   status: EpisodeStatus,
   season: z.int().positive().nullable(),
-  ebook: z.int().positive(),
+  materials: z.int().positive(),
   synopsis: z.string(),
   introAudio: OptMedia,
   songAudio: OptMedia,
@@ -547,10 +547,7 @@ export const Episode = z.object({
 });
 export type Episode = z.infer<typeof Episode>;
 
-// ---------- ebook/{n}.json ----------
-
-export const RealCard = z.object({ book: z.string(), street: z.string(), why: z.string() });
-export type RealCard = z.infer<typeof RealCard>;
+// ---------- materials/{n}.json: an episode's Take the Test and Take Some Extras ----------
 
 /** {N} = student name. A wrong option carries `fix`. */
 export const LeadOption = Bilingual.extend({ fix: z.string().optional() });
@@ -560,7 +557,7 @@ export type LeadTurn = z.infer<typeof LeadTurn>;
 export const ChatTurn = z.object({ her: Bilingual, sug: z.array(LeadOption) });
 export type ChatTurn = z.infer<typeof ChatTurn>;
 
-export const EbookExtraCard = z.object({
+export const EpisodeExtraCard = z.object({
   name: z.string(),
   pt: z.string(),
   desc: z.string(),
@@ -568,7 +565,7 @@ export const EbookExtraCard = z.object({
   /** Hash route; '' = "Em produção". */
   go: z.string(),
 });
-export type EbookExtraCard = z.infer<typeof EbookExtraCard>;
+export type EpisodeExtraCard = z.infer<typeof EpisodeExtraCard>;
 
 export const TestQuestion = z
   .object({
@@ -594,25 +591,25 @@ export type TestQuestion = z.infer<typeof TestQuestion>;
 export const TestPart = z.object({ title: z.string(), qs: z.array(TestQuestion).min(1) });
 export type TestPart = z.infer<typeof TestPart>;
 
-export const Ebook = z.object({
+export const Materials = z.object({
   num: z.int().positive(),
   episodes: z.array(z.int().positive()),
   five: z.array(Block),
   lead: z.array(LeadTurn),
   chat: z.array(ChatTurn),
-  extrasCards: z.array(EbookExtraCard),
+  extrasCards: z.array(EpisodeExtraCard),
   /**
    * PROD (0018, spec 05 "Take Some Extras at the end of every episode"): the extras the episode's
    * Concluído screen offers, in this order. Absent = all of them.
    */
-  extrasOn: z.array(z.enum(EBOOK_EXTRAS)).optional(),
+  extrasOn: z.array(z.enum(EPISODE_EXTRAS)).optional(),
   passScore: z.int().min(0),
   testEnabled: z.boolean().default(true),
   testRequiredEpisodes: z.array(z.int().positive()).default([]),
   testMinCompleted: z.int().positive().nullable().default(null),
   test: z.array(TestPart),
 });
-export type Ebook = z.infer<typeof Ebook>;
+export type Materials = z.infer<typeof Materials>;
 
 // ---------- Manifest ----------
 
@@ -622,7 +619,7 @@ export const ContentManifest = z.object({
   files: z.object({
     catalog: z.literal('catalog.json'),
     episodes: z.array(z.int().positive()),
-    ebooks: z.array(z.int().positive()),
+    materials: z.array(z.int().positive()),
     extras: z.array(z.string()),
   }),
 });
@@ -632,6 +629,6 @@ export type ContentManifest = z.infer<typeof ContentManifest>;
 export const CONTENT_FILES = {
   catalog: 'catalog.json',
   episode: (num: number) => `ep/${num}.json`,
-  ebook: (num: number) => `ebook/${num}.json`,
+  materials: (num: number) => `materials/${num}.json`,
   extra: (id: string) => `extra/${id}.json`,
 } as const;

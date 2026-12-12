@@ -1,7 +1,7 @@
 // Season test use cases (spec 07, feature B). One test per season, served live from D1: only APPROVED
 // questions of a season whose test is published, and only once every PUBLISHED episode of the season is
 // done (domain/season seasonTestUnlocked). The answer key never leaves the server before a pass. Grading
-// mirrors the e-book test (grade.ts): a choice is right when the index matches, typed text when the
+// mirrors the episode test (grade.ts): a choice is right when the index matches, typed text when the
 // normalized accept list includes norm(text). Passing (score_pct ≥ seasons.test_pass_pct) awards
 // season_pass:{n} once and issues the learner's certificate once (same D1 batch as the result).
 import {

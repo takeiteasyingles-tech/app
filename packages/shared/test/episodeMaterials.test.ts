@@ -1,7 +1,15 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { DatabaseSync } from 'node:sqlite';
 import { expect, it } from 'vitest';
+import { ContentManifest } from '../src/content/schema';
 import { testGate } from '../src/domain/testGate';
+import {
+  legacyContentFile,
+  upgradeApiPath,
+  upgradeBackupTables,
+  upgradeContentFile,
+  upgradeManifest,
+} from '../src/legacy';
 
 it('unlocks after the configured number of complete episodes, without counting partial or unrelated episodes', () => {
   expect(testGate([1], { '1': true, '7': true }, [1, 2, 3], 2).unlocked).toBe(false);
@@ -13,7 +21,7 @@ it('unlocks after the configured number of complete episodes, without counting p
   expect(testGate([1], { '1': true, '2': true }, [1, 2], 2, true, [1]).unlocked).toBe(false);
 });
 
-it('splits shared books while retaining downloads, answers and results, and creates draft extras', () => {
+it('0009 splits shared rows while retaining answers and results, and creates draft extras', () => {
   const db = new DatabaseSync(':memory:');
   try {
     db.exec('PRAGMA foreign_keys=ON');
@@ -21,7 +29,9 @@ it('splits shared books while retaining downloads, answers and results, and crea
     const files = readdirSync(folder)
       .filter((f) => f.endsWith('.sql'))
       .sort();
-    for (const file of files.filter((f) => !f.startsWith('0009'))) db.exec(readFileSync(new URL(file, folder), 'utf8'));
+    // The schema 0009 ran on (0025 renames the tables).
+    for (const file of files.filter((f) => !f.startsWith('0009') && f < '0025'))
+      db.exec(readFileSync(new URL(file, folder), 'utf8'));
     db.exec(`INSERT INTO users(id,email,created_at) VALUES('learner','learner@test.local',1);
       INSERT INTO seasons(n,title) VALUES(1,'Temporada');
       INSERT INTO ebooks(num,title,updated_at) VALUES(1,'Livro compartilhado',1);
@@ -56,4 +66,108 @@ it('splits shared books while retaining downloads, answers and results, and crea
   } finally {
     db.close();
   }
+});
+
+it('0025 renames the tables, keeps learner data and points the old copy at the next episode', () => {
+  const db = new DatabaseSync(':memory:');
+  try {
+    db.exec('PRAGMA foreign_keys=ON');
+    const folder = new URL('../../db/migrations/', import.meta.url);
+    const files = readdirSync(folder).sort();
+    const read = (f: string) => readFileSync(new URL(f, folder), 'utf8');
+    for (const f of files.filter((x) => x < '0025')) db.exec(read(f));
+    const cards = JSON.stringify([
+      { name: 'Take Five', go: 'ebook/1/five' },
+      { name: 'Take it for Real', go: 'ebook/1/real' },
+      { name: 'Take It Out', desc: 'A história deste e-book.', go: '' },
+    ]);
+    const done = JSON.stringify({
+      title: 'x',
+      nextNum: 'E1',
+      nextTitle: 'Extras e teste do e-book 1',
+      nextSub: 'Take Five · Take it for Real · teste',
+      nextNote: 'Fim.',
+      cta: 'Ir para os extras do e-book 1',
+      go: 'ebook/1',
+    });
+    db.exec(`INSERT INTO users(id,email,created_at) VALUES('l','l@test.local',1);
+      INSERT INTO seasons(n,title) VALUES(1,'T');
+      INSERT INTO ebooks(num,title,updated_at,extras_cards) VALUES(1,'',1,'${cards}');
+      INSERT INTO episodes(num,title,season_n,ebook_num,updated_at,done) VALUES(1,'A',1,1,1,'${done}'),(2,'B',1,NULL,1,NULL);
+      INSERT INTO ebook_test_questions(id,ebook_num,part_idx,part_title,n,q,opts,answer_idx) VALUES('q1',1,0,'P',1,'H','["a","b"]',0);
+      INSERT INTO ebook_test_answers VALUES('l','q1',0,NULL,1,456);
+      INSERT INTO ebook_test_results VALUES('l',1,1,1,789);`);
+    for (const f of files.filter((x) => x >= '0025')) db.exec(read(f));
+
+    const row = db.prepare('SELECT * FROM episode_materials').get() as Record<string, string>;
+    expect(JSON.parse(row.extras_on as string)).toEqual(['five', 'lead', 'out']);
+    expect((JSON.parse(row.extras_cards as string) as { go: string }[]).map((c) => c.go)).toEqual(['extras/five', '']);
+    expect(row.extras_cards).toContain('A história deste episódio.');
+    const ep = db.prepare('SELECT materials_num, done FROM episodes WHERE num=1').get() as Record<string, unknown>;
+    expect(ep.materials_num).toBe(1);
+    expect(JSON.parse(ep.done as string)).toMatchObject({ nextNum: '02', nextTitle: 'B', cta: '', go: '' });
+    expect(db.prepare('SELECT submitted_at FROM episode_test_results WHERE materials_num=1').get()).toMatchObject({
+      submitted_at: 789,
+    });
+    expect(db.prepare('SELECT updated_at FROM episode_test_answers').get()).toMatchObject({ updated_at: 456 });
+    expect(db.prepare('PRAGMA foreign_key_check').all()).toEqual([]);
+    expect(db.prepare("SELECT name FROM sqlite_master WHERE sql LIKE '%ebook%'").all()).toEqual([]);
+
+    // A backup made before the rename, restored after it, gives the same rows.
+    const tables = upgradeBackupTables({
+      ebooks: {
+        columns: ['num', 'title', 'extras_on', 'extras_cards'],
+        rows: [[1, '', '["five","real","lead","out"]', cards]],
+      },
+      episodes: {
+        columns: ['num', 'title', 'ebook_num', 'done'],
+        rows: [
+          [1, 'A', 1, done],
+          [2, 'B', null, null],
+        ],
+      },
+      ebook_test_questions: { columns: ['id', 'ebook_num'], rows: [['q1', 1]] },
+    });
+    expect(Object.keys(tables).sort()).toEqual(['episode_materials', 'episode_test_questions', 'episodes']);
+    expect(tables.episode_materials?.rows[0]).toEqual([1, '', row.extras_on, row.extras_cards]);
+    expect(tables.episodes?.columns).toContain('materials_num');
+    expect(JSON.parse(tables.episodes?.rows[0]?.[3] as string)).toEqual(JSON.parse(ep.done as string));
+    expect(tables.episodes?.rows[1]?.[3]).toBeNull();
+  } finally {
+    db.close();
+  }
+});
+
+it('reads releases, files and queued writes from before 0025 in the current shape', () => {
+  const old = {
+    version: 'v',
+    publishedAt: 1,
+    files: { catalog: 'catalog.json', episodes: [1], ebooks: [1], extras: [] },
+  };
+  expect(ContentManifest.parse(upgradeManifest(old)).files.materials).toEqual([1]);
+  const now = upgradeManifest(old);
+  expect(upgradeManifest(now)).toEqual(now);
+
+  expect(legacyContentFile('materials/7.json')).toBe('ebook/7.json');
+  expect(legacyContentFile('ep/7.json')).toBeNull();
+
+  const cat = JSON.stringify({ ebooks: [{ num: 1 }], episodes: [{ num: 1, ebook: 4, extras: ['five', 'real'] }] });
+  expect(JSON.parse(upgradeContentFile('catalog.json', cat))).toEqual({
+    episodes: [{ num: 1, materials: 4, extras: ['five'] }],
+  });
+  const ep = JSON.stringify({
+    num: 1,
+    ebook: 4,
+    ebookTitle: 'T',
+    done: { nextTitle: 'E-book 1', cta: 'x', go: 'ebook/1' },
+  });
+  expect(JSON.parse(upgradeContentFile('ep/1.json', ep))).toEqual({
+    num: 1,
+    materials: 4,
+    done: { nextNum: '02', nextTitle: 'Episódio 2', cta: '', go: '' },
+  });
+  expect(upgradeContentFile('extra/a.json', '{"a":1}')).toBe('{"a":1}');
+
+  expect(upgradeApiPath('/api/ebooks/3/test/submit')).toBe('/api/materials/3/test/submit');
+  expect(upgradeApiPath('/api/ebooks/3/download')).toBe('/api/ebooks/3/download');
 });

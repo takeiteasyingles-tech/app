@@ -1,10 +1,10 @@
 import { z } from 'zod';
-import { Catalog, CONTENT_FILES, ContentManifest, Ebook, Episode, Extra } from '../content/schema';
+import { Catalog, CONTENT_FILES, ContentManifest, Episode, Extra, Materials } from '../content/schema';
 import { buildPath, endpoint } from './http';
 
 export const ContentFileParams = z.object({
   ver: z.string().regex(/^[0-9a-f]{8,64}$/),
-  file: z.string().regex(/^(catalog\.json|ep\/\d+\.json|ebook\/\d+\.json|extra\/[\w-]+\.json)$/),
+  file: z.string().regex(/^(catalog\.json|ep\/\d+\.json|materials\/\d+\.json|extra\/[\w-]+\.json)$/),
 });
 export type ContentFileParams = z.infer<typeof ContentFileParams>;
 
@@ -37,14 +37,14 @@ export const contentFileUrl = (ver: string, file: string): string => buildPath(c
 
 export const catalogUrl = (ver: string) => contentFileUrl(ver, CONTENT_FILES.catalog);
 export const episodeUrl = (ver: string, num: number) => contentFileUrl(ver, CONTENT_FILES.episode(num));
-export const ebookUrl = (ver: string, num: number) => contentFileUrl(ver, CONTENT_FILES.ebook(num));
+export const materialsUrl = (ver: string, num: number) => contentFileUrl(ver, CONTENT_FILES.materials(num));
 export const extraUrl = (ver: string, id: string) => contentFileUrl(ver, CONTENT_FILES.extra(id));
 
 /** Schema for a content file name. */
-export function contentFileSchema(file: string): z.ZodType<Catalog | Episode | Ebook | Extra> {
+export function contentFileSchema(file: string): z.ZodType<Catalog | Episode | Materials | Extra> {
   if (file === CONTENT_FILES.catalog) return Catalog;
   if (file.startsWith('ep/')) return Episode;
-  if (file.startsWith('ebook/')) return Ebook;
+  if (file.startsWith('materials/')) return Materials;
   if (file.startsWith('extra/')) return Extra;
   throw new Error(`unknown content file: ${file}`);
 }

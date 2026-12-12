@@ -36,10 +36,10 @@ async function satisfy(w: World, n: number) {
   const d = w.deps();
   if (n === STEP.INTRO || n === STEP.SONG || n === STEP.LOOK || n === STEP.DIALOG || n === STEP.SING)
     await stepOk(d, { ep: 1, step: n });
-  // Take the Test: a submitted result of the episode test (e-book 1 has questions in the fixture).
+  // Take the Test: a submitted result of the episode test (materials 1 has questions in the fixture).
   if (n === STEP.TEST)
     w.db.exec(
-      'INSERT INTO ebook_test_results(user_id, ebook_num, score, passed, submitted_at) VALUES(?, 1, 4, 1, 1)',
+      'INSERT INTO episode_test_results(user_id, materials_num, score, passed, submitted_at) VALUES(?, 1, 4, 1, 1)',
       USER,
     );
   if (n === STEP.MIC)
@@ -91,7 +91,7 @@ describe('advance gating (server-side need())', () => {
     expect((await advance(w.deps(), { ep: 1, step: 3 })).prog).toBe(3);
   });
 
-  it('PROD: no e-book step: Take a Look follows the song, with no download', async () => {
+  it('PROD: Take a Look follows the song, with no download', async () => {
     await walkTo(w, STEP.LOOK);
     expect(prog(w)?.furthest_step).toBe(3);
   });
@@ -233,7 +233,7 @@ describe('gating against the published snapshot (S9 ContentService)', () => {
       current: () => Promise.reject(notImplemented),
       catalog: () => Promise.reject(notImplemented),
       episode: () => Promise.reject(notImplemented),
-      ebook: () => Promise.reject(notImplemented),
+      materials: () => Promise.reject(notImplemented),
       extra: () => Promise.reject(notImplemented),
     };
     expect(await stepOk(w.deps(), { ep: 1, step: 1 })).toMatchObject({ stepOk: '1-1' });

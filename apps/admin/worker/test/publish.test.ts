@@ -52,10 +52,10 @@ describe('preview and publish', () => {
     expect(r.body.manifest.files).toEqual({
       catalog: 'catalog.json',
       episodes: [1],
-      ebooks: [1],
+      materials: [1],
       extras: ['woods-and-beans'],
     });
-    expect(r.body.changed).toEqual(['catalog.json', 'ebook/1.json', 'ep/1.json', 'extra/woods-and-beans.json']);
+    expect(r.body.changed).toEqual(['catalog.json', 'ep/1.json', 'extra/woods-and-beans.json', 'materials/1.json']);
     expect(await one('SELECT 1 FROM content_releases')).toBeNull();
     expect((await testEnv.MEDIA.list({ prefix: 'content/' })).objects).toHaveLength(0);
     expect((await studentManifest(student.appToken)).status).toBe(404);
@@ -73,7 +73,7 @@ describe('preview and publish', () => {
     });
     const keys = (await testEnv.MEDIA.list({ prefix: `content/${ver}/` })).objects.map((o) => o.key).sort();
     expect(keys).toEqual(
-      ['catalog.json', 'ebook/1.json', 'ep/1.json', 'extra/woods-and-beans.json', 'manifest.json'].map((f) =>
+      ['catalog.json', 'ep/1.json', 'extra/woods-and-beans.json', 'manifest.json', 'materials/1.json'].map((f) =>
         contentKey(ver, f),
       ),
     );
@@ -186,28 +186,22 @@ describe('preview and publish', () => {
     expect(await one('SELECT 1 FROM content_releases')).toBeNull();
   });
 
-  it('lets an e-book with no published episode stay untitled (the seed leaves e-books 4-10 so)', async () => {
-    await ins('ebooks', {
-      num: 4,
-      title: '',
-      eps_label: '7–8',
-      scope: '',
-      five: [],
-      real: [],
-      lead: [],
-      chat: [],
-      extras_cards: [],
-      pdf_media: null,
-      pass_score: 14,
-      updated_at: Date.now(),
-    });
+  it('publishes a published episode whose materials are still empty (they have no title to ask for)', async () => {
+    await exec("UPDATE episode_materials SET five = '[]', lead = '[]', chat = '[]', extras_cards = '[]'");
     const pv = await editor.client.json(C.preview.path, { method: 'POST' });
     expect(pv.body.errors).toEqual([]);
     expect((await editor.client.json(C.publish.path, { json: {} })).status).toBe(200);
-    // E-book 1 has a published episode: learners open its hub, so it needs its title.
-    await exec("UPDATE ebooks SET title = '' WHERE num = 1");
-    const pv2 = await editor.client.json(C.preview.path, { method: 'POST' });
-    expect(pv2.body.errors).toEqual([expect.objectContaining({ file: 'ebooks', path: '1.title' })]);
+  });
+
+  it('lists a release published before 0025 in the current shape', async () => {
+    const rel = (await editor.client.json(C.publish.path, { json: {} })).body.release;
+    const { materials, ...files } = rel.manifest.files;
+    await exec(
+      'UPDATE content_releases SET manifest = ? WHERE id = ?',
+      JSON.stringify({ ...rel.manifest, files: { ...files, ebooks: materials } }),
+      rel.id,
+    );
+    expect((await admin.client.json(R.list.path)).body.items[0].manifest.files.materials).toEqual([1]);
   });
 
   it('lists releases and rolls back (admin); the app manifest follows the rollback', async () => {

@@ -238,7 +238,7 @@ const users = fixtureUsers();
 const userState = (key: string) => users.find((u) => u.key === key)?.state;
 
 /**
- * The prototype's step for a production step (spec 05 "Step order"): the prototype's e-book step 3 is
+ * The prototype's step for a production step (spec 05 "Step order"): the prototype's step 3 is
  * gone, so its 4-10 are production's 3-9 (production's last step, Take the Test, has no counterpart).
  */
 const protoStep = (n: number) => (n >= 3 ? n + 1 : n);
@@ -256,7 +256,7 @@ function protoStateAt(key: string) {
 /**
  * A prototype Hoje text in production's words: the step's number (`step` = production's), "FLIX"
  * for "EXTRA" (spec 05 "Client adjustments (2026-11-12)") and the now-card's season without its
- * e-book (the e-book left the course, migration 0013), padded like the episode number.
+ * number of the prototype's hub (it left the course, migration 0013), padded like the episode number.
  */
 const protoHoje = (t: string, step: number) =>
   t
@@ -317,7 +317,7 @@ test.describe('Hoje (#/inicio)', () => {
       return col?.firstElementChild?.className ?? '';
     });
     expect(firstKid).toMatch(/gamebar/);
-    // Now-card: ep 1 at step 7 (Take Away since the e-book step left, spec 05 "Step order")
+    // Now-card: ep 1 at step 7 (Take Away since a step left, spec 05 "Step order")
     expect(d.nowCard).toContain('Continue o curso');
     expect(d.nowCard).toContain('Você está em Take Away');
     expect(d.nowCard).toContain('01');
@@ -727,7 +727,7 @@ test.describe('Revisão (#/revisao)', () => {
 // Conquistas
 // =====================================================================================
 
-/** The prototype's points table without its "Teste do e-book +50" row (the e-book left the course, 0013). */
+/** The prototype's points table without its "Teste do e-book +50" row (it left the course, 0013). */
 const protoEarn = (t: string) => t.replace(/Teste do e-book\+50$/, '');
 
 async function conquistasDigest(page: Page) {
@@ -784,7 +784,7 @@ test.describe('Conquistas (#/conquistas)', () => {
       });
       expect(look.opacity < 0.9 || (look.bg === 'rgba(0, 0, 0, 0)' && look.badge)).toBe(true);
     }
-    // No "Teste do e-book +50" row: the e-book left the course (spec 05 "Step order", migration 0013).
+    // No "Teste do e-book +50" row: it left the course (spec 05 "Step order", migration 0013).
     expect(d.earn).toBe(
       'Como ganhar pontosEtapa do episódio+10Episódio inteiro+40Exercício certo+5Pronúncia nota 8++15Fala no Mic+5Conversa inteira+30Extra até o fim+20Cartão revisado+2Missão do dia+15',
     );

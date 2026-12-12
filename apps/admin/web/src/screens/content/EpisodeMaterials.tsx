@@ -3,19 +3,19 @@ import { call } from '../../api';
 import { useLoad } from '../../ui/async';
 import { Async, Card, LinkButton } from '../../ui/kit';
 import type { ScreenProps } from '../registry';
-import { EbookEdit } from './Ebooks';
 import { ExtraEdit } from './Extras';
+import { MaterialsEdit } from './MaterialsEdit';
 import { SeasonTestEditor } from './SeasonTest';
 
 export function EpisodeMaterials({
   num,
-  ebookNum,
+  materialsNum,
   extraId,
   seasonN,
 }: {
   num: number;
-  /** The episode test lives on its (hidden) e-book row: Take the Test edits its questions. */
-  ebookNum: number | null;
+  /** The episode test lives on its materials row: Take the Test edits its questions. */
+  materialsNum: number | null;
   extraId: string | null;
   seasonN: number | null;
 }) {
@@ -25,10 +25,10 @@ export function EpisodeMaterials({
       sub="Jornada de 10 etapas, teste do episódio (Take the Test), extra e avaliação da temporada ficam juntos neste episódio."
     >
       <div class="row wrapx" style={{ '--gap': '10px' }}>
-        {ebookNum ? (
+        {materialsNum ? (
           <LinkButton href={`conteudo/episodios/${num}/teste`} label="Take the Test" icon="list" kind="light" />
         ) : null}
-        {ebookNum ? (
+        {materialsNum ? (
           // PROD (spec 05 "Take Some Extras at the end of every episode").
           <LinkButton href={`conteudo/episodios/${num}/extras`} label="Take Some Extras" icon="layers" kind="light" />
         ) : null}
@@ -58,10 +58,10 @@ function MaterialEditor({ params, q, kind }: ScreenProps & { kind: 'extra' | 'ex
       {({ item }) =>
         kind === 'extra' && item.extraId ? (
           <ExtraEdit params={{ id: item.extraId, ep: String(ep) }} q={q} />
-        ) : kind === 'extras' && item.ebookNum ? (
-          <EbookEdit params={{ num: String(item.ebookNum), ep: String(ep) }} q={q} extrasOnly />
-        ) : kind === 'test' && item.ebookNum ? (
-          <EbookEdit params={{ num: String(item.ebookNum), ep: String(ep) }} q={q} testOnly />
+        ) : kind === 'extras' && item.materialsNum ? (
+          <MaterialsEdit params={{ num: String(item.materialsNum), ep: String(ep) }} q={q} extrasOnly />
+        ) : kind === 'test' && item.materialsNum ? (
+          <MaterialsEdit params={{ num: String(item.materialsNum), ep: String(ep) }} q={q} testOnly />
         ) : kind === 'seasonTest' && item.seasonN ? (
           <SeasonTestEditor params={{ n: String(item.seasonN), ep: String(ep) }} q={q} />
         ) : (
@@ -76,5 +76,5 @@ function MaterialEditor({ params, q, kind }: ScreenProps & { kind: 'extra' | 'ex
 
 export const EpisodeExtra = (props: ScreenProps) => <MaterialEditor {...props} kind="extra" />;
 export const EpisodeTest = (props: ScreenProps) => <MaterialEditor {...props} kind="test" />;
-export const EpisodeBookExtras = (props: ScreenProps) => <MaterialEditor {...props} kind="extras" />;
+export const EpisodeExtras = (props: ScreenProps) => <MaterialEditor {...props} kind="extras" />;
 export const EpisodeSeasonTest = (props: ScreenProps) => <MaterialEditor {...props} kind="seasonTest" />;

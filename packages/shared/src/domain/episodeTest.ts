@@ -1,5 +1,5 @@
 // PROD (spec 05 "Take the Test: six questions"): an episode's test asks EPISODE_TEST_SIZE questions.
-// The e-book rows the episodes inherited hold the prototype's 20-question test, which covers two
+// The materials the episodes inherited hold the prototype's 20-question test, which covers two
 // lessons; publishing keeps six of them, the same way on every run, so the published file, the
 // server's grading and the client all see the same questions.
 

@@ -17,7 +17,7 @@ Specs live in `docs/spec/`:
 - `06-open-issues.md`: issues resolved and accepted.
 - `07-v1.md`: **authoritative for the v1 features** (password-recovery e-mail, season test + PDF certificates, episode NPS + learning stats, admin MCP server + API tokens + season editor, Mic redesign). All are PROD additions. Its foundation (migration 0007, contracts, permissions) is frozen: change it only additively and record the change there.
 
-Other docs: `docs/DEPLOY.md` (production runbook), `docs/MCP.md` (using the admin MCP endpoint), `docs/EPISODE-MATERIALS.md` (admin per-episode organization: e-book, extra, test unlock rule).
+Other docs: `docs/DEPLOY.md` (production runbook), `docs/MCP.md` (using the admin MCP endpoint), `docs/EPISODE-MATERIALS.md` (admin per-episode organization: test, extras, voices).
 
 ## Ground rules
 
@@ -55,7 +55,7 @@ packages/
   worker-core/ @tie/worker-core: Hono app factory, security headers, CSRF, rate limits, config guard,
                validation, D1 helpers, audit, idempotency, auth (pbkdf2, sessions, cookies, turnstile,
                media token), R2 serveObject/upload, service interfaces
-  db/          migrations/0001_auth … 0019_assistant_avatar.sql (one history, shared by both Workers)
+  db/          migrations/0001_auth … 0025_episode_materials_rename.sql (one history, shared by both Workers)
   seed/        @tie/seed: loads prototipo/ in node:vm, extracts constants with acorn, emits SQL,
                uploads media to R2, publishes content snapshots; bootstrapAdmin.ts
 apps/
@@ -136,7 +136,8 @@ Notes:
 - Each screen is a lazy chunk registered in `screens/registry.ts`, with the chrome (tabs, theme, nav) that the prototype's `render()` returned.
 
 **Content pipeline.**
-- Content lives in D1 tables. The admin edits it (`/admin-api/content/*`). **Publish** compiles Zod-validated snapshots (`catalog.json`, `ep/{n}.json`, `ebook/{n}.json`, `extra/{id}.json`) to R2 under `content/{ver}/`, where `ver` is the sha256 of the set, and moves `app_settings['content.current']`.
+- Content lives in D1 tables. The admin edits it (`/admin-api/content/*`). **Publish** compiles Zod-validated snapshots (`catalog.json`, `ep/{n}.json`, `materials/{n}.json`, `extra/{id}.json`) to R2 under `content/{ver}/`, where `ver` is the sha256 of the set, and moves `app_settings['content.current']`.
+- An episode's Take the Test and Take Some Extras live on its own `episode_materials` row (`episodes.materials_num`). Releases, backups and offline writes from before migration 0025 carry older names; `packages/shared/src/legacy.ts` upgrades them where they are read and is the only code that knows those names.
 - Clients read `/api/content/manifest` (no-cache, ETag) and then the immutable versioned files.
 - Media is keyed by content as `media/{sha8}/…` and served by `/m/*` with Range and ETag support, behind the signed `tie_m` cookie. User uploads (`users/…`) are served only to their owner or to staff.
 - Rollback and media-in-use checks consider every retained release.

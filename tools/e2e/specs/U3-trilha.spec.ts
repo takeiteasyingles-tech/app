@@ -1,10 +1,9 @@
 ﻿// U3-trilha: functional + parity checks for the Trilha, the episode's extras and its test, against the
-// real Worker on the e2e slot. Since the e-book left the course (spec 05 "Step order", migrations
-// 0012/0013, docs/EPISODE-MATERIALS.md) there is no #/ebook/1 hub and no #/ebook/1/teste:
+// real Worker on the e2e slot. The episode materials (docs/EPISODE-MATERIALS.md) have no hub of their own:
 // - trilha: one season at a time (season pills), one card per episode with its materials;
-// - the e-book extras (Take Five, Take the Lead, Take it for Real, Take It Out) are offered on every
+// - the extras (Take Five, Take the Lead, Take It Out) are offered on every
 //   done episode's Concluído screen (spec 05 "Take Some Extras at the end of every episode") and open
-//   #/ebook/<the episode's e-book row>/five|real|lead, whose back button returns to that episode's end;
+//   #/episodio/<n>/extras/five|lead, whose back button returns to that episode's end;
 // - the test is the player's step 10, Take the Test (#/episodio/1/10), with the 6 questions publishing
 //   keeps (spec 05 "Take the Test: six questions").
 // Each test gets its own D1 user (cloned from the parity fixture's Ana), created once in beforeAll
@@ -164,16 +163,16 @@ async function expectClean(page: Page, w: Watch): Promise<void> {
 }
 
 const view = (page: Page) => page.locator('.view').last();
-/** Episode 1's Take the Test step (step 10; its questions live on e-book row 1). */
+/** Episode 1's Take the Test step (step 10; its questions live on materials row 1). */
 const TEST_URL = '/#/episodio/1/10';
 /**
- * The questions published for episode 1's test: of e-book 1's 20, the ones about episode 1, one part at a
+ * The questions published for episode 1's test: of the prototype's 20, the ones about episode 1, one part at a
  * time (A 1, B 9, C 14, D 18, then A 7, B 10), in test order (`pickEpisodeTest`, 05 "six questions").
  */
 const TEST_QS = [1, 7, 9, 10, 14, 18] as const;
 const TEST_SIZE = TEST_QS.length;
 /** The slice's screens, for a user with episode 1 done (its Concluído screen then offers the extras). */
-const SCREENS = ['trilha', 'concluido/1', 'ebook/1/five', 'ebook/1/real', 'ebook/1/lead', 'episodio/1/10'];
+const SCREENS = ['trilha', 'concluido/1', 'episodio/1/extras/five', 'episodio/1/extras/lead', 'episodio/1/10'];
 /** The test's sticky progress row ("n de 6 respondidas"). */
 const progressOf = (page: Page) =>
   view(page)
@@ -365,55 +364,52 @@ for (const vp of VPS) {
       const v = view(page);
       await expect(v).toContainText('Episódio 01 concluído', { timeout: 20_000 });
       await expect(v.locator('.lbl', { hasText: 'Take some extras · opcionais' })).toBeVisible();
-      const five = v.locator('a.card[href="#/ebook/1/five"]');
+      const five = v.locator('a.card[href="#/episodio/1/extras/five"]');
       await expect(five).toContainText('Take Five');
       const grid = five.locator('xpath=..');
       const cols = await grid.evaluate((e) => getComputedStyle(e).gridTemplateColumns.split(' ').length);
-      // prototype layout: the 4 extras as cards of one shape, 2 columns on desktop (Take It Out not a link)
+      // prototype layout: the extras as cards of one shape, 2 columns on desktop (Take It Out not a link)
       expect(cols).toBe(vp === 'desktop' ? 2 : 1);
       await expect(five).toContainText('5 páginas');
-      await expect(v.locator('a.card[href="#/ebook/1/lead"]')).toContainText('~4 min');
-      await expect(v.locator('a.card[href="#/ebook/1/real"]')).toContainText('8 dicas');
+      await expect(v.locator('a.card[href="#/maggie"]')).toContainText('~4 min');
+      await expect(v).not.toContainText('Take it for Real');
       const out = v.locator('div.card').filter({ hasText: 'Take It Out' });
       await expect(out).toContainText('Em produção');
       await expect(v.locator('a.card').filter({ hasText: 'Take It Out' })).toHaveCount(0);
       // an extra opens its part; its back button returns to this episode's end
       await five.click();
-      await expect(page).toHaveURL(/#\/ebook\/1\/five$/);
+      await expect(page).toHaveURL(/#\/episodio\/1\/extras\/five$/);
       const head = vp === 'mobile' ? page.locator('.topbar') : view(page);
       await expect(head).toContainText('Episódio 01 · Extra');
       await page.getByRole('button', { name: 'Voltar' }).click();
       await expect(page).toHaveURL(/#\/concluido\/1$/);
-      // episode 2 offers the extras of its own e-book row, and they lead back to episode 2's end
+      // episode 2 offers its own extras, and they lead back to episode 2's end
       await page.goto('/#/concluido/2');
-      const five2 = view(page).locator('a.card[href$="/five"]');
+      const five2 = view(page).locator('a.card[href$="/extras/five"]');
       await expect(five2).toHaveCount(1, { timeout: 20_000 });
       await five2.click();
-      await expect(page).toHaveURL(/#\/ebook\/\d+\/five$/);
+      await expect(page).toHaveURL(/#\/episodio\/2\/extras\/five$/);
       await expect(head).toContainText('Episódio 02 · Extra');
       await page.getByRole('button', { name: 'Voltar' }).click();
       await expect(page).toHaveURL(/#\/concluido\/2$/);
       await expectClean(page, w);
     });
 
-    test(`ebook parts: five and real (${vp})`, async ({ page, context }) => {
+    test(`extras: Take Five (${vp})`, async ({ page, context }) => {
       await prepApp(context, `u3-parts-${vp}`);
       const w = watch(page);
       // Ana has not finished episode 1: its end screen shows her progress, not the extras yet
       await page.goto('/#/concluido/1');
       await expect(view(page)).toContainText('Episódio 01 · em andamento', { timeout: 20_000 });
       await expect(view(page)).not.toContainText('Take some extras');
-      await page.goto('/#/ebook/1/five');
+      await page.goto('/#/episodio/1/extras/five');
       const v = view(page);
       const head = vp === 'mobile' ? page.locator('.topbar') : v;
       await expect(head).toContainText('Episódio 01 · Extra', { timeout: 20_000 });
       await expect(head).toContainText('Take Five');
-      // the parts keep the tab bar / side nav, with Trilha lit (05 "E-book parts")
+      // the parts keep the tab bar / side nav, with Trilha lit (05 "Extras screens")
       if (vp === 'mobile') await expect(page.locator('.tabbar a.tab.on')).toHaveAttribute('href', '#/trilha');
       else await expect(page.locator('aside.side')).toBeVisible();
-      await expect(v.locator('p.p-read').first()).toHaveText(
-        'Páginas culturais bilíngues. Opcional, mas é aqui que mora o inglês que o livro não ensina.',
-      );
       const pages = v.locator('[id^="five-p"]');
       await expect(pages).toHaveCount(5);
       await expect(pages.locator('.lbl.or')).toHaveText(['CUMPRIMENTO', 'CORPO', 'NOMES', 'CONVERSA', 'PALAVRA-CHAVE']);
@@ -426,22 +422,15 @@ for (const vp of VPS) {
       await expect(idx).toHaveCount(5);
       await idx.nth(4).click();
       await expect(pages.nth(4)).toBeInViewport({ timeout: 5000 });
-      await page.getByRole('button', { name: 'Voltar' }).click();
+      await page.getByRole('button', { name: 'Voltar', exact: true }).click();
       await expect(page).toHaveURL(/#\/concluido\/1$/);
-      await page.goto('/#/ebook/1/real');
-      const r = view(page);
-      const cards = r.locator('.card.stack').filter({ hasText: 'Na rua' });
-      await expect(cards).toHaveCount(8, { timeout: 20_000 });
-      await expect(cards.first()).toContainText('No livro');
-      await expect(cards.first()).toContainText('Good, thanks. You?');
-      await expect(r).toContainText('Uma observação sobre sotaque');
       await expectClean(page, w);
     });
 
-    test(`ebook lead: branching chat, help, fixes, points, end card (${vp})`, async ({ page, context }) => {
+    test(`lead: branching chat, help, fixes, points, end card (${vp})`, async ({ page, context }) => {
       await prepApp(context, `u3-lead-${vp}`);
       const w = watch(page);
-      await page.goto('/#/ebook/1/lead');
+      await page.goto('/#/episodio/1/extras/lead');
       const v = view(page);
       await expect(v.locator('.bub.her')).toHaveCount(1, { timeout: 20_000 });
       // mobile: each of her bubbles carries her name; desktop: the chat panel header names her
@@ -509,7 +498,7 @@ for (const vp of VPS) {
       // ephemeral: leaving (back to the episode's end) and coming back starts over
       await page.getByRole('button', { name: 'Voltar' }).click();
       await expect(page).toHaveURL(/#\/concluido\/1$/);
-      await page.goto('/#/ebook/1/lead');
+      await page.goto('/#/episodio/1/extras/lead');
       await expect(view(page).locator('.bub')).toHaveCount(1, { timeout: 20_000 });
       await expect(view(page).locator('.card.hi')).toHaveCount(0);
       // finish with a fix again, then reset; a clean run gives the "Nenhum ajuste" card
@@ -559,14 +548,14 @@ for (const vp of VPS) {
       await expect(v.locator('input.input')).toHaveCount(3);
 
       // choice → saved at once
-      const save1 = page.waitForResponse((r) => r.url().includes('/api/ebooks/1/test/answers'));
+      const save1 = page.waitForResponse((r) => r.url().includes('/api/materials/1/test/answers'));
       await card(page, 1).getByRole('button', { name: 'I’m' }).click();
       expect((await save1).status()).toBe(200);
       await expect(card(page, 1).getByRole('button', { name: 'I’m' })).toHaveClass(/pick/);
       await expect(card(page, 1).getByRole('button', { name: 'I’m' })).toHaveAttribute('aria-pressed', 'true');
       await expect(progress).toContainText(`1 de ${TEST_SIZE}`);
       // typed → saved after a pause
-      const save2 = page.waitForResponse((r) => r.url().includes('/api/ebooks/1/test/answers'));
+      const save2 = page.waitForResponse((r) => r.url().includes('/api/materials/1/test/answers'));
       await page.locator('#tq9').fill('name');
       await expect(progress).toContainText(`2 de ${TEST_SIZE}`);
       expect((await save2).status()).toBe(200);
@@ -576,7 +565,7 @@ for (const vp of VPS) {
       await expect(card(page, 1).getByRole('button', { name: 'I’m' })).toHaveClass(/pick/);
       await expect(page.locator('#tq9')).toHaveValue('name');
       // typed, then leaving at once (back to step 9): the pending answer is flushed on unmount
-      const save3 = page.waitForResponse((r) => r.url().includes('/api/ebooks/1/test/answers'));
+      const save3 = page.waitForResponse((r) => r.url().includes('/api/materials/1/test/answers'));
       await page.locator('#tq10').fill('nice');
       await page.getByRole('button', { name: 'Anterior' }).click();
       await expect(page).toHaveURL(/#\/episodio\/1\/9$/);
@@ -589,7 +578,7 @@ for (const vp of VPS) {
       // a failing attempt (3/6)
       await answerAll(page, FAIL);
       await expect(progress).toContainText(`5 de ${TEST_SIZE}`);
-      const sub = page.waitForResponse((r) => r.url().includes('/api/ebooks/1/test/submit'));
+      const sub = page.waitForResponse((r) => r.url().includes('/api/materials/1/test/submit'));
       await page.waitForTimeout(1200); // saves settled (the in-flight race has its own test)
       await v.getByRole('button', { name: 'Entregar o teste' }).click();
       const subRes = await sub;
@@ -629,7 +618,7 @@ for (const vp of VPS) {
       // back on the test step, the result is still there; "Refazer o teste" clears it
       await page.goto(TEST_URL);
       await expect(view(page).locator('.card.navy .num').first()).toHaveText('3', { timeout: 20_000 });
-      const redo = page.waitForResponse((r) => r.url().includes('/api/ebooks/1/test/answers'));
+      const redo = page.waitForResponse((r) => r.url().includes('/api/materials/1/test/answers'));
       await view(page).getByRole('button', { name: 'Refazer o teste' }).click();
       expect((await redo).status()).toBe(200);
       await expect(progress).toContainText(`0 de ${TEST_SIZE}`);
@@ -638,7 +627,7 @@ for (const vp of VPS) {
 
       // pass (6/6): +50 pontos
       await answerAll(page, PASS);
-      const sub2 = page.waitForResponse((r) => r.url().includes('/api/ebooks/1/test/submit'));
+      const sub2 = page.waitForResponse((r) => r.url().includes('/api/materials/1/test/submit'));
       await page.waitForTimeout(1200);
       // the sticky "Entregar" in the progress row submits too
       await view(page).getByRole('button', { name: 'Entregar', exact: true }).click();
@@ -656,7 +645,7 @@ for (const vp of VPS) {
       await view(page).getByRole('button', { name: 'Refazer o teste' }).click();
       await expect(progressOf(page)).toContainText(`0 de ${TEST_SIZE}`);
       await answerAll(page, PASS);
-      const sub3 = page.waitForResponse((r) => r.url().includes('/api/ebooks/1/test/submit'));
+      const sub3 = page.waitForResponse((r) => r.url().includes('/api/materials/1/test/submit'));
       await page.waitForTimeout(1800); // earlier toasts gone
       await view(page).getByRole('button', { name: 'Entregar o teste' }).click();
       const r3 = await (await sub3).json();
@@ -684,9 +673,9 @@ for (const vp of VPS) {
       const checks: [string, string][] = [
         ['trilha', 'nav[aria-label="Temporadas"] button'],
         ['trilha', '.trail a.node'],
-        ['concluido/1', 'a.card[href^="#/ebook/"]'],
-        ['ebook/1/lead', 'button.opt'],
-        ['ebook/1/five', 'nav button.chip'],
+        ['concluido/1', 'a.card[href*="/extras/"]'],
+        ['episodio/1/extras/lead', 'button.opt'],
+        ['episodio/1/extras/five', 'nav button.chip'],
         ['episodio/1/10', 'button.pillopt'],
       ];
       for (const [route, sel] of checks) {
@@ -777,7 +766,7 @@ for (const width of [375, 320]) {
 test('keyboard: lead options, help phrases and test choices work with Enter/Space', async ({ page, context }) => {
   await prepApp(context, 'u3-a11y-desktop');
   const w = watch(page);
-  await page.goto('/#/ebook/1/lead');
+  await page.goto('/#/episodio/1/extras/lead');
   const v = view(page);
   await expect(v.locator('button.opt').first()).toBeVisible({ timeout: 20_000 });
   await v.locator('button.chip').first().focus();
@@ -792,7 +781,7 @@ test('keyboard: lead options, help phrases and test choices work with Enter/Spac
   const c1 = card(page, 7).locator('button.pillopt').nth(0);
   await expect(c1).toBeVisible({ timeout: 20_000 });
   await c1.focus();
-  const save = page.waitForResponse((r) => r.url().includes('/api/ebooks/1/test/answers'));
+  const save = page.waitForResponse((r) => r.url().includes('/api/materials/1/test/answers'));
   await page.keyboard.press('Enter');
   expect((await save).status()).toBe(200);
   await expect(c1).toHaveAttribute('aria-pressed', 'true');
@@ -835,7 +824,7 @@ test('lead: the +5 lands in the server total, once per turn a day; seasons open 
     const b = (await r.json()) as Any;
     return Number((b.state ?? b).game?.points ?? Number.NaN);
   };
-  await page.goto('/#/ebook/1/lead');
+  await page.goto('/#/episodio/1/extras/lead');
   const v = view(page);
   await expect(v.locator('button.opt').first()).toBeVisible({ timeout: 20_000 });
   const p0 = await pointsOf();
@@ -869,7 +858,7 @@ test('lead: the +5 lands in the server total, once per turn a day; seasons open 
   await expect(pills.nth(1)).toHaveAttribute('aria-pressed', 'true');
   await expect(view(page)).toContainText('Os episódios desta temporada estão em preparação.');
   // the back buttons of the extras get a ring too, and lead back to the episode's end
-  await page.goto('/#/ebook/1/real');
+  await page.goto('/#/episodio/1/extras/five');
   await expect(view(page).locator('.card').first()).toBeVisible({ timeout: 20_000 });
   await page
     .locator('body')
@@ -894,12 +883,12 @@ test('teste: a pick still being saved is graded by the submit (slow network)', a
   await answerAll(page, rest);
   await page.waitForTimeout(1500); // everything so far is saved
   // slow network: the answers PUT takes 1.5 s
-  await page.route('**/api/ebooks/1/test/answers', async (route) => {
+  await page.route('**/api/materials/1/test/answers', async (route) => {
     await new Promise((r) => setTimeout(r, 1500));
     await route.continue();
   });
   await card(page, last).locator('button.pillopt').nth(Number(lastAnswer)).click();
-  const sub = page.waitForResponse((r) => r.url().includes('/api/ebooks/1/test/submit'));
+  const sub = page.waitForResponse((r) => r.url().includes('/api/materials/1/test/submit'));
   await view(page).getByRole('button', { name: 'Entregar o teste' }).click();
   const r = await (await sub).json();
   const wrong = (r.results ?? []).filter((x: { correct: boolean }) => !x.correct).map((x: { n: number }) => x.n);
@@ -915,12 +904,12 @@ test('teste: a pick still being saved is graded by the submit (slow network)', a
   expect
     .soft({ shown, reviewCards }, 'result card consistent with the review list')
     .toEqual({ shown: String(TEST_SIZE), reviewCards: 0 });
-  await page.unroute('**/api/ebooks/1/test/answers');
+  await page.unroute('**/api/materials/1/test/answers');
   await expectClean(page, w);
 });
 
 // ---------------------------------------------------------------- double taps, failures, bad routes
-// (The phone Trilha no longer folds e-books: it shows one season at a time, one card per episode.)
+// (The Trilha shows one season at a time, one card per episode.)
 
 test('lead: a fast double tap on an option sends one line and one award request', async ({ page, context }) => {
   await prepApp(context, 'u3-extra-mobile');
@@ -929,7 +918,7 @@ test('lead: a fast double tap on an option sends one line and one award request'
   page.on('request', (r) => {
     if (r.url().includes('/api/game/event')) events++;
   });
-  await page.goto('/#/ebook/1/lead');
+  await page.goto('/#/episodio/1/extras/lead');
   const v = view(page);
   await expect(v.locator('button.opt').first()).toBeVisible({ timeout: 20_000 });
   await v.locator('button.opt').first().dblclick();
@@ -950,7 +939,7 @@ test('teste: a failed submit shows an error, keeps the sheet and can be retried'
   await card(page, 1).locator('button.pillopt').nth(1).click();
   await page.waitForTimeout(800);
   let fail = true;
-  await page.route('**/api/ebooks/1/test/submit', (route) =>
+  await page.route('**/api/materials/1/test/submit', (route) =>
     fail
       ? route.fulfill({
           status: 500,
@@ -968,7 +957,7 @@ test('teste: a failed submit shows an error, keeps the sheet and can be retried'
   await expect(card(page, 1).locator('button.pillopt').nth(1)).toHaveClass(/pick/);
   await expect(v.getByRole('button', { name: 'Entregar o teste' })).toBeEnabled();
   fail = false;
-  const sub = page.waitForResponse((r) => r.url().includes('/api/ebooks/1/test/submit'));
+  const sub = page.waitForResponse((r) => r.url().includes('/api/materials/1/test/submit'));
   await v.getByRole('button', { name: 'Entregar o teste' }).click();
   expect((await sub).status()).toBe(200);
   await expect(v.locator('.card.navy').filter({ hasText: 'Resultado' })).toBeVisible();
@@ -987,7 +976,7 @@ test('teste: answer saves go out one at a time, in order; a reset lands after th
   let open = 0;
   let maxOpen = 0;
   const bodies: string[] = [];
-  await page.route('**/api/ebooks/1/test/answers', async (route) => {
+  await page.route('**/api/materials/1/test/answers', async (route) => {
     open++;
     maxOpen = Math.max(maxOpen, open);
     bodies.push(route.request().postData() ?? '');
@@ -1007,26 +996,26 @@ test('teste: answer saves go out one at a time, in order; a reset lands after th
   expect(maxOpen, 'answer saves on the wire at once').toBe(1);
   // the first pick went alone, the next two were merged into one save with the latest value
   expect(bodies.length).toBeLessThanOrEqual(2);
-  await page.unroute('**/api/ebooks/1/test/answers');
+  await page.unroute('**/api/materials/1/test/answers');
   await page.reload();
   await expect(card(page, 1).locator('button.pillopt').nth(1)).toHaveClass(/pick/, { timeout: 20_000 });
   await expect(card(page, 1).locator('button.pillopt.pick')).toHaveCount(1);
 
   // typed answer on a slow wire, then submit and "Refazer": the reset goes after it, so it stays gone
-  await page.route('**/api/ebooks/1/test/answers', async (route) => {
+  await page.route('**/api/materials/1/test/answers', async (route) => {
     await new Promise((r) => setTimeout(r, 900));
     await route.continue();
   });
   await page.locator('#tq9').fill('name');
   await page.locator('#tq9').blur();
-  const sub = page.waitForResponse((r) => r.url().includes('/api/ebooks/1/test/submit'));
+  const sub = page.waitForResponse((r) => r.url().includes('/api/materials/1/test/submit'));
   await v.getByRole('button', { name: 'Entregar o teste' }).click();
   expect((await sub).status()).toBe(200);
   await v.getByRole('button', { name: 'Refazer o teste' }).click();
   await page.locator('#tq10').fill('nice');
   await page.locator('#tq10').blur();
   await page.waitForTimeout(2500);
-  await page.unroute('**/api/ebooks/1/test/answers');
+  await page.unroute('**/api/materials/1/test/answers');
   await page.reload();
   await expect(page.locator('#tq10')).toHaveValue('nice', { timeout: 20_000 });
   await expect(page.locator('#tq9')).toHaveValue('');
@@ -1034,14 +1023,19 @@ test('teste: answer saves go out one at a time, in order; a reset lands after th
   await expectClean(page, w);
 });
 
-test('routes: unknown e-book parts, the removed hub and test, other e-books do not break the app', async ({
-  page,
-  context,
-}) => {
+test('routes: links of the retired hub and unknown extras do not break the app', async ({ page, context }) => {
   await prepApp(context, 'u3-extra-mobile');
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(e.message));
-  for (const r of ['ebook/1/xyz', 'ebook/1', 'ebook/1/teste', 'ebook/2', 'ebook/2/teste', 'ebook/1/teste/../five']) {
+  for (const r of [
+    'ebook/1/xyz',
+    'ebook/1',
+    'ebook/1/teste',
+    'ebook/2',
+    'ebook/2/teste',
+    'ebook/1/five',
+    'episodio/1/extras/xyz',
+  ]) {
     await page.goto(`/#/${r}`);
     await page.waitForTimeout(800);
     await expect(page.getByText('Algo deu errado nesta tela.')).toHaveCount(0);
@@ -1053,7 +1047,7 @@ test('routes: unknown e-book parts, the removed hub and test, other e-books do n
 
 // ---------------------------------------------------------------- API security (test endpoints)
 
-test('test API: auth, CSRF, validation, closed e-books', async ({ playwright }) => {
+test('test API: auth, CSRF, validation, closed tests', async ({ playwright }) => {
   const anon = await playwright.request.newContext({ baseURL: sl.origin });
   const authed = await playwright.request.newContext({
     baseURL: sl.origin,
@@ -1063,7 +1057,7 @@ test('test API: auth, CSRF, validation, closed e-books', async ({ playwright }) 
   const report: Record<string, unknown> = {};
   try {
     const put = (ctx: typeof anon, n: number | string, body: unknown, headers: Record<string, string> = O) =>
-      ctx.put(`/api/ebooks/${n}/test/answers`, { data: JSON.stringify(body), headers });
+      ctx.put(`/api/materials/${n}/test/answers`, { data: JSON.stringify(body), headers });
     const r1 = await put(anon, 1, { answers: { 'eb1-t1': 1 } });
     report.anon = r1.status();
     expect.soft(r1.status(), 'no session → 401').toBe(401);
@@ -1087,14 +1081,14 @@ test('test API: auth, CSRF, validation, closed e-books', async ({ playwright }) 
     const r6 = await put(authed, 1, { answers: { 'eb1-t9': 'x'.repeat(5000) } });
     report.longText = r6.status();
     expect.soft(r6.status(), 'oversized text → 400/413').toBeGreaterThanOrEqual(400);
-    const r7 = await authed.post('/api/ebooks/3/test/submit', { data: '{}', headers: O });
-    report.closedEbook = r7.status();
-    expect.soft([403, 404, 409, 422], 'e-book of an unpublished episode is not gradable').toContain(r7.status());
-    const r8 = await authed.post('/api/ebooks/abc/test/submit', { data: '{}', headers: O });
+    const r7 = await authed.post('/api/materials/3/test/submit', { data: '{}', headers: O });
+    report.closedTest = r7.status();
+    expect.soft([403, 404, 409, 422], 'the test of an unpublished episode is not gradable').toContain(r7.status());
+    const r8 = await authed.post('/api/materials/abc/test/submit', { data: '{}', headers: O });
     report.badParam = r8.status();
     expect.soft(r8.status(), 'bad :n → 4xx').toBeGreaterThanOrEqual(400);
     expect.soft(r8.status()).toBeLessThan(500);
-    const r9 = await authed.put('/api/ebooks/1/test/answers', { data: '{"answers":', headers: O });
+    const r9 = await authed.put('/api/materials/1/test/answers', { data: '{"answers":', headers: O });
     report.badJson = r9.status();
     expect.soft(r9.status(), 'malformed JSON → 400').toBe(400);
     // Lead awards: quiz_hit keyed lead-eb1:{turn}. Forged keys must not farm points without bound.
@@ -1289,18 +1283,6 @@ async function compare(
   return d;
 }
 
-const leadSteps: Steps = async (page, side) => {
-  const v = page.locator('.view');
-  await v.locator('button.chip').first().click();
-  await page.waitForTimeout(1200);
-  for (const i of [2, 0, 0, 2, 1]) {
-    const sel = side === 'proto' ? 'button.card' : 'button.opt';
-    await expect(v.locator(sel).first()).toBeVisible({ timeout: 5000 });
-    await v.locator(sel).nth(i).click();
-    await page.waitForTimeout(1200);
-  }
-};
-
 test.describe('U3 parity with the prototype', () => {
   let proto: StaticServer;
   test.beforeAll(async () => {
@@ -1312,16 +1294,11 @@ test.describe('U3 parity with the prototype', () => {
   for (const vp of VPS) {
     test(`DOM parity (${vp})`, async ({ browser }) => {
       test.setTimeout(240_000);
-      // The prototype's e-book hub (#/ebook/1) and test (#/ebook/1/teste) have no app counterpart at those
-      // routes any more: the hub left the course and the test is the player's step 10 (spec 05 "Step
-      // order"), so only the Trilha and the three extras are compared.
+      // The prototype's hub and test pages have no app counterpart (the test is the player's step 10), so
+      // only the Trilha is compared here; the extras are checked above.
       const cases: [string, string, Kind, string, Steps?][] = [
         ['trilha', `u3-cmp-main-${vp}`, 'main', 'trilha'],
         ['trilha-done', `u3-cmp-done-${vp}`, 'done', 'trilha'],
-        ['ebook-five', `u3-cmp-main-${vp}`, 'main', 'ebook/1/five'],
-        ['ebook-real', `u3-cmp-main-${vp}`, 'main', 'ebook/1/real'],
-        ['ebook-lead', `u3-cmp-main-${vp}`, 'main', 'ebook/1/lead'],
-        ['ebook-lead-end', `u3-cmp-lead-${vp}`, 'main', 'ebook/1/lead', leadSteps],
       ];
       const summary: Record<string, number> = {};
       for (const [name, user, kind, route, steps] of cases) {

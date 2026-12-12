@@ -102,7 +102,7 @@ beforeAll(async () => {
   const manifest = {
     version: VER,
     publishedAt: now,
-    files: { catalog: 'catalog.json', episodes: [], ebooks: [], extras: [] },
+    files: { catalog: 'catalog.json', episodes: [], materials: [], extras: [] },
   };
   await Promise.all([
     testEnv.MEDIA.put(contentKey(VER, MANIFEST_FILE), JSON.stringify(manifest)),

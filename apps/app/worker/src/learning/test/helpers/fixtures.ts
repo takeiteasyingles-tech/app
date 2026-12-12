@@ -1,4 +1,4 @@
-import type { AwardResult, Catalog, ContentManifest, DeckCard, Ebook, Episode, PointKind } from '@tie/shared';
+import type { AwardResult, Catalog, ContentManifest, DeckCard, Episode, Materials, PointKind } from '@tie/shared';
 import type { AwardMeta, AwardService, ContentService, SrsService } from '@tie/worker-core';
 import type { LearningDeps } from '../../deps';
 import { SqliteD1 } from './sqliteD1';
@@ -84,9 +84,9 @@ export function publish(w: World): ContentService {
     num: number;
     title: string;
     status: string;
-    ebook_num: number | null;
+    materials_num: number | null;
     scene_media: string | null;
-  }>('SELECT num, title, status, ebook_num, scene_media FROM episodes ORDER BY num');
+  }>('SELECT num, title, status, materials_num, scene_media FROM episodes ORDER BY num');
   const episodes = new Map<number, Episode>();
   for (const e of eps.filter((x) => x.status === 'published')) {
     const mic = w.db
@@ -117,16 +117,14 @@ export function publish(w: World): ContentService {
     episodes.set(e.num, {
       num: e.num,
       status: 'published',
-      ebook: e.ebook_num ?? 0,
+      materials: e.materials_num ?? 0,
       sceneVideo: e.scene_media ? `/m/${e.scene_media}` : null,
       mic,
       ex,
     } as unknown as Episode);
   }
-  const ebooks = new Map<number, Ebook>();
-  for (const b of w.db.rows<{ num: number; pass_score: number; pdf: string | null }>(
-    'SELECT b.num, b.pass_score, m.r2_key AS pdf FROM ebooks b LEFT JOIN media m ON m.id = b.pdf_media',
-  )) {
+  const materials = new Map<number, Materials>();
+  for (const b of w.db.rows<{ num: number; pass_score: number }>('SELECT num, pass_score FROM episode_materials')) {
     const qs = w.db
       .rows<{
         id: string;
@@ -135,7 +133,10 @@ export function publish(w: World): ContentService {
         answer_idx: number | null;
         accept: string | null;
         show: string | null;
-      }>('SELECT id, n, opts, answer_idx, accept, show FROM ebook_test_questions WHERE ebook_num = ? ORDER BY n', b.num)
+      }>(
+        'SELECT id, n, opts, answer_idx, accept, show FROM episode_test_questions WHERE materials_num = ? ORDER BY n',
+        b.num,
+      )
       .map((x) => ({
         id: x.id,
         n: x.n,
@@ -147,32 +148,31 @@ export function publish(w: World): ContentService {
         ...(x.accept ? { acc: JSON.parse(x.accept) as string[] } : {}),
         ...(x.show ? { show: x.show } : {}),
       }));
-    if (!qs.length) continue; // compile.ts ships available e-books only
-    ebooks.set(b.num, {
+    if (!qs.length) continue; // compile.ts ships available rows only
+    materials.set(b.num, {
       num: b.num,
       passScore: b.pass_score,
-      pdf: b.pdf ? `/m/${b.pdf}` : null,
       test: [{ title: 'Part', qs }],
-    } as unknown as Ebook);
+    } as unknown as Materials);
   }
   const catalog = {
-    episodes: eps.map((e) => ({ num: e.num, title: e.title, status: e.status, season: 1, ebook: e.ebook_num })),
+    episodes: eps.map((e) => ({ num: e.num, title: e.title, status: e.status, season: 1, materials: e.materials_num })),
   } as unknown as Catalog;
   return {
     current: async () => ({ version: 'v1', publishedAt: 1 }) as unknown as ContentManifest,
     catalog: async () => catalog,
     episode: async (n) => episodes.get(n) ?? null,
-    ebook: async (n) => ebooks.get(n) ?? null,
+    materials: async (n) => materials.get(n) ?? null,
     extra: async () => null,
   };
 }
 
 /**
- * Content shaped like the prototype's e-book 1:
- * - ep 1 (published, e-book 1, scene video, 2 mic phrases, 2 exercises × 2 items)
- * - ep 2 (published, e-book 1, no video, no mic phrases, no exercises)
+ * Content shaped like the prototype's first two episodes:
+ * - ep 1 (published, materials 1, scene video, 2 mic phrases, 2 exercises × 2 items)
+ * - ep 2 (published, materials 1, no video, no mic phrases, no exercises)
  * - ep 3 (title_only)
- * - e-book 1 with a PDF and a 6-question test (pass 4): 2 multiple choice, 4 typed from TEST acc lists.
+ * - materials 1 with a 6-question test (pass 4): 2 multiple choice, 4 typed from TEST acc lists.
  */
 export function world(): World {
   const db = new SqliteD1();
@@ -181,13 +181,12 @@ export function world(): World {
     db.exec('INSERT INTO users(id, email, created_at) VALUES(?, ?, ?)', id, `${id}@x.test`, t);
   db.exec(
     `INSERT INTO media(id, r2_key, kind, mime, bytes, sha256, created_at) VALUES
-     ('m_vid', 'media/aa/ep1.mp4', 'video', 'video/mp4', 1, 'x', 1),
-     ('m_pdf', 'media/bb/ebook1.pdf', 'pdf', 'application/pdf', 1, 'y', 1)`,
+     ('m_vid', 'media/aa/ep1.mp4', 'video', 'video/mp4', 1, 'x', 1)`,
   );
-  db.exec(`INSERT INTO ebooks(num, title, pdf_media, pass_score, updated_at) VALUES(1, 'Hello', 'm_pdf', 4, 1)`);
-  db.exec(`INSERT INTO ebooks(num, title, pass_score, updated_at) VALUES(2, 'Next', 14, 1)`);
+  db.exec(`INSERT INTO episode_materials(num, pass_score, updated_at) VALUES(1, 4, 1)`);
+  db.exec(`INSERT INTO episode_materials(num, pass_score, updated_at) VALUES(2, 14, 1)`);
   db.exec(
-    `INSERT INTO episodes(num, title, status, ebook_num, scene_media, updated_at) VALUES
+    `INSERT INTO episodes(num, title, status, materials_num, scene_media, updated_at) VALUES
      (1, 'Arrival', 'published', 1, 'm_vid', 1),
      (2, 'Family', 'published', 1, NULL, 1),
      (3, 'Soon', 'title_only', 2, NULL, 1)`,
@@ -214,7 +213,7 @@ export function world(): World {
   const mc = JSON.stringify(['Hi', 'Bye', 'Thanks']);
   const tq = (id: string, n: number, cols: { opts?: string; a?: number; acc?: string[]; show?: string }) =>
     db.exec(
-      `INSERT INTO ebook_test_questions(id, ebook_num, part_idx, part_title, n, q, ep_num, step, opts, answer_idx, accept, show)
+      `INSERT INTO episode_test_questions(id, materials_num, part_idx, part_title, n, q, ep_num, step, opts, answer_idx, accept, show)
        VALUES(?, 1, 0, 'Part', ?, 'q', 1, 7, ?, ?, ?, ?)`,
       id,
       n,

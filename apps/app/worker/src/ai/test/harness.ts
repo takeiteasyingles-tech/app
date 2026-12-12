@@ -98,7 +98,7 @@ export const fakeContent: ContentService = {
   current: async () => null,
   catalog: async () => CATALOG,
   episode: async () => null,
-  ebook: async () => null,
+  materials: async () => null,
   extra: async () => null,
 };
 

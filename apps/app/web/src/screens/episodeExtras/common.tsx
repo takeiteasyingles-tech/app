@@ -1,5 +1,5 @@
-// Shared bits of the e-book screens (hub and parts): the e-book file, its derived labels and copy.
-import type { Catalog, Ebook, TestQuestion } from '@tie/shared/content/schema';
+// Shared bits of the episode extras screens and of Take the Test: labels, answer helpers and frames.
+import type { Catalog, Materials, TestQuestion } from '@tie/shared/content/schema';
 import { norm } from '@tie/shared/domain/norm';
 import type { TestAnswer } from '@tie/shared/state';
 import { activator, Icon, Topbar } from '@tie/ui';
@@ -19,43 +19,13 @@ export const sub = (t: string | undefined, name: string | undefined): string =>
     .split('{N}')
     .join(name || '');
 
-/** "Lições 1 e 2" from the e-book's episodes. */
-export function lessonsLabel(eb: Pick<Ebook, 'episodes'>): string {
-  const eps = eb.episodes;
-  if (eps.length <= 1) return `Lição ${eps[0] ?? ''}`;
-  return `Lições ${eps.slice(0, -1).join(', ')} e ${eps[eps.length - 1]}`;
-}
-
-/** Season of the e-book's first episode (1 when unknown). */
-export function ebookSeason(c: Catalog | null, eb: Pick<Ebook, 'episodes'>): number {
-  const first = eb.episodes[0];
-  return c?.episodes.find((x) => x.num === first)?.season ?? 1;
-}
-
 /** CEFR of a season, from the level list (season 1 → A1). */
 export function seasonCefr(c: Catalog | null, season: number): string {
   return c?.onboarding.levels.find((l) => l.season === season)?.cefr ?? 'A1';
 }
 
 /** All the test's questions, in order. */
-export const allQuestions = (eb: Pick<Ebook, 'test'>): TestQuestion[] => eb.test.flatMap((p) => p.qs);
-
-/** "20 questões sobre as Lições 1 e 2. Nota de corte: 70%, ou 14 acertos. Recomenda, não bloqueia." */
-export function testIntro(eb: Ebook): string {
-  const total = allQuestions(eb).length;
-  const pct = total ? Math.round((eb.passScore / total) * 100) : 0;
-  return `${total} questões sobre as ${lessonsLabel(eb)}. Nota de corte: ${pct}%, ou ${eb.passScore} acertos. Recomenda, não bloqueia.`;
-}
-
-/**
- * testIntro em duas partes: o escopo e a nota de corte; depois "Recomenda, não bloqueia." (no desktop a
- * segunda vira uma linha própria, em vez de uma palavra solta quebrando sob o botão).
- */
-export function testIntroParts(eb: Ebook): [string, string] {
-  const full = testIntro(eb);
-  const tail = 'Recomenda, não bloqueia.';
-  return full.endsWith(tail) ? [full.slice(0, -tail.length).trim(), tail] : [full, ''];
-}
+export const allQuestions = (eb: Pick<Materials, 'test'>): TestQuestion[] => eb.test.flatMap((p) => p.qs);
 
 /** The prototype's isRight(q) (the server grades the same way; this only drives the review list). */
 export function isRight(q: TestQuestion, v: TestAnswer | undefined): boolean {
@@ -88,7 +58,7 @@ export function LoadFailed({ back, kicker, title }: { back: string; kicker: stri
 /** True on the desktop layout (side nav + wide main). */
 export const isDesk = (): boolean => layoutOf(state.value) === 'desktop';
 
-/** Content width of the e-book screens on desktop (the side nav takes the rest). */
+/** Content width of the extras screens on desktop (the side nav takes the rest). */
 export const DESK_WRAP = '1040px';
 
 /**
@@ -122,7 +92,7 @@ export function DeskHead({
   );
 }
 
-/** head(kick, title, ptl) + end of the e-book part screens. */
+/** head(kick, title, ptl) + end of the extras screens. */
 export function PartFrame({
   kick,
   title,

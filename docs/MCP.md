@@ -1,6 +1,6 @@
 # Editing content with Claude (MCP)
 
-tie-admin runs an [MCP](https://modelcontextprotocol.io) server. An AI agent such as Claude Code, Claude Desktop or Codex can use it to create, edit and delete every part of the course: seasons, episodes (with their Concluído screen), exercises and their items, Mic phrases, e-books and their tests, season tests, Extras, albums, assistants, Mic missions, the JSON blobs and the onboarding lists. Edits land in the **draft**. With the `content.publish` scope the agent can also publish: episode status, season test review and opening, and releases (publish and rollback). Without it, someone on the team publishes in Admin → Publicações.
+tie-admin runs an [MCP](https://modelcontextprotocol.io) server. An AI agent such as Claude Code, Claude Desktop or Codex can use it to create, edit and delete every part of the course: seasons, episodes (with their Concluído screen), exercises and their items, Mic phrases, episode materials (Take the Test and Take Some Extras), season tests, Extras, albums, assistants, Mic missions, the JSON blobs and the onboarding lists. Edits land in the **draft**. With the `content.publish` scope the agent can also publish: episode status, season test review and opening, and releases (publish and rollback). Without it, someone on the team publishes in Admin → Publicações.
 
 - Endpoint: `POST https://tie-admin.takeiteasyingles.workers.dev/admin-api/mcp` (locally `http://localhost:8788/admin-api/mcp`).
 - Transport: MCP Streamable HTTP, stateless, JSON responses only (no SSE, no `Mcp-Session-Id`). Protocol versions `2025-06-18` and `2025-03-26`.
@@ -94,24 +94,24 @@ Every tool takes a JSON object. `tools/list` publishes its JSON Schema, generate
 | `list_seasons` | read | Every season with its title, synopsis and test settings, its episode count and whether its test is published. |
 | `get_season` | read | `{n}`: one season and the summaries of its episodes. |
 | `update_season` | edit | `{n, patch, expectedUpdatedAt?}`: edits the title, synopsis, `testPassPct` or `testQuestionCount`. |
-| `list_episodes` | read | `{seasonN?, status?}`: number, title, season, status, e-book. |
+| `list_episodes` | read | `{seasonN?, status?}`: number, title, season, status, `materialsNum`. |
 | `get_episode` | read | `{num, sections?, include?}`: one episode. `sections` limits the answer to some keys (`lyrics`, `dialog`, `lesson`…), and `include` adds `micPhrases` and `exercises`, which are read-only. |
 | `update_episode` | edit | `{num, patch, expectedUpdatedAt?}`: each key replaces that whole section. It cannot change the number or the status. Lesson voices: `voices` = `{narrator?, steps?: {"3": id…}, cast?: {"Zach": id}, extras?: {narrator?, cast?: {"Margaret": id}}}` (ElevenLabs voice ids from `list_voices`). `extras` = the episode's Take Some Extras: `narrator` is the extras' own voice, `cast` gives any character speaking there a voice (add a name when a new character joins). `voices` is replaced as a whole: read it with `get_episode` (`sections: ["voices"]`) and send it back changed. Take the Mic phrases (`mic-phrases` via `update_content`) take `who` ("Quem fala"). |
 | `list_voices` | read | The ElevenLabs voices of the account (id, name, gender, accent) and the course voices (`default`, `narrator`, `extras`, each assistant key → voice id), to pick ids for `update_episode` `voices`. |
-| `list_ebooks` | read | Every e-book (number, title, episodes label, pass score). |
-| `get_ebook` | read | `{num, includeTest?}`: one e-book, optionally with its test questions. |
-| `update_ebook` | edit | `{num, patch, expectedUpdatedAt?}`: replaces sections (`five`, `real`, `lead`, `chat`, `extrasCards`, `extrasOn`, `title`…). Each episode has its own e-book row (`get_episode` → `ebookNum`) holding its **Take Some Extras** (end of the episode) and its Take the Test questions; `extrasOn` picks which extras show (`five`, `lead`, `real`, `out`). Editing one episode never changes another. |
+| `list_materials` | read | The materials row of each episode: number, episodes that use it, test on or off, pass score, extras shown. |
+| `get_materials` | read | `{num, includeTest?}`: one materials row (`get_episode` → `materialsNum`), optionally with its Take the Test questions. |
+| `update_materials` | edit | `{num, patch, expectedUpdatedAt?}`: replaces sections (`five`, `lead`, `chat`, `extrasCards`, `extrasOn`, `testEnabled`, `passScore`…). Each episode has its own row holding its **Take Some Extras** (end of the episode) and its Take the Test settings; `extrasOn` picks which extras show (`five`, `lead`, `out`). Editing one episode never changes another. |
 | `list_season_test_questions` | read | `{seasonN, status?}`: the season test questions, with their answers. |
 | `draft_season_test_questions` | edit | `{seasonN, questions[1..30]}`: creates questions with status **draft** and source `agent`. |
 | `update_season_test_question` | edit | `{seasonN, id, patch}`: edits a question. Any edit sends it back to **draft**. |
 | `preview_release` | read | Compiles the content exactly as a publish would and returns the problems and the changed files. It publishes nothing. |
 | `describe_content` | read | `{entity}`: the id key, the parent, the JSON Schema of a full item and an example row. Call it before `create_content`. |
-| `list_content` | read | `{entity, parent?}`: every row, or the children of a parent (an episode number for `mic-phrases` and `exercises`, an exercise id for `items`, an e-book number for `test-questions`, an album id for `tracks`). |
+| `list_content` | read | `{entity, parent?}`: every row, or the children of a parent (an episode number for `mic-phrases` and `exercises`, an exercise id for `items`, a materials number for `test-questions`, an album id for `tracks`). |
 | `get_content` | read | `{entity, id}`: one row. |
-| `create_content` | edit | `{entity, item}`: creates a full row. A new episode gets its own e-book and Extra drafts. |
+| `create_content` | edit | `{entity, item}`: creates a full row. A new episode gets its own materials and Extra drafts. |
 | `update_content` | edit | `{entity, id, patch, expectedUpdatedAt?}`: each key replaces that whole value. The id never changes. |
 | `delete_content` | edit | `{entity, id}`: deletes the row and its children (an exercise takes its items). Refused with `in_use` while learner data points at it. |
-| `list_blobs`, `put_blob` | read, edit | The JSON blobs (focus cards, Mic modes, openers, follow-ups, pronunciation and help, Extras shelves, SRS grades, e-book teasers, scene and UI images, onboarding meta). `put_blob` replaces one whole blob. |
+| `list_blobs`, `put_blob` | read, edit | The JSON blobs (focus cards, Mic modes, openers, follow-ups, pronunciation and help, Extras shelves, SRS grades, scene and UI images, onboarding meta). `put_blob` replaces one whole blob. |
 | `list_option_lists`, `put_option_list` | read, edit | The onboarding lists (goals, levels, formats, genres, themes, days, minutes…). `put_option_list` replaces one list. |
 | `create_backup` | edit | `{note?}`: a content backup that staff can restore in Admin → Backup. Ask for one before large changes. |
 | `set_episode_status` | publish | `{num, status}`: `title_only`, `draft` or `published` (which needs the `done` screen). |
@@ -121,7 +121,7 @@ Every tool takes a JSON object. `tools/list` publishes its JSON Schema, generate
 | `publish_release` | publish | `{notes?}`: publishes the draft to every learner. Refused when `preview_release` reports problems. Agent edits otherwise go live at the next save of anyone in the admin (every admin save publishes the whole draft). |
 | `rollback_release` | publish | `{id}`: makes an earlier release current. The draft does not change. |
 
-Entities of the `*_content` tools: `seasons`, `episodes`, `mic-phrases`, `exercises`, `items` (exercise items), `ebooks`, `test-questions` (e-book test), `extras`, `albums`, `tracks`, `assistants`, `missions`. The episode's Concluído screen is its `done` key.
+Entities of the `*_content` tools: `seasons`, `episodes`, `mic-phrases`, `exercises`, `items` (exercise items), `materials`, `test-questions` (the episode test), `extras`, `albums`, `tracks`, `assistants`, `missions`. The episode's Concluído screen is its `done` key.
 
 Examples of `tools/call` arguments:
 
@@ -147,7 +147,7 @@ Things you can ask Claude:
 
 ## 4. Rules the server enforces
 
-- **Same validation as the admin.** An update merges the patch over the stored row, then runs the same strict Zod schema and the same server checks as `PUT /admin-api/content/*`: references (season, e-book, episode), media kinds, and cross-field rules such as "a published episode needs its Concluído screen". A failed check comes back as a tool result with `isError: true` and readable `issues` (`path`, `code`, `message`). Nothing is written in that case.
+- **Same validation as the admin.** An update merges the patch over the stored row, then runs the same strict Zod schema and the same server checks as `PUT /admin-api/content/*`: references (season, materials, episode), media kinds, and cross-field rules such as "a published episode needs its Concluído screen". A failed check comes back as a tool result with `isError: true` and readable `issues` (`path`, `code`, `message`). Nothing is written in that case.
 - **No lost updates.** Pass the `updatedAt` from your last read as `expectedUpdatedAt`. If someone saved in between, the tool answers `conflict`; read again and redo the edit.
 - **Scopes.** A `content.read` token gets `forbidden` from every write tool. Without `content.publish`, a token cannot publish, open tests or move a status to or from `published`.
 - **Season test questions.** The agent's new questions are drafts (source `agent`), and an agent edit sends an approved question back to draft. Approving questions and opening the test take the `content.publish` tools, or staff in the admin. Typed answers are stored normalized (`norm()`). A season holds at most 100 draft and approved questions.

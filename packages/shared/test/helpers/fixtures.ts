@@ -211,12 +211,12 @@ export function randomGame(rng: Rng, today: string): Any {
 
 /** A random prototype course state for the scripted episodes. */
 export function randomCourse(rng: Rng, eps: number[]): Any {
-  const s: Any = { prog: {}, epsDone: {}, ebooks: {}, stepOk: {}, extras: { seen: {}, dubs: {}, best: 0, lastId: '' } };
+  const s: Any = { prog: {}, epsDone: {}, stepOk: {}, extras: { seen: {}, dubs: {}, best: 0, lastId: '' } };
   for (const n of eps) {
     if (rng() < 0.3) s.epsDone[n] = true;
     if (rng() < 0.7) s.prog[n] = 1 + int(rng, 10);
   }
-  if (rng() < 0.5) s.ebooks[1] = true;
+  rng();
   return s;
 }
 

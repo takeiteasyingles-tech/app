@@ -24,7 +24,7 @@ takeiteasy/
   docs/spec/                       # these specs
   packages/
     shared/ (@tie/shared)          # pure TS (browser + Workers + Node)
-      src/contracts/{auth,me,progress,ebook,srs,extras,game,mic,ai,content,admin}.ts   # Zod req/res + path consts
+      src/contracts/{auth,me,progress,materials,srs,extras,game,mic,ai,content,admin}.ts   # Zod req/res + path consts
       src/content/{schema.ts,compile.ts}
       src/state.ts                 # TieState v7 + defaults (mirror of store.fresh())
       src/domain/{norm,gating,personalize,guide,game,srs,daytime}.ts
@@ -45,7 +45,7 @@ takeiteasy/
     app/   wrangler.jsonc  vite.config.ts  worker/src/index.ts  worker/src/routes/*.ts  worker/src/ai/*  worker/src/game/*
            web/index.html  web/public/{manifest.webmanifest,icons/*}  web/sw/sw.ts
            web/src/{main.tsx,shell.tsx,router.ts,store/,api/,core/(speech,sound,aiClient,outbox)}
-           web/src/screens/{entrada,cadastro,inicio,trilha,ebook,player,concluido,extra,maggie,revisao,conquistas,perfil}/
+           web/src/screens/{entrada,cadastro,inicio,trilha,episodeExtras,player,concluido,extra,maggie,revisao,conquistas,perfil}/
     admin/ wrangler.jsonc  vite.config.ts  worker/src/routes/*.ts  web/src/screens/*
   tools/
     parity/  playwright.config.ts  src/{routes,servePrototype,determinism,capture,pair,reveal}.ts  fixtures/state.v6.json  out/ (ignored)
@@ -106,7 +106,7 @@ CREATE TABLE steps(n INTEGER PRIMARY KEY, name TEXT NOT NULL, pt TEXT NOT NULL, 
 CREATE TABLE seasons(n INTEGER PRIMARY KEY, title TEXT NOT NULL, synopsis TEXT) STRICT;
 CREATE TABLE cast_members(name TEXT PRIMARY KEY, initials TEXT NOT NULL, color TEXT NOT NULL) STRICT;
 CREATE TABLE episodes(num INTEGER PRIMARY KEY, title TEXT NOT NULL, season_n INTEGER REFERENCES seasons(n),
-  status TEXT NOT NULL DEFAULT 'title_only' CHECK(status IN('title_only','draft','published')), ebook_num INTEGER,
+  status TEXT NOT NULL DEFAULT 'title_only' CHECK(status IN('title_only','draft','published')), materials_num INTEGER,
   synopsis TEXT, intro_media TEXT REFERENCES media(id), song_media TEXT REFERENCES media(id), song_title TEXT,
   scene_media TEXT REFERENCES media(id), scene_note TEXT, dialog_title TEXT, dialog_sub TEXT,
   lyrics TEXT NOT NULL DEFAULT '[]', cast_names TEXT NOT NULL DEFAULT '[]', visual TEXT NOT NULL DEFAULT '[]',
@@ -121,14 +121,14 @@ CREATE INDEX ix_exercises_ep ON exercises(episode_num, sort);
 CREATE TABLE exercise_items(id TEXT PRIMARY KEY, exercise_id TEXT NOT NULL REFERENCES exercises(id) ON DELETE CASCADE,
   sort INTEGER NOT NULL, q TEXT NOT NULL, opts TEXT NOT NULL, answer_idx INTEGER NOT NULL, fix TEXT, say TEXT) STRICT;
 CREATE INDEX ix_ex_items_ex ON exercise_items(exercise_id, sort);
-CREATE TABLE ebooks(num INTEGER PRIMARY KEY, title TEXT NOT NULL, eps_label TEXT, scope TEXT, five TEXT NOT NULL DEFAULT '[]',
-  real TEXT NOT NULL DEFAULT '[]', lead TEXT NOT NULL DEFAULT '[]', chat TEXT NOT NULL DEFAULT '[]', extras_cards TEXT NOT NULL DEFAULT '[]',
-  pdf_media TEXT REFERENCES media(id), pass_score INTEGER NOT NULL DEFAULT 14, updated_at INTEGER NOT NULL) STRICT;
-CREATE TABLE ebook_test_questions(id TEXT PRIMARY KEY, ebook_num INTEGER NOT NULL REFERENCES ebooks(num) ON DELETE CASCADE,
+CREATE TABLE episode_materials(num INTEGER PRIMARY KEY, five TEXT NOT NULL DEFAULT '[]', -- renamed by 0025
+  lead TEXT NOT NULL DEFAULT '[]', chat TEXT NOT NULL DEFAULT '[]', extras_cards TEXT NOT NULL DEFAULT '[]',
+  pass_score INTEGER NOT NULL DEFAULT 14, updated_at INTEGER NOT NULL) STRICT;
+CREATE TABLE episode_test_questions(id TEXT PRIMARY KEY, materials_num INTEGER NOT NULL REFERENCES episode_materials(num) ON DELETE CASCADE,
   part_idx INTEGER NOT NULL, part_title TEXT NOT NULL, n INTEGER NOT NULL, q TEXT NOT NULL, rev TEXT, ep_num INTEGER, step INTEGER,
   opts TEXT, answer_idx INTEGER, accept TEXT, show TEXT, audio TEXT,
   CHECK((opts IS NOT NULL AND answer_idx IS NOT NULL) OR accept IS NOT NULL)) STRICT;
-CREATE UNIQUE INDEX ux_test_q ON ebook_test_questions(ebook_num, n);
+CREATE UNIQUE INDEX ux_test_q ON episode_test_questions(materials_num, n);
 CREATE TABLE extras(id TEXT PRIMARY KEY, title TEXT NOT NULL, kind TEXT, format TEXT NOT NULL, genres TEXT NOT NULL, themes TEXT NOT NULL,
   level TEXT, cefr INTEGER, ep_label TEXT, dur TEXT, cover_media TEXT REFERENCES media(id), scene_media TEXT REFERENCES media(id),
   synopsis TEXT, cast_list TEXT NOT NULL, dub TEXT, premiere INTEGER NOT NULL DEFAULT 0, locked INTEGER NOT NULL DEFAULT 0,
@@ -177,12 +177,10 @@ CREATE TABLE mic_scores(user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CAS
   updated_at INTEGER NOT NULL, PRIMARY KEY(user_id, phrase_id)) STRICT;
 CREATE TABLE exercise_answers(user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE, item_id TEXT NOT NULL REFERENCES exercise_items(id) ON DELETE CASCADE,
   choice_idx INTEGER NOT NULL, correct INTEGER NOT NULL, answered_at INTEGER NOT NULL, PRIMARY KEY(user_id, item_id)) STRICT;
-CREATE TABLE user_ebooks(user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE, ebook_num INTEGER NOT NULL REFERENCES ebooks(num),
-  downloaded_at INTEGER NOT NULL, PRIMARY KEY(user_id, ebook_num)) STRICT;
-CREATE TABLE ebook_test_answers(user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE, question_id TEXT NOT NULL REFERENCES ebook_test_questions(id) ON DELETE CASCADE,
+CREATE TABLE episode_test_answers(user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE, question_id TEXT NOT NULL REFERENCES episode_test_questions(id) ON DELETE CASCADE,
   choice_idx INTEGER, text_value TEXT, correct INTEGER NOT NULL, updated_at INTEGER NOT NULL, PRIMARY KEY(user_id, question_id)) STRICT;
-CREATE TABLE ebook_test_results(user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE, ebook_num INTEGER NOT NULL,
-  score INTEGER NOT NULL, passed INTEGER NOT NULL, submitted_at INTEGER NOT NULL, PRIMARY KEY(user_id, ebook_num)) STRICT;
+CREATE TABLE episode_test_results(user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE, materials_num INTEGER NOT NULL,
+  score INTEGER NOT NULL, passed INTEGER NOT NULL, submitted_at INTEGER NOT NULL, PRIMARY KEY(user_id, materials_num)) STRICT;
 CREATE TABLE srs_cards(id TEXT PRIMARY KEY, user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE, norm_key TEXT NOT NULL,
   en TEXT NOT NULL, pt TEXT NOT NULL, scene TEXT, note TEXT, source TEXT NOT NULL, due_at INTEGER NOT NULL, reps INTEGER NOT NULL DEFAULT 0,
   created_at INTEGER NOT NULL, UNIQUE(user_id, norm_key)) STRICT;
@@ -267,7 +265,7 @@ Awards are idempotent via `INSERT OR IGNORE`.
 | dub | `dub:{id}` | |
 | card | `card:{cardId}:{date}` | |
 | quiz_hit | `quiz:{scope}:{q}:{date}` | |
-| test_pass | `test_pass:{ebook}` | |
+| test_pass | `test_pass:{materials}` | |
 | mission | `mission:{date}:{k}` | |
 | word | `word:{normKey}` | |
 | karaoke gap | `kgap:{track}:{line}` | |
@@ -310,9 +308,8 @@ Local dates use `Intl.DateTimeFormat('en-CA',{timeZone})`.
 | POST /api/progress/step-ok, /advance, /episode-done | Server runs the shared `need()`, unlocks SRS cards at steps 4/8, awards points | user |
 | POST /api/progress/exercise {itemId, choice} | Server grades | user |
 | POST /api/progress/mic {phraseId, score source} | Record a mic score | user |
-| POST /api/ebooks/:n/download | Mark e-book downloaded | user |
-| PUT /api/ebooks/:n/test/answers | Save test answers | user |
-| POST /api/ebooks/:n/test/submit | Submit test | user |
+| PUT /api/materials/:n/test/answers | Save test answers | user |
+| POST /api/materials/:n/test/submit | Submit test | user |
 | GET /api/srs/queue | Review queue | user |
 | POST /api/srs/cards | Add card | user |
 | POST /api/srs/cards/:id/grade | Grade card | user |
@@ -341,7 +338,7 @@ Local dates use `Intl.DateTimeFormat('en-CA',{timeZone})`.
 | roles: grant admin | super_admin |
 | mic transcripts | moderator (every read is audited) |
 | plans CRUD | admin |
-| content CRUD (episodes, mic-phrases, exercises, items, ebooks, test-questions, extras, albums, tracks, assistants, missions, blobs, option-lists) | editor |
+| content CRUD (episodes, mic-phrases, exercises, items, materials, test-questions, extras, albums, tracks, assistants, missions, blobs, option-lists) | editor |
 | persona, prompts, gamification rules | admin |
 | preview / publish | editor |
 | releases, rollback | admin |
@@ -358,7 +355,7 @@ Bootstrap: `npm run seed:bootstrap-admin` creates the super_admin `diego.perez@d
 On publish, `compile.ts` builds Zod-validated JSON files:
 - `catalog.json`: steps, seasons, titles, cast, option lists, focus, public assistant fields (NO persona), extras metadata, albums, Mic modes / openers / follow / missions / pron / help, points / levels / badges.
 - `ep/{n}.json`
-- `ebook/{n}.json`
+- `materials/{n}.json`
 - `extra/{id}.json`
 
 The files go to R2 under `content/{ver}/`, where `ver` is the sha256 of the set, and `app_settings['content.current']` points at that version.
@@ -414,7 +411,7 @@ TTS speaker per assistant: Maggie→asteria, Robert→orion, Becky→luna, Zach�
    - `EP_GAPS` folds into `lyrics[i].gap`.
    - The 20 TITLES become episodes. Status is `title_only`, except episodes 1, 2 and 5, which are published.
    - GENRES are stored with `scope` = format.
-   - LEAD, FIVE, REAL and CHAT go to ebook 1. TEST goes to `ebook_test_questions`.
+   - LEAD, FIVE and CHAT go to materials row 1. TEST goes to `episode_test_questions`.
    - Plans: Grátis (60 min, default) and Premium (600 min).
    - Prompts come from `prompts/*.md`.
    - A test checks the shared `norm()` against the prototype for every `acc` and `show` value.
@@ -485,7 +482,7 @@ TTS speaker per assistant: Maggie→asteria, Robert→orion, Becky→luna, Zach�
 |---|---|
 | S1 Auth & account | `routes/{auth,me,uploads}`, screens `entrada`, `cadastro`, `perfil` |
 | S2 Player | `routes/progress`, screens `player`, `concluido`, `core/{speech,sound}` |
-| S3 Trilha & e-book | `routes/ebook`, screens `trilha`, `ebook` |
+| S3 Trilha & episode materials | `routes/materials`, screens `trilha`, `episodeExtras` |
 | S4 Game | `game/*`, `routes/game`, screens `inicio`, `conquistas` (implements AwardService) |
 | S5 SRS | `routes/srs`, `services/srs.impl`, screen `revisao` |
 | S6 Extras | `routes/extras`, screen `extra` |
@@ -519,7 +516,7 @@ TTS speaker per assistant: Maggie→asteria, Robert→orion, Becky→luna, Zach�
    - Google Fonts requests routed to the same self-hosted woff2 files.
    - Hide `#devtoggle`; set `caret-color: transparent`.
    - Before each shot: pause videos at time 0, wait for `document.fonts.ready` and network idle, then settle for 2 animation frames.
-5. **Routes.** entrar, cadastro/1..7, inicio, trilha, ebook/1 and its five / real / lead / teste pages, episodio/1/1..10, concluido/1, extra, extra/woods-and-beans, assistir, extra/musica/season-one, extra/desafio, maggie, maggie/relatorio/{id}, revisao, perfil, conquistas.
+5. **Routes.** entrar, cadastro/1..7, inicio, trilha, episodio/1/extras/five and lead, episodio/1/1..10, concluido/1, extra, extra/woods-and-beans, assistir, extra/musica/season-one, extra/desafio, maggie, maggie/relatorio/{id}, revisao, perfil, conquistas.
    - Each route is captured at 375x812 (isMobile, DSF 2) and at 1440x900.
 6. **Blind pairs.**
    - `pairId = sha1(route+viewport)`. `swap = HMAC(seed, pairId)[0] & 1`.

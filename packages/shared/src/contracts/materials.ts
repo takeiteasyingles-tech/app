@@ -4,7 +4,7 @@ import { NumParams, Ok } from './common';
 import { AwardResult } from './game';
 import { endpoint } from './http';
 
-export const EbookParams = NumParams;
+export const MaterialsParams = NumParams;
 
 /** Answers keyed by question id; null clears one. `reset` (testRedo) clears answers and the done flag. */
 export const TestAnswersBody = z.object({
@@ -31,7 +31,7 @@ export type TestQuestionResult = z.infer<typeof TestQuestionResult>;
 
 /** Typed answers are graded with acc.includes(norm(v)); passing awards test_pass once. */
 export const TestResult = z.object({
-  ebook: z.int().positive(),
+  materials: z.int().positive(),
   score: z.int().min(0),
   total: z.int().positive(),
   passScore: z.int().min(0),
@@ -41,21 +41,21 @@ export const TestResult = z.object({
 });
 export type TestResult = z.infer<typeof TestResult>;
 
-export const ebookApi = {
+export const materialsApi = {
   testAnswers: endpoint({
     method: 'PUT',
-    path: '/api/ebooks/:n/test/answers',
+    path: '/api/materials/:n/test/answers',
     access: 'user',
-    params: EbookParams,
+    params: MaterialsParams,
     body: TestAnswersBody,
     res: Ok,
     rateLimit: 'RL_API',
   }),
   testSubmit: endpoint({
     method: 'POST',
-    path: '/api/ebooks/:n/test/submit',
+    path: '/api/materials/:n/test/submit',
     access: 'user',
-    params: EbookParams,
+    params: MaterialsParams,
     body: TestSubmitBody,
     res: TestResult,
     rateLimit: 'RL_API',

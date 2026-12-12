@@ -2,14 +2,14 @@
 // (deterministic ids, tuples → objects, media paths → URLs, closure constants via acorn).
 import { beforeAll, describe, expect, it } from 'vitest';
 import { TTS_SPEAKERS } from '../src/constants';
-import { Album, Catalog, ContentManifest, Ebook, Episode, Extra, type OptionItem } from '../src/content/schema';
+import { Album, Catalog, ContentManifest, Episode, Extra, Materials, type OptionItem } from '../src/content/schema';
 import { BadgeRule } from '../src/contracts/game';
 import { PROD_POINTS } from '../src/domain/game';
 import { type Any, extractConst, loadPrototypeData } from './helpers/prototype';
 
 const url = (p: string | undefined | null) => (p ? `/m/media/00000000/${p.replace(/^assets\//, '')}` : null);
 const pairs = (list: [string, string][]): OptionItem[] => list.map(([k, t]) => ({ k, t }));
-const GO: Record<string, string> = { ep2: 'episodio/2', ebook1: 'ebook/1', home: 'inicio' };
+const GO: Record<string, string> = { ep2: 'episodio/2', ebook1: '', home: 'inicio' };
 
 let T: Any;
 let D: Any;
@@ -27,10 +27,7 @@ function episode(n: number) {
     title: E.title,
     status: 'published',
     season: 1,
-    ebook: E.ebook,
-    ebookEps: E.ebookEps,
-    ebookTitle: E.ebookTitle,
-    scope: E.scope,
+    materials: E.ebook,
     synopsis: E.synopsis,
     introAudio: url(E.introAudio),
     songAudio: url(E.songAudio),
@@ -102,27 +99,21 @@ describe('prototype content fits the schemas', () => {
     }
   });
 
-  it('e-book 1 with its 20-question test', () => {
+  it('the materials of episodes 1 and 2, with their 20-question test', () => {
     const eb = {
       num: 1,
-      title: 'Nice to Meet You',
-      epsLabel: '1–2',
-      scope: D.EB1_SCOPE,
       episodes: [1, 2],
       five: D.FIVE,
-      real: D.REAL,
       lead: D.LEAD,
       chat: D.CHAT,
       extrasCards: extractConst('js/screens/curso.js', 'EXTRAS_EB'),
-      pdf: null,
       passScore: 14,
       test: D.TEST.map((p: Any) => ({
         title: p.title,
         qs: p.qs.map((q: Any) => ({ id: `eb1-t${q.n}`, ...q, step: q.step ?? 7 })),
       })),
-      teaser: { title: 'O almoço de domingo está na mesa, e o Robert ainda não contou a novidade.', sub: 'E-book 2' },
     };
-    const r = Ebook.safeParse(eb);
+    const r = Materials.safeParse(eb);
     expect(r.success, JSON.stringify(r.error?.issues?.slice(0, 3))).toBe(true);
     expect(r.data?.test.flatMap((p) => p.qs)).toHaveLength(20);
   });
@@ -148,7 +139,7 @@ describe('prototype content fits the schemas', () => {
 
     const catalog = {
       version: 'test',
-      // PROD: the prototype's STEPS without its e-book step (3), renumbered 1-9, then Take the Test (10).
+      // PROD: the prototype's STEPS without its step 3, renumbered 1-9, then Take the Test (10).
       steps: [
         ...(D.STEPS as Any[]).filter((x) => x.n !== 3).map((x, i) => ({ ...x, n: i + 1 })),
         { n: 10, name: 'Take the Test', pt: 'teste do episódio' },
@@ -160,11 +151,8 @@ describe('prototype content fits the schemas', () => {
         title,
         status: [1, 2, 5].includes(i + 1) ? 'published' : 'title_only',
         season: 1,
-        ebook: Math.ceil((i + 1) / 2),
+        materials: Math.ceil((i + 1) / 2),
       })),
-      ebooks: [
-        { num: 1, title: 'Nice to Meet You', epsLabel: '1–2', scope: D.EB1_SCOPE, episodes: [1, 2], available: true },
-      ],
       cast: Object.fromEntries(
         Object.entries(D.CAST as Record<string, [string, string]>).map(([k, [initials, color]]) => [
           k,
@@ -271,7 +259,7 @@ describe('prototype content fits the schemas', () => {
       ContentManifest.safeParse({
         version: 'a'.repeat(64),
         publishedAt: 1,
-        files: { catalog: 'catalog.json', episodes: [1, 2, 5], ebooks: [1], extras: ['woods-and-beans'] },
+        files: { catalog: 'catalog.json', episodes: [1, 2, 5], materials: [1], extras: ['woods-and-beans'] },
       }).success,
     ).toBe(true);
   });

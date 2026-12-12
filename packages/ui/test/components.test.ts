@@ -82,7 +82,7 @@ const intentional = (tag: string, attr: string) => (tag === 'button' && attr ===
 const proto = (html: string): Node[] => without(parseHtml(html), intentional);
 
 /**
- * C.segs as production draws it (spec 05 "Step order"): STEP_COUNT bars (9: no e-book step; a bar's state
+ * C.segs as production draws it (spec 05 "Step order"): STEP_COUNT bars (9: without the prototype's step 3; a bar's state
  * depends only on its number, so the prototype's 10th is dropped) with the gaps of STEP_GROUP_STARTS.
  */
 const regroup = (html: string): string => {

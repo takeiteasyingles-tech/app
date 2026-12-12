@@ -16,22 +16,22 @@ describe('content CRUD', () => {
     editor = await staff(['editor']);
   });
 
-  it('creates an episode with exclusive book and draft extra and rejects reusing its materials', async () => {
+  it('creates an episode with exclusive materials and draft extra and rejects reusing its materials', async () => {
     const { updatedAt: _at, updatedBy: _by, ...body } = (await editor.client.json(p(C.episodes.get.path, 1))).body.item;
     const created = await editor.client.json(C.episodes.create.path, {
-      json: { ...body, num: 3, title: 'Novo episódio', ebookNum: null, extraId: null },
+      json: { ...body, num: 3, title: 'Novo episódio', materialsNum: null, extraId: null },
     });
     expect(created.status).toBe(201);
-    expect(created.body.item.ebookNum).not.toBe(1);
+    expect(created.body.item.materialsNum).not.toBe(1);
     expect(created.body.item.extraId).toBe('episode-3-extra');
     expect(await one('SELECT status FROM extras WHERE id=?', created.body.item.extraId)).toEqual({ status: 'draft' });
     const reuse = await editor.client.json(p(C.episodes.update.path, 2), {
       method: 'PUT',
-      json: { ebookNum: created.body.item.ebookNum },
+      json: { materialsNum: created.body.item.materialsNum },
     });
     expect(reuse.status).toBe(400);
     expect(reuse.body.error.details.issues).toContainEqual(
-      expect.objectContaining({ path: 'ebookNum', code: 'shared' }),
+      expect.objectContaining({ path: 'materialsNum', code: 'shared' }),
     );
   });
 
@@ -73,8 +73,8 @@ describe('content CRUD', () => {
     expect(back.body.item).toMatchObject({ sceneMedia: 'm-video', sceneYoutube: null });
   });
 
-  it('validates test release rules and rejects changes to retired course books', async () => {
-    const path = p(C.ebooks.update.path, 1);
+  it('validates test release rules and rejects unknown fields', async () => {
+    const path = p(C.materials.update.path, 1);
     expect(
       (await editor.client.json(path, { method: 'PUT', json: { testRequiredEpisodes: [1, 2], testMinCompleted: 3 } }))
         .status,
@@ -87,7 +87,7 @@ describe('content CRUD', () => {
     expect(set.status).toBe(200);
     const rename = await editor.client.json(path, { method: 'PUT', json: { title: 'Livro do episódio' } });
     expect(rename.status).toBe(400);
-    const current = await editor.client.json(p(C.ebooks.get.path, 1));
+    const current = await editor.client.json(p(C.materials.get.path, 1));
     expect(current.body.item).toMatchObject({ testEnabled: false, testRequiredEpisodes: [1, 2], testMinCompleted: 2 });
   });
 
@@ -97,7 +97,7 @@ describe('content CRUD', () => {
     expect(eps.body.items[0]).toMatchObject({
       num: 1,
       seasonN: 1,
-      ebookNum: 1,
+      materialsNum: 1,
       introMedia: 'm-intro',
       castNames: ['Zach'],
     });
@@ -242,8 +242,8 @@ describe('content CRUD', () => {
     expect(missing.body.error.details.issues[0]).toMatchObject({ path: 'introMedia', code: 'unknown_media' });
     const kind = await up({ introMedia: 'm-video' });
     expect(kind.body.error.details.issues[0]).toMatchObject({ path: 'introMedia', code: 'media_kind' });
-    expect((await up({ ebookNum: 9 })).body.error.details.issues[0]).toMatchObject({
-      path: 'ebookNum',
+    expect((await up({ materialsNum: 9 })).body.error.details.issues[0]).toMatchObject({
+      path: 'materialsNum',
       code: 'unknown_ref',
     });
 
@@ -273,7 +273,7 @@ describe('content CRUD', () => {
     expect(bad.body.error.details.issues[0].code).toBe('out_of_range');
     const tq = {
       id: 'eb1-t2',
-      ebookNum: 1,
+      materialsNum: 1,
       partIdx: 0,
       partTitle: 'A',
       n: 2,
@@ -317,9 +317,9 @@ describe('content CRUD', () => {
     expect(r.status).toBe(409);
     expect(r.body.error.code).toBe('in_use');
     expect(r.body.error.details.uses).toEqual([{ label: 'notas de alunos', count: 1 }]);
-    // Episode 1 still has an album track and e-book 1 still has episodes.
+    // Episode 1 still has an album track and materials row 1 still has episodes.
     expect((await editor.client.json(p(C.episodes.remove.path, 1), { method: 'DELETE' })).status).toBe(409);
-    expect((await editor.client.json(p(C.ebooks.remove.path, 1), { method: 'DELETE' })).status).toBe(409);
+    expect((await editor.client.json(p(C.materials.remove.path, 1), { method: 'DELETE' })).status).toBe(409);
     // Episode 2 is free: it goes, with its (absent) children.
     expect((await editor.client.json(p(C.episodes.remove.path, 2), { method: 'DELETE' })).status).toBe(200);
   });
@@ -394,7 +394,7 @@ describe('blobs and option lists', () => {
     const ok = await put('onboarding_meta', { remindMax: 3 });
     expect(ok.body.item).toMatchObject({ key: 'onboarding_meta', json: { remindMax: 3 }, updatedBy: editor.id });
     expect((await editor.client.send(buildPath(C.blobs.get.path, { key: 'nope' }))).status).toBe(400);
-    expect((await editor.client.json(C.blobs.list.path)).body.items).toHaveLength(13);
+    expect((await editor.client.json(C.blobs.list.path)).body.items).toHaveLength(12);
   });
 
   it('replaces one option list with per-list rules', async () => {

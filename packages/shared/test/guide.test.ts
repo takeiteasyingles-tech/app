@@ -46,7 +46,7 @@ describe('guide.plan()', () => {
       const due = [0, 2, 9][i % 3] as number;
       const s = { ...course, profile, due, game };
       core.setState(clone(s));
-      // PROD: "Etapa N de 9" (no e-book step) where the prototype says "de 10"; everything else is equal.
+      // PROD: "Etapa N de 9" (without the prototype's step 3) where the prototype says "de 10"; everything else is equal.
       const proto = JSON.parse(
         JSON.stringify(plain(T.guide.plan()))
           .replaceAll(' de 10 · ', ` de ${STEP.LAST} · `)

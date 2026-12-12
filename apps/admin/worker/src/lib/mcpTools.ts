@@ -65,7 +65,7 @@ type Handler<N extends McpToolName> = (args: McpToolInput<N>, t: ToolCtx) => Pro
 
 const SEASONS = entityNamed('seasons');
 const EPISODES = entityNamed('episodes');
-const EBOOKS = entityNamed('ebooks');
+const MATERIALS = entityNamed('materials');
 
 const notFound = (what: string): ApiError => new ApiError('not_found', `${what} not found.`);
 
@@ -82,18 +82,18 @@ interface EpisodeSummaryDb {
   title: string;
   season_n: number | null;
   status: 'title_only' | 'draft' | 'published';
-  ebook_num: number | null;
+  materials_num: number | null;
   updated_at: number;
 }
 
-const EP_SUMMARY = 'SELECT num, title, season_n, status, ebook_num, updated_at FROM episodes';
+const EP_SUMMARY = 'SELECT num, title, season_n, status, materials_num, updated_at FROM episodes';
 
 const episodeSummary = (r: EpisodeSummaryDb) => ({
   num: r.num,
   title: r.title,
   seasonN: r.season_n,
   status: r.status,
-  ebookNum: r.ebook_num,
+  materialsNum: r.materials_num,
   updatedAt: r.updated_at,
 });
 
@@ -150,7 +150,7 @@ async function requireSeason(db: D1Database, n: number): Promise<void> {
   if (!(await one(db, 'SELECT 1 AS x FROM seasons WHERE n = ?', n))) throw notFound(`Season ${n}`);
 }
 
-/** Issues for episode numbers that do not exist (ep_num has no FK, like ebook_test_questions). */
+/** Issues for episode numbers that do not exist (ep_num has no FK, like episode_test_questions). */
 async function epNumIssues(db: D1Database, refs: readonly { path: string; epNum: number | null }[]): Promise<Issue[]> {
   const nums = [...new Set(refs.flatMap((r) => (r.epNum == null ? [] : [r.epNum])))];
   if (!nums.length) return [];
@@ -314,35 +314,41 @@ export const TOOL_HANDLERS: { [N in McpToolName]: Handler<N> } = {
     return { voices, course: cfg.voices, assistants };
   },
 
-  async list_ebooks(_args, { db }) {
-    const rows = await loadRows(db, EBOOKS, '');
+  async list_materials(_args, { db }) {
+    const [rows, episodes] = await Promise.all([
+      loadRows(db, MATERIALS, ''),
+      all<{ num: number; materials_num: number }>(
+        db,
+        'SELECT num, materials_num FROM episodes WHERE materials_num IS NOT NULL ORDER BY num',
+      ),
+    ]);
     return {
       items: rows.map((e) => ({
         num: e.num as number,
-        title: e.title as string,
-        epsLabel: (e.epsLabel ?? null) as string | null,
-        scope: (e.scope ?? null) as string | null,
+        episodes: episodes.filter((x) => x.materials_num === e.num).map((x) => x.num),
+        testEnabled: e.testEnabled as boolean,
+        extrasOn: e.extrasOn as McpToolOutput<'list_materials'>['items'][number]['extrasOn'],
         passScore: e.passScore as number,
         updatedAt: e.updatedAt as number,
       })),
     };
   },
 
-  async get_ebook({ num, includeTest }, { db }) {
-    const item = await loadOne(db, EBOOKS, num);
-    if (!item) throw notFound(`E-book ${num}`);
-    const out: McpToolOutput<'get_ebook'> = { item: item as McpToolOutput<'get_ebook'>['item'] };
+  async get_materials({ num, includeTest }, { db }) {
+    const item = await loadOne(db, MATERIALS, num);
+    if (!item) throw notFound(`Materials row ${num}`);
+    const out: McpToolOutput<'get_materials'> = { item: item as McpToolOutput<'get_materials'>['item'] };
     if (includeTest) {
-      out.test = (await loadRows(db, entityNamed('test-questions'), 'ebook_num = ?', num)) as NonNullable<
-        McpToolOutput<'get_ebook'>['test']
+      out.test = (await loadRows(db, entityNamed('test-questions'), 'materials_num = ?', num)) as NonNullable<
+        McpToolOutput<'get_materials'>['test']
       >;
     }
     return out;
   },
 
-  async update_ebook({ num, patch, expectedUpdatedAt }, { db, writer }) {
-    const item = await updateEntity(db, EBOOKS, num, nonEmpty(patch), writer, { expectedUpdatedAt });
-    return { item: item as McpToolOutput<'update_ebook'>['item'] };
+  async update_materials({ num, patch, expectedUpdatedAt }, { db, writer }) {
+    const item = await updateEntity(db, MATERIALS, num, nonEmpty(patch), writer, { expectedUpdatedAt });
+    return { item: item as McpToolOutput<'update_materials'>['item'] };
   },
 
   async list_season_test_questions({ seasonN, status }, { db }) {
@@ -545,7 +551,7 @@ export const TOOL_HANDLERS: { [N in McpToolName]: Handler<N> } = {
     const e = entityNamed(entity);
     if (parent === undefined || !e.parent) return { items: await loadRows(db, e, '') };
     const parentCol = e.fields.find((fd) => fd.key === e.parent?.key)?.col ?? e.parent.key;
-    const numeric = e.parent.table === 'episodes' || e.parent.table === 'ebooks';
+    const numeric = e.parent.table === 'episodes' || e.parent.table === 'episode_materials';
     const value = numeric ? Number(parent) : String(parent);
     if (typeof value === 'number' && !Number.isInteger(value)) return { items: [] };
     return { items: await loadRows(db, e, `${parentCol} = ?`, value) };

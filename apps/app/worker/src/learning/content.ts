@@ -1,4 +1,12 @@
-import { type Catalog, type Ebook, type Episode, FLAGS, type GateEpisode, type GateState, stepKey } from '@tie/shared';
+import {
+  type Catalog,
+  type Episode,
+  FLAGS,
+  type GateEpisode,
+  type GateState,
+  type Materials,
+  stepKey,
+} from '@tie/shared';
 import { all, batch, type ContentService, fromJson, isEnabled, q } from '@tie/worker-core';
 import type { LearningDeps } from './deps';
 
@@ -93,11 +101,11 @@ async function snapshotFile<T>(load: () => Promise<T | null>): Promise<T | null>
 interface EpisodeRow {
   num: number;
   status: string;
-  ebook_num: number | null;
+  materials_num: number | null;
   scene_media: string | null;
   /** 0020: the scene as a YouTube video id. */
   scene_youtube: string | null;
-  /** Questions of the episode test when its e-book row has the test on (Take the Test). */
+  /** Questions of the episode test when its materials row has the test on (Take the Test). */
   test_count: number;
 }
 interface PhraseRow {
@@ -137,7 +145,7 @@ function fromSnapshot(
   return {
     episode: {
       num: e.num,
-      ebook: e.ebook,
+      materials: e.materials,
       sceneVideo: e.sceneVideo,
       sceneYoutube: e.sceneYoutube ?? null,
       testCount: e.testCount ?? 0,
@@ -168,8 +176,8 @@ function fromD1(
   return {
     episode: {
       num: row.num,
-      // need() reads testDone[ep.ebook] for Take the Test (the episode test lives on its e-book row).
-      ebook: row.ebook_num ?? 0,
+      // need() reads testDone[ep.materials] for Take the Test (the episode test lives on its materials row).
+      materials: row.materials_num ?? 0,
       sceneVideo: row.scene_media,
       sceneYoutube: row.scene_youtube ?? null,
       testCount: row.test_count,
@@ -191,64 +199,60 @@ export async function loadEpisodeContext(d: LearningDeps, ep: number): Promise<E
   const { db, userId } = d;
   const src = await contentSource(d);
   const snapshot = src.kind === 'snapshot' ? snapshotFile(() => src.content.episode(ep)) : null;
-  const [eps, phraseRows, itemRows, progress, oks, ebooks, scores, answers, earlierD1, doneRows, tests] = await batch(
-    db,
-    [
-      q<EpisodeRow>(
-        db,
-        `SELECT e.num, e.status, e.ebook_num, e.scene_media, e.scene_youtube,
-         (SELECT COUNT(*) FROM ebook_test_questions t JOIN ebooks b ON b.num = t.ebook_num
-           WHERE t.ebook_num = e.ebook_num AND b.test_enabled != 0) AS test_count
+  const [eps, phraseRows, itemRows, progress, oks, scores, answers, earlierD1, doneRows, tests] = await batch(db, [
+    q<EpisodeRow>(
+      db,
+      `SELECT e.num, e.status, e.materials_num, e.scene_media, e.scene_youtube,
+         (SELECT COUNT(*) FROM episode_test_questions t JOIN episode_materials b ON b.num = t.materials_num
+           WHERE t.materials_num = e.materials_num AND b.test_enabled != 0) AS test_count
        FROM episodes e WHERE e.num = ?`,
-        ep,
-      ),
-      q<PhraseRow>(db, 'SELECT id, demo_result FROM mic_phrases WHERE episode_num = ? ORDER BY sort, id', ep),
-      q<ItemRow>(
-        db,
-        `SELECT i.id, i.exercise_id, i.opts, i.answer_idx, i.fix FROM exercise_items i
+      ep,
+    ),
+    q<PhraseRow>(db, 'SELECT id, demo_result FROM mic_phrases WHERE episode_num = ? ORDER BY sort, id', ep),
+    q<ItemRow>(
+      db,
+      `SELECT i.id, i.exercise_id, i.opts, i.answer_idx, i.fix FROM exercise_items i
          JOIN exercises x ON x.id = i.exercise_id
          WHERE x.episode_num = ? ORDER BY x.sort, x.id, i.sort, i.id`,
-        ep,
-      ),
-      q<ProgressRow>(
-        db,
-        'SELECT furthest_step, done_at FROM episode_progress WHERE user_id = ? AND episode_num = ?',
-        userId,
-        ep,
-      ),
-      q<{ step: number }>(db, 'SELECT step FROM step_completions WHERE user_id = ? AND episode_num = ?', userId, ep),
-      q<{ ebook_num: number }>(db, 'SELECT ebook_num FROM user_ebooks WHERE user_id = ?', userId),
-      q<{ phrase_id: string; last_score: number }>(
-        db,
-        `SELECT s.phrase_id, s.last_score FROM mic_scores s JOIN mic_phrases p ON p.id = s.phrase_id
+      ep,
+    ),
+    q<ProgressRow>(
+      db,
+      'SELECT furthest_step, done_at FROM episode_progress WHERE user_id = ? AND episode_num = ?',
+      userId,
+      ep,
+    ),
+    q<{ step: number }>(db, 'SELECT step FROM step_completions WHERE user_id = ? AND episode_num = ?', userId, ep),
+    q<{ phrase_id: string; last_score: number }>(
+      db,
+      `SELECT s.phrase_id, s.last_score FROM mic_scores s JOIN mic_phrases p ON p.id = s.phrase_id
          WHERE s.user_id = ? AND p.episode_num = ?`,
-        userId,
-        ep,
-      ),
-      q<{ item_id: string; choice_idx: number }>(
-        db,
-        `SELECT a.item_id, a.choice_idx FROM exercise_answers a
+      userId,
+      ep,
+    ),
+    q<{ item_id: string; choice_idx: number }>(
+      db,
+      `SELECT a.item_id, a.choice_idx FROM exercise_answers a
          JOIN exercise_items i ON i.id = a.item_id JOIN exercises x ON x.id = i.exercise_id
          WHERE a.user_id = ? AND x.episode_num = ?`,
-        userId,
-        ep,
-      ),
-      q<{ num: number }>(db, "SELECT num FROM episodes WHERE status = 'published' AND num < ? ORDER BY num", ep),
-      q<{ episode_num: number }>(
-        db,
-        'SELECT episode_num FROM episode_progress WHERE user_id = ? AND done_at IS NOT NULL AND episode_num <= ?',
-        userId,
-        ep,
-      ),
-      // Take the Test: a submitted result of the episode's test (redo in progress = submitted_at 0).
-      q<{ ebook_num: number }>(
-        db,
-        'SELECT r.ebook_num FROM ebook_test_results r JOIN episodes e ON e.ebook_num = r.ebook_num WHERE r.user_id = ? AND e.num = ? AND r.submitted_at > 0',
-        userId,
-        ep,
-      ),
-    ] as const,
-  );
+      userId,
+      ep,
+    ),
+    q<{ num: number }>(db, "SELECT num FROM episodes WHERE status = 'published' AND num < ? ORDER BY num", ep),
+    q<{ episode_num: number }>(
+      db,
+      'SELECT episode_num FROM episode_progress WHERE user_id = ? AND done_at IS NOT NULL AND episode_num <= ?',
+      userId,
+      ep,
+    ),
+    // Take the Test: a submitted result of the episode's test (redo in progress = submitted_at 0).
+    q<{ materials_num: number }>(
+      db,
+      'SELECT r.materials_num FROM episode_test_results r JOIN episodes e ON e.materials_num = r.materials_num WHERE r.user_id = ? AND e.num = ? AND r.submitted_at > 0',
+      userId,
+      ep,
+    ),
+  ] as const);
 
   let content: Pick<EpisodeContext, 'episode' | 'items' | 'phrases'>;
   let earlier: number[];
@@ -278,36 +282,34 @@ export async function loadEpisodeContext(d: LearningDeps, ep: number): Promise<E
     state: {
       prog: { [key]: reach.prog },
       epsDone: reach.done ? { [key]: true } : {},
-      ebooks: Object.fromEntries(ebooks.map((e) => [String(e.ebook_num), true])),
       stepOk: Object.fromEntries(oks.map((o) => [stepKey(ep, o.step), true])),
       scores: Object.fromEntries(scores.map((s) => [s.phrase_id, s.last_score])),
       exAns: Object.fromEntries(answers.map((a) => [a.item_id, a.choice_idx])),
-      testDone: Object.fromEntries(tests.map((t) => [String(t.ebook_num), true])),
+      testDone: Object.fromEntries(tests.map((t) => [String(t.materials_num), true])),
       settings: { free },
     },
   };
 }
 
-// ---------- e-book ----------
+// ---------- episode materials ----------
 
 /**
- * An e-book is open to users when a published episode belongs to it (its download unlocks that
- * episode's step 3). Test endpoints additionally need its published file in snapshot mode.
+ * A materials row is open to users when a published episode belongs to it. Test endpoints additionally need its published file in snapshot mode.
  */
-export async function ebookOpen(
+export async function materialsOpen(
   d: LearningDeps,
   n: number,
-): Promise<{ open: boolean; snapshot: Ebook | null; source: ContentSource['kind']; episodes: number[] }> {
+): Promise<{ open: boolean; snapshot: Materials | null; source: ContentSource['kind']; episodes: number[] }> {
   const src = await contentSource(d);
   if (src.kind === 'snapshot') {
-    const episodes = src.catalog.episodes.filter((e) => isPublished(e.status) && e.ebook === n).map((e) => e.num);
+    const episodes = src.catalog.episodes.filter((e) => isPublished(e.status) && e.materials === n).map((e) => e.num);
     const open = episodes.length > 0;
-    const file = open ? await snapshotFile(() => src.content.ebook(n)) : null;
+    const file = open ? await snapshotFile(() => src.content.materials(n)) : null;
     return { open, snapshot: file, source: 'snapshot', episodes };
   }
   const rows = await all<{ num: number }>(
     d.db,
-    "SELECT num FROM episodes WHERE ebook_num = ? AND status = 'published' ORDER BY num",
+    "SELECT num FROM episodes WHERE materials_num = ? AND status = 'published' ORDER BY num",
     n,
   );
   return { open: rows.length > 0, snapshot: null, source: 'd1', episodes: rows.map((r) => r.num) };

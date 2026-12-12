@@ -41,44 +41,14 @@ export interface Extracted {
   GRADES: [string, string, number][];
   EXTRAS_EB: { name: string; pt: string; desc: string; meta: string; go: string }[];
   SHELVES: [string, string][];
-  /** E-book subtitles from the Trilha chapter headers ("E-book 1 · Nice to Meet You"). */
-  ebookTitles: Record<number, string>;
   /** Season 1 blurb on the Trilha card. */
   seasonSynopsis: string;
-  /** "Na próxima" card on the e-book 1 page. */
-  ebookTeaser: { title: string; sub: string };
   /** Take a Look stills (player.js STEP[4]): per-episode overrides and the default. */
   sceneImages: { default: string; episodes: Record<number, string> };
   /** Every literal 'assets/...' path the screens, UI and core scripts hardcode. */
   hardcodedAssets: string[];
   /** Directory the avatar module builds user-<n>.webp / as-<k>-*.webp paths from. */
   avatarDir: string;
-}
-
-/** Trilha: `e === 1 ? ' · Nice to Meet You' : e === 2 ? ' · Sunday Lunch' : …` */
-function ebookTitles(): Record<number, string> {
-  const rel = 'js/screens/curso.js';
-  const out: Record<number, string> = {};
-  simple(ast(rel), {
-    ConditionalExpression(node: Any) {
-      const t = node.test;
-      if (
-        t?.type === 'BinaryExpression' &&
-        t.operator === '===' &&
-        t.left?.type === 'Identifier' &&
-        t.left.name === 'e' &&
-        t.right?.type === 'Literal' &&
-        typeof t.right.value === 'number' &&
-        node.consequent?.type === 'Literal' &&
-        typeof node.consequent.value === 'string' &&
-        node.consequent.value.startsWith(' · ')
-      ) {
-        out[t.right.value] = node.consequent.value.slice(3).trim();
-      }
-    },
-  });
-  if (!out[1]) throw new Error(`e-book chapter titles not found in ${rel}`);
-  return out;
 }
 
 /** player.js STEP[4]: `const scene = Ep.num === 2 ? 'assets/…/cafe-counter.webp' : 'assets/…/home.webp'`. */
@@ -130,8 +100,6 @@ export function extract(): Extracted {
   const curso = 'js/screens/curso.js';
   const trilhaCard = stringLiterals(curso).find((s) => s.includes('Ver as 8 temporadas'));
   if (!trilhaCard) throw new Error(`season card not found in ${curso}`);
-  const teaserCard = stringLiterals(curso).find((s) => s.includes('Na próxima'));
-  if (!teaserCard) throw new Error(`"Na próxima" card not found in ${curso}`);
 
   const avatarDir = extractConst('js/ui/avatar2d.js', 'DIR');
   if (typeof avatarDir !== 'string' || !avatarDir.startsWith('assets/')) throw new Error('avatar2d DIR changed');
@@ -147,12 +115,7 @@ export function extract(): Extracted {
     GRADES: extractConst('js/core/review.js', 'GRADES', { MIN: 6e4, DAY: 864e5 }),
     EXTRAS_EB: extractConst(curso, 'EXTRAS_EB'),
     SHELVES: extractConst('js/screens/extra.js', 'SHELVES'),
-    ebookTitles: ebookTitles(),
     seasonSynopsis: htmlBetween(trilhaCard, /<p class="p">([^<]+)<\/p>/, curso, 'season synopsis'),
-    ebookTeaser: {
-      title: htmlBetween(teaserCard, /<div class="h3">([^<]+)<\/div>/, curso, 'teaser title'),
-      sub: htmlBetween(teaserCard, /<p class="p">([^<]+)<\/p>/, curso, 'teaser sub'),
-    },
     sceneImages: sceneImages(),
     hardcodedAssets: hardcodedAssets(),
     avatarDir,

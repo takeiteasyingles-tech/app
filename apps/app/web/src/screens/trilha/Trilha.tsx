@@ -69,7 +69,7 @@ function EpisodeNode({
       : n < cur.num
         ? 'Em produção'
         : 'A seguir';
-  // Locked: a small hollow stop on the line (the chapter label carries the e-book's one lock) and a
+  // Locked: a small hollow stop on the line (the chapter label carries its one lock) and a
   // compact unfilled row; less faded than tie.css's .55.
   const body = (
     <>
@@ -126,7 +126,7 @@ function Materials({ ep, c, open, done }: { ep: EpisodeIndexEntry; c: Catalog; o
   const extra = c.extras.find((x) => x.id === ep.extra);
   // PROD (spec 05 "Take Some Extras at the end of every episode"): the episode's extras, opened from
   // its end screen once it is done; before that, what finishing it unlocks.
-  const offered = ep.extras.filter((x) => x !== 'real');
+  const offered = ep.extras;
   return (
     <div class="stack" style={{ '--gap': '8px', padding: '0 12px 16px 44px' }}>
       <span class="xs">Jornada de {c.steps.length || STEP_COUNT} etapas · materiais do episódio</span>

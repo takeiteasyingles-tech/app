@@ -12,18 +12,32 @@ const TZ = 'America/Sao_Paulo';
 
 async function seedCourse(): Promise<void> {
   await ins('seasons', { n: 1, title: 'Arrival', synopsis: null });
-  await ins('ebooks', { num: 1, title: 'Nice to Meet You', pass_score: 14, updated_at: NOW });
-  await ins('ebooks', { num: 2, title: 'Not yet', pass_score: 14, updated_at: NOW });
+  await ins('episode_materials', { num: 1, pass_score: 14, updated_at: NOW });
+  await ins('episode_materials', { num: 2, pass_score: 14, updated_at: NOW });
   await ins('episodes', {
     num: 1,
     title: 'Good Morning',
     season_n: 1,
     status: 'published',
-    ebook_num: 1,
+    materials_num: 1,
     updated_at: NOW,
   });
-  await ins('episodes', { num: 2, title: 'Family', season_n: 1, status: 'published', ebook_num: 1, updated_at: NOW });
-  await ins('episodes', { num: 3, title: 'Draft one', season_n: 1, status: 'draft', ebook_num: 2, updated_at: NOW });
+  await ins('episodes', {
+    num: 2,
+    title: 'Family',
+    season_n: 1,
+    status: 'published',
+    materials_num: 1,
+    updated_at: NOW,
+  });
+  await ins('episodes', {
+    num: 3,
+    title: 'Draft one',
+    season_n: 1,
+    status: 'draft',
+    materials_num: 2,
+    updated_at: NOW,
+  });
 }
 
 async function rate(userId: string, ep: number, stars: number, comment: string | null, at: number) {
@@ -211,7 +225,7 @@ describe('learning statistics', () => {
     const u = await learner({ name: 'Ana' });
     await progress(u.id, 1, 10, true);
     await progress(u.id, 2, 4, false);
-    await ins('ebook_test_results', { user_id: u.id, ebook_num: 1, score: 15, passed: 1, submitted_at: NOW });
+    await ins('episode_test_results', { user_id: u.id, materials_num: 1, score: 15, passed: 1, submitted_at: NOW });
     await ins('season_test_results', {
       user_id: u.id,
       season_n: 1,
@@ -260,7 +274,7 @@ describe('learning statistics', () => {
       { num: 1, title: 'Good Morning', seasonN: 1, furthestStep: 10, done: true, doneAt: NOW, updatedAt: NOW },
       { num: 2, title: 'Family', seasonN: 1, furthestStep: 4, done: false, doneAt: null, updatedAt: NOW },
     ]);
-    expect(s.ebookTests).toEqual([{ ebookNum: 1, score: 15, passScore: 14, passed: true, submittedAt: NOW }]);
+    expect(s.episodeTests).toEqual([{ materialsNum: 1, score: 15, passScore: 14, passed: true, submittedAt: NOW }]);
     expect(s.seasonTests[0]).toMatchObject({ seasonN: 1, scorePct: 90, attempts: 2, passed: true });
     expect(s.certificates).toEqual([
       { id: 'cert-1', code: 'TIE-ABCD-EFGH', seasonN: 1, scorePct: 90, issuedAt: NOW, revokedAt: null },
@@ -303,9 +317,9 @@ describe('learning statistics', () => {
     await rate(a.id, 1, 5, null, NOW);
     await rate(b.id, 1, 1, null, NOW);
     await rate(editor.id, 1, 1, null, NOW); // staff: left out
-    await ins('ebook_test_results', { user_id: a.id, ebook_num: 1, score: 15, passed: 1, submitted_at: NOW });
-    await ins('ebook_test_results', { user_id: b.id, ebook_num: 1, score: 9, passed: 0, submitted_at: NOW });
-    await ins('ebook_test_results', { user_id: c.id, ebook_num: 1, score: 0, passed: 0, submitted_at: 0 }); // redo
+    await ins('episode_test_results', { user_id: a.id, materials_num: 1, score: 15, passed: 1, submitted_at: NOW });
+    await ins('episode_test_results', { user_id: b.id, materials_num: 1, score: 9, passed: 0, submitted_at: NOW });
+    await ins('episode_test_results', { user_id: c.id, materials_num: 1, score: 0, passed: 0, submitted_at: 0 }); // redo
     const result = (userId: string, passedAt: number | null, attempts: number) =>
       ins('season_test_results', {
         user_id: userId,
@@ -354,8 +368,8 @@ describe('learning statistics', () => {
         nps: null,
       },
     ]);
-    // E-book 2 has no published episode yet.
-    expect(s.ebookTests).toEqual([{ ebookNum: 1, takers: 2, passed: 1, passPct: 50 }]);
+    // Row 2 has no published episode yet.
+    expect(s.episodeTests).toEqual([{ materialsNum: 1, takers: 2, passed: 1, passPct: 50 }]);
     expect(s.seasonTests).toEqual([
       { seasonN: 1, published: false, takers: 2, passed: 1, passPct: 50, avgAttempts: 1.5, certificates: 0 },
     ]);

@@ -11,8 +11,8 @@ import { IsoDate, TimeHHMM, Timestamp } from './contracts/common';
 //   v6                          v7
 //   scores['ep-micIdx']     →   scores[phraseId]          ('e1-mic-0')
 //   exAns['ep-ex-item']     →   exAns[itemId]             ('e1-ex0-i3')
-//   testAns[n]              →   testAns[ebook][questionId] ('eb1-t14')
-//   testDone, testScore     →   testDone[ebook], testScore[ebook]
+//   testAns[n]              →   testAns[materials][questionId] ('eb1-t14')
+//   testDone, testScore     →   testDone[materials], testScore[materials]
 //   deck[i]                 →   deck[i] with id (srs_cards.id)
 //   maggie.secLeft          →   from the plan quota; maggie.limitSec added
 //   draft.pass              →   removed (never persisted client-side)
@@ -236,7 +236,7 @@ export const SeasonTestState = z.object({
   scorePct: z.int().min(0).max(100),
   passed: z.boolean(),
   attempts: z.int().min(0),
-  /** 0 while a redo is in progress (as testDone for e-books). */
+  /** 0 while a redo is in progress (as testDone for episode tests). */
   submittedAt: Timestamp,
 });
 export type SeasonTestState = z.infer<typeof SeasonTestState>;
@@ -261,7 +261,6 @@ export const TieState = z.object({
   draft: Draft,
   /** Furthest step reached per episode. */
   prog: z.record(z.string(), z.int().min(1).max(10)),
-  ebooks: z.record(z.string(), z.boolean()),
   epsDone: z.record(z.string(), z.boolean()),
   /** Key `${ep}-${step}` (stepKey). */
   stepOk: z.record(z.string(), z.boolean()),
@@ -336,7 +335,6 @@ export function freshState(now: number = Date.now()): TieState {
     onbStep: 1,
     draft: freshDraft(),
     prog: {},
-    ebooks: {},
     epsDone: {},
     stepOk: {},
     scores: {},
@@ -367,7 +365,6 @@ export function freshState(now: number = Date.now()): TieState {
  */
 export const PROGRESS_KEYS = [
   'prog',
-  'ebooks',
   'epsDone',
   'stepOk',
   'scores',

@@ -17,9 +17,9 @@ import type { ScreenProps } from './registry';
 export function fileLabel(f: string): string {
   if (f === 'catalog.json') return 'Catálogo';
   if (f === 'manifest.json') return 'Manifesto';
-  const m = /^(ep|ebook|extra)\/(.+)\.json$/.exec(f);
+  const m = /^(ep|materials|extra)\/(.+)\.json$/.exec(f);
   if (!m) return f;
-  return `${m[1] === 'ep' ? 'Episódio' : m[1] === 'ebook' ? 'Teste e Extras' : 'Extra'} ${m[2]}`;
+  return `${m[1] === 'ep' ? 'Episódio' : m[1] === 'materials' ? 'Teste e Extras' : 'Extra'} ${m[2]}`;
 }
 
 const short = (v: string) => v.slice(0, 10);
@@ -77,7 +77,7 @@ function PreviewCard({ onPublished }: { onPublished: () => void }) {
           <div class="row wrapx" style={{ '--gap': '8px' }}>
             <Pill label={`Versão ${short(p.version)}`} tone="navy" />
             <Pill label={plural(p.manifest.files.episodes.length, 'episódio', 'episódios')} />
-            <Pill label={plural(p.manifest.files.ebooks.length, 'teste/Extras', 'testes/Extras')} />
+            <Pill label={plural(p.manifest.files.materials.length, 'teste/Extras', 'testes/Extras')} />
             <Pill label={plural(p.manifest.files.extras.length, 'Extra', 'Extras')} />
           </div>
           {p.errors.length ? (
@@ -119,12 +119,7 @@ function PreviewCard({ onPublished }: { onPublished: () => void }) {
           )}
           {!blocked && p.changed.length ? (
             <div class="stack" style={{ '--gap': '10px' }}>
-              <Field
-                id="pub-notes"
-                label="Notas da versão"
-                opt
-                hint="Ex.: “Episódio 3 publicado; correções no teste”."
-              >
+              <Field id="pub-notes" label="Notas da versão" opt hint="Ex.: “Episódio 3 publicado; correções no teste”.">
                 <Area id="pub-notes" value={notes} onValue={setNotes} rows={2} maxLength={500} />
               </Field>
               <div>
@@ -185,7 +180,7 @@ function History({ tick }: { tick: number }) {
               cell: (r) =>
                 [
                   plural(r.manifest.files.episodes.length, 'episódio', 'episódios'),
-                  plural(r.manifest.files.ebooks.length, 'teste/Extras', 'testes/Extras'),
+                  plural(r.manifest.files.materials.length, 'teste/Extras', 'testes/Extras'),
                   plural(r.manifest.files.extras.length, 'Extra', 'Extras'),
                 ].join(' · '),
               desktopOnly: true,

@@ -4,12 +4,12 @@ import { EpisodeStatus } from '../content/schema';
 import {
   BLOB_KEYS,
   BlobRow,
-  EbookEdit,
-  EbookRow,
   EpisodeEdit,
   EpisodeRow,
   ExerciseItemRow,
   ExerciseRow,
+  MaterialsEdit,
+  MaterialsRow,
   MicPhraseRow,
   OptionListItemInput,
   OptionListRow,
@@ -116,13 +116,13 @@ export const adminMcpApi = {
 
 const SeasonN = z.int().positive();
 const EpisodeNum = z.int().positive();
-const EbookNum = z.int().positive();
+const MaterialsNum = z.int().positive();
 
 /** Episode keys an agent may ask for in get_episode (num, title and updatedAt always come). */
 export const EPISODE_SECTIONS = [
   'seasonN',
   'status',
-  'ebookNum',
+  'materialsNum',
   'synopsis',
   'introMedia',
   'songMedia',
@@ -151,7 +151,7 @@ export const EpisodeSection = z.enum(EPISODE_SECTIONS);
  * be valid (same checks as PUT /admin-api/content/episodes/:id).
  */
 export const AgentEpisodePatch = EpisodeEdit.update.omit({ num: true, status: true });
-export const AgentEbookPatch = EbookEdit.update.omit({ num: true });
+export const AgentMaterialsPatch = MaterialsEdit.update.omit({ num: true });
 export const AgentSeasonPatch = SeasonEdit.update.omit({ n: true });
 
 /** Optimistic concurrency: refuse the write (isError, conflict) when the row changed since this read. */
@@ -164,7 +164,7 @@ export const CONTENT_ENTITIES = [
   'mic-phrases',
   'exercises',
   'items',
-  'ebooks',
+  'materials',
   'test-questions',
   'extras',
   'albums',
@@ -174,7 +174,7 @@ export const CONTENT_ENTITIES = [
 ] as const;
 export const ContentEntity = z.enum(CONTENT_ENTITIES);
 export type ContentEntity = z.infer<typeof ContentEntity>;
-/** A row id: a number for seasons, episodes and ebooks, a text id otherwise. */
+/** A row id: a number for seasons, episodes and materials, a text id otherwise. */
 const ContentId = z.union([z.int().positive(), z.string().min(1).max(120)]);
 /** A content row in API shape; the server validates it with the entity's own strict schema. */
 const ContentItem = z.record(z.string(), z.unknown());
@@ -186,7 +186,7 @@ export const McpEpisodeSummary = EpisodeRow.pick({
   title: true,
   seasonN: true,
   status: true,
-  ebookNum: true,
+  materialsNum: true,
   updatedAt: true,
 });
 
@@ -237,7 +237,8 @@ export const MCP_TOOLS = {
   }),
   list_episodes: tool({
     title: 'List episodes',
-    description: 'Lists episodes (number, title, season, status, e-book), optionally filtered by season or status.',
+    description:
+      'Lists episodes (number, title, season, status, materialsNum), optionally filtered by season or status.',
     scope: 'content.read',
     readOnly: true,
     input: z.strictObject({ seasonN: SeasonN.optional(), status: EpisodeStatus.optional() }),
@@ -282,34 +283,38 @@ export const MCP_TOOLS = {
       assistants: z.array(z.object({ key: z.string(), name: z.string() })),
     }),
   }),
-  list_ebooks: tool({
-    title: 'List e-books',
-    description: 'Lists every e-book (number, title, episodes label, pass score).',
+  list_materials: tool({
+    title: 'List episode materials',
+    description:
+      'Lists the materials rows: the Take the Test settings and the Take Some Extras of each episode (number, episodes that use it, test on/off, pass score, extras shown).',
     scope: 'content.read',
     readOnly: true,
     input: z.strictObject({}),
     output: z.object({
       items: z.array(
-        EbookRow.pick({ num: true, title: true, epsLabel: true, scope: true, passScore: true, updatedAt: true }),
+        MaterialsRow.pick({ num: true, testEnabled: true, passScore: true, extrasOn: true, updatedAt: true }).extend({
+          episodes: z.array(z.int().positive()),
+        }),
       ),
     }),
   }),
-  get_ebook: tool({
-    title: 'Get e-book',
-    description: 'Returns one e-book; `includeTest` adds its test questions.',
+  get_materials: tool({
+    title: 'Get episode materials',
+    description:
+      'Returns one materials row (get_episode → materialsNum): the Take Some Extras content and the test settings; `includeTest` adds the Take the Test questions.',
     scope: 'content.read',
     readOnly: true,
-    input: z.strictObject({ num: EbookNum, includeTest: z.boolean().optional() }),
-    output: z.object({ item: EbookRow, test: z.array(TestQuestionRow).optional() }),
+    input: z.strictObject({ num: MaterialsNum, includeTest: z.boolean().optional() }),
+    output: z.object({ item: MaterialsRow, test: z.array(TestQuestionRow).optional() }),
   }),
-  update_ebook: tool({
-    title: 'Update e-book',
+  update_materials: tool({
+    title: 'Update episode materials',
     description:
-      'Replaces whole sections of an e-book (five, real, lead, chat, extrasCards, extrasOn, title…); omitted sections stay. Every episode has its own e-book row (get_episode → ebookNum) holding its Take Some Extras (shown at the end of that episode) and its Take the Test questions, so editing one episode never changes another. extrasOn lists which extras show: "five", "lead", "real", "out" (Take Five, Take the Lead, Take it for Real, Take It Out). Learners see it once it is published: publish_release, or the next save of anyone in the admin.',
+      'Replaces whole sections of a materials row (five, lead, chat, extrasCards, extrasOn, testEnabled, passScore…); omitted sections stay. Every episode has its own row (get_episode → materialsNum) holding its Take Some Extras (shown at the end of that episode) and its Take the Test settings, so editing one episode never changes another. extrasOn lists which extras show: "five", "lead", "out" (Take Five, Take the Lead, Take It Out). Learners see it once it is published: publish_release, or the next save of anyone in the admin.',
     scope: 'content.edit',
     readOnly: false,
-    input: z.strictObject({ num: EbookNum, patch: AgentEbookPatch, expectedUpdatedAt: ExpectedUpdatedAt }),
-    output: z.object({ item: EbookRow }),
+    input: z.strictObject({ num: MaterialsNum, patch: AgentMaterialsPatch, expectedUpdatedAt: ExpectedUpdatedAt }),
+    output: z.object({ item: MaterialsRow }),
   }),
   list_season_test_questions: tool({
     title: 'List season test questions',
@@ -355,7 +360,7 @@ export const MCP_TOOLS = {
   describe_content: tool({
     title: 'Describe content entity',
     description:
-      'Explains one content entity before you create or edit it: its id key, its parent (e.g. exercises belong to an episode, items to an exercise), the JSON Schema of a full item and an example read from the database. Entities: seasons, episodes, mic-phrases, exercises, items (exercise items), ebooks, test-questions (e-book test), extras, albums, tracks, assistants, missions.',
+      'Explains one content entity before you create or edit it: its id key, its parent (e.g. exercises belong to an episode, items to an exercise), the JSON Schema of a full item and an example read from the database. Entities: seasons, episodes, mic-phrases, exercises, items (exercise items), materials (the Take the Test settings and Take Some Extras of an episode), test-questions (the episode test), extras, albums, tracks, assistants, missions.',
     scope: 'content.read',
     readOnly: true,
     input: z.strictObject({ entity: ContentEntity }),
@@ -372,7 +377,7 @@ export const MCP_TOOLS = {
   list_content: tool({
     title: 'List content',
     description:
-      'Lists every row of a content entity, or only the children of `parent` (an episode number for mic-phrases/exercises, an exercise id for items, an e-book number for test-questions, an album id for tracks).',
+      'Lists every row of a content entity, or only the children of `parent` (an episode number for mic-phrases/exercises, an exercise id for items, a materials number for test-questions, an album id for tracks).',
     scope: 'content.read',
     readOnly: true,
     input: z.strictObject({ entity: ContentEntity, parent: ContentId.optional() }),
@@ -380,7 +385,7 @@ export const MCP_TOOLS = {
   }),
   get_content: tool({
     title: 'Get content',
-    description: 'Returns one row of a content entity by its id (number for seasons, episodes and ebooks).',
+    description: 'Returns one row of a content entity by its id (number for seasons, episodes and materials).',
     scope: 'content.read',
     readOnly: true,
     input: z.strictObject({ entity: ContentEntity, id: ContentId }),
@@ -389,7 +394,7 @@ export const MCP_TOOLS = {
   create_content: tool({
     title: 'Create content',
     description:
-      'Creates a row of any content entity (a season, an episode, an exercise and its items, a Mic phrase, an e-book test question, an extra…). `item` must be a FULL valid item: call describe_content first for its schema. A new episode also gets its own e-book and extra drafts. Creating something already "published" needs the content.publish scope.',
+      'Creates a row of any content entity (a season, an episode, an exercise and its items, a Mic phrase, an episode test question, an extra…). `item` must be a FULL valid item: call describe_content first for its schema. A new episode also gets its own materials and extra drafts. Creating something already "published" needs the content.publish scope.',
     scope: 'content.edit',
     readOnly: false,
     input: z.strictObject({ entity: ContentEntity, item: ContentItem }),
@@ -424,7 +429,7 @@ export const MCP_TOOLS = {
   list_blobs: tool({
     title: 'List content blobs',
     description:
-      'Returns the JSON blobs that configure the app (focus cards, Mic modes/openers/follow-ups/pronunciation/help, Extras shelves, SRS grades, e-book teasers, scene and UI images, onboarding meta).',
+      'Returns the JSON blobs that configure the app (focus cards, Mic modes/openers/follow-ups/pronunciation/help, Extras shelves, SRS grades, scene and UI images, onboarding meta).',
     scope: 'content.read',
     readOnly: true,
     input: z.strictObject({ key: BlobKey.optional() }),

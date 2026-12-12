@@ -11,13 +11,14 @@ import {
   CONTENT_FILES,
   ContentFileParams,
   type ContentManifest,
-  type Ebook,
   type Episode,
   type Extra,
+  type Materials,
   PLAN_FEATURES,
   SETTINGS,
 } from '@tie/shared';
 import { contentKey, MANIFEST_FILE } from '@tie/shared/content/compile';
+import { legacyContentFile, upgradeContentFile, upgradeManifest } from '@tie/shared/legacy';
 import {
   type AppEnv,
   type ContentService,
@@ -46,37 +47,15 @@ const CACHE_ORIGIN = 'https://tie-content.internal';
 /** Re-issue tie_m when it is missing, foreign or has less than this left (it lives 12h). */
 const MEDIA_REFRESH_MS = 6 * HOUR;
 
-/** Older immutable releases can still be requested by hash. Remove retired reading material there too. */
-function withoutCourseMaterials(file: string, source: string): string {
-  if (file !== 'catalog.json' && !file.startsWith('ep/') && !file.startsWith('ebook/')) return source;
-  const value = JSON.parse(source) as Record<string, unknown>;
-  if (file === 'catalog.json') {
-    delete value.ebooks;
-    if (Array.isArray(value.episodes)) {
-      for (const episode of value.episodes as Record<string, unknown>[]) {
-        if (Array.isArray(episode.extras)) episode.extras = episode.extras.filter((part) => part !== 'real');
-      }
-    }
-  } else if (file.startsWith('ep/')) {
-    delete value.ebookEps;
-    delete value.ebookTitle;
-    delete value.scope;
-  } else {
-    for (const field of ['title', 'epsLabel', 'scope', 'real', 'pdf', 'teaser']) delete value[field];
-    if (Array.isArray(value.extrasOn)) value.extrasOn = value.extrasOn.filter((part) => part !== 'real');
-    if (Array.isArray(value.extrasCards)) {
-      value.extrasCards = (value.extrasCards as { go?: string }[]).filter((card) => !card.go?.endsWith('/real'));
-    }
-  }
-  return JSON.stringify(value);
-}
-
 // ---------- Readers (shared by the routes and ContentService) ----------
 
 interface CurrentRow {
   version: string;
   manifest: string | null;
 }
+
+/** Manifest text in the current shape (releases published before migration 0025 differ). */
+const manifestText = (text: string): string => JSON.stringify(upgradeManifest(JSON.parse(text)));
 
 /** Current version + manifest text, or null before the first publish. */
 export async function readCurrent(
@@ -89,10 +68,10 @@ export async function readCurrent(
     SETTINGS.contentCurrent,
   );
   if (!row?.version) return null;
-  if (row.manifest) return { version: row.version, manifest: row.manifest };
+  if (row.manifest) return { version: row.version, manifest: manifestText(row.manifest) };
   // Release row missing (manual pointer): the manifest also lives next to the files.
   const obj = await env.MEDIA.get(contentKey(row.version, MANIFEST_FILE));
-  return obj ? { version: row.version, manifest: await obj.text() } : null;
+  return obj ? { version: row.version, manifest: manifestText(await obj.text()) } : null;
 }
 
 function cacheApi(): Cache | null {
@@ -103,10 +82,10 @@ function cacheApi(): Cache | null {
   }
 }
 
-/** Text of content/{ver}/{file}: Cache API first, then R2 (and fill the cache). null when absent. */
+/** Text of content/{ver}/{file} in the current shape: Cache API first, then R2 (and fill the cache). null when absent. */
 export async function readContentFile(env: Pick<Env, 'MEDIA'>, ver: string, file: string): Promise<string | null> {
   const cache = cacheApi();
-  const key = new Request(`${CACHE_ORIGIN}/${ver}/${file}`);
+  const key = new Request(`${CACHE_ORIGIN}/v2/${ver}/${file}`);
   if (cache) {
     try {
       const hit = await cache.match(key);
@@ -115,9 +94,10 @@ export async function readContentFile(env: Pick<Env, 'MEDIA'>, ver: string, file
       // Cache API unavailable here (e.g. workers.dev); R2 below.
     }
   }
-  const obj = await env.MEDIA.get(contentKey(ver, file));
+  const old = legacyContentFile(file);
+  const obj = (await env.MEDIA.get(contentKey(ver, file))) ?? (old ? await env.MEDIA.get(contentKey(ver, old)) : null);
   if (!obj) return null;
-  const text = await obj.text();
+  const text = upgradeContentFile(file, await obj.text());
   if (cache) {
     try {
       await cache.put(
@@ -151,7 +131,7 @@ routes.get(api.manifest.path, requireUser(), rateLimit('RL_API'), async (c) => {
   if (!cur) throw fail('content_unavailable');
   // Content media URLs in the snapshot need tie_m; keep it fresh for clients that start here.
   await refreshMediaCookie(c, s.userId);
-  const etag = `"m-${cur.version}"`;
+  const etag = `"m2-${cur.version}"`;
   const headers = { ETag: etag, 'Cache-Control': 'private, no-cache', Vary: 'Cookie' };
   if (etagMatches(c.req.header('If-None-Match'), etag)) return c.body(null, 304, headers);
   return c.body(cur.manifest, 200, { ...headers, 'Content-Type': JSON_TYPE });
@@ -160,9 +140,8 @@ routes.get(api.manifest.path, requireUser(), rateLimit('RL_API'), async (c) => {
 routes.get(api.file.path, requireUser(), rateLimit('RL_API'), vParam(ContentFileParams), async (c) => {
   const s = sessionOf(c);
   const { ver, file } = c.req.valid('param');
-  const source = await readContentFile(c.env, ver, file);
-  if (source === null) throw fail('not_found');
-  const text = withoutCourseMaterials(file, source);
+  const text = await readContentFile(c.env, ver, file);
+  if (text === null) throw fail('not_found');
   if (file.startsWith('extra/') && !hasFeature(s.plan?.features, PLAN_FEATURES.premiumExtras)) {
     let premium = false;
     try {
@@ -182,7 +161,7 @@ routes.get(api.file.path, requireUser(), rateLimit('RL_API'), vParam(ContentFile
     }
     if (premium) throw fail('plan_required');
   }
-  const etag = `"${ver}:${file}:reading-removed"`;
+  const etag = `"${ver}:${file}:v2"`;
   const headers = { ETag: etag, 'Cache-Control': 'private, no-cache' };
   if (etagMatches(c.req.header('If-None-Match'), etag)) return c.body(null, 304, headers);
   return c.body(text, 200, { ...headers, 'Content-Type': JSON_TYPE });
@@ -200,7 +179,7 @@ async function sharedParsedFile<T>(env: Pick<Env, 'MEDIA'>, ver: string, file: s
   if (parsed.has(k)) return parsed.get(k) as T;
   const text = await readContentFile(env, ver, file);
   if (text === null) return null;
-  const value = JSON.parse(withoutCourseMaterials(file, text)) as T;
+  const value = JSON.parse(text) as T;
   if (parsed.size >= PARSED_MAX) parsed.delete(parsed.keys().next().value as string);
   parsed.set(k, value);
   return value;
@@ -243,9 +222,9 @@ export function createContentService(env: Pick<Env, 'DB' | 'MEDIA'>): ContentSer
       const m = await need();
       return m.files.episodes.includes(num) ? parsedFile<Episode>(m.version, CONTENT_FILES.episode(num)) : null;
     },
-    async ebook(num) {
+    async materials(num) {
       const m = await need();
-      return m.files.ebooks.includes(num) ? parsedFile<Ebook>(m.version, CONTENT_FILES.ebook(num)) : null;
+      return m.files.materials.includes(num) ? parsedFile<Materials>(m.version, CONTENT_FILES.materials(num)) : null;
     },
     async extra(id) {
       const m = await need();

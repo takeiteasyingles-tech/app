@@ -1,4 +1,4 @@
-// The step bodies of the episode player (prototipo/js/screens/player.js STEP, without its e-book), with the
+// The step bodies of the episode player (prototipo/js/screens/player.js STEP, without its step 3), with the
 // prototype's exact markup, classes, inline styles and pt-BR copy so tie.css renders them the same.
 // Production order (STEP): In this episode, the song, Take a Look … Take Action, the sing-along, Take the Test.
 import { STEP } from '@tie/shared/constants';

@@ -49,7 +49,7 @@ export type ParamsOut<E> = E extends { readonly params: infer S extends z.ZodTyp
 /** Parsed JSON response, or ArrayBuffer for 'binary' endpoints. */
 export type ResOf<E> = E extends { readonly res: infer S extends z.ZodType } ? z.output<S> : ArrayBuffer;
 
-/** Fills `:name` / `:name{regex}` segments: buildPath('/api/ebooks/:n/download', {n: 1}). */
+/** Fills `:name` / `:name{regex}` segments: buildPath('/api/materials/:n/test/submit', {n: 1}). */
 export function buildPath(path: string, params: Readonly<Record<string, string | number>> = {}): string {
   return path.replace(/:([A-Za-z_][A-Za-z0-9_]*)(\{[^}]*\})?/g, (_m, name: string) => {
     const v = params[name];

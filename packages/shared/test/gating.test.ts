@@ -14,7 +14,7 @@ const protoNeed = core.run(declSource('js/screens/player.js', 'need'));
 
 /**
  * The prototype's step at each production position (spec 05 "Step order"): since migrations 0012-0013
- * the prototype's own order without its e-book step (3): production 1-2 = prototype 1-2, 3-9 = 4-10.
+ * the prototype's own order without its step 3: production 1-2 = prototype 1-2, 3-9 = 4-10.
  */
 const PROTO_STEP = [1, 2, 4, 5, 6, 7, 8, 9, 10] as const;
 /** Production copy of the intro's gate: the step is the Apresentação now. */
@@ -24,13 +24,11 @@ const prodMsg = (m: string): string => (m === 'Ouça a abertura até o fim' ? 'O
 function pair(rng: () => number, E: Any) {
   const n = E.num;
   const v6: Any = { ebooks: {}, epsDone: {}, prog: {}, stepOk: {}, scores: {}, exAns: {}, settings: { free: false } };
-  const v7: Any = { ebooks: {}, epsDone: {}, prog: {}, stepOk: {}, scores: {}, exAns: {}, settings: { free: false } };
-  const ebook = rng() < 0.5;
+  const v7: Any = { epsDone: {}, prog: {}, stepOk: {}, scores: {}, exAns: {}, settings: { free: false } };
   const done = rng() < 0.1;
   const prog = rng() < 0.6 ? 1 + Math.floor(rng() * STEP.LAST) : undefined;
   const free = rng() < 0.1;
   for (const s of [v6, v7]) {
-    if (ebook) s.ebooks[E.ebook] = true;
     if (done) s.epsDone[n] = true;
     if (prog) s.prog[n] = prog;
     s.settings.free = free;
@@ -99,14 +97,14 @@ describe('need() parity with player.js (index keys → stable ids)', () => {
 
   it('a scene without video never gates Take a Look', () => {
     const ep = { ...tsEpisode(T.data, 1), sceneVideo: null };
-    const s: Any = { ebooks: {}, epsDone: {}, prog: {}, stepOk: {}, scores: {}, exAns: {} };
+    const s: Any = { epsDone: {}, prog: {}, stepOk: {}, scores: {}, exAns: {} };
     expect(need(ep, s, STEP.LOOK)).toBe('');
     expect(need({ ...ep, sceneVideo: '/m/x.mp4' }, s, STEP.LOOK)).toBe('Assista à cena até o fim');
   });
 
   it('a YouTube scene gates Take a Look like an uploaded video (0020)', () => {
     const ep = { ...tsEpisode(T.data, 1), sceneVideo: null, sceneYoutube: 'dQw4w9WgXcQ' };
-    const s: Any = { ebooks: {}, epsDone: {}, prog: {}, stepOk: {}, scores: {}, exAns: {} };
+    const s: Any = { epsDone: {}, prog: {}, stepOk: {}, scores: {}, exAns: {} };
     expect(need(ep, s, STEP.LOOK)).toBe('Assista à cena até o fim');
     expect(need({ ...ep, sceneYoutube: null }, s, STEP.LOOK)).toBe('');
   });

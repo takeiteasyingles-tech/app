@@ -3,6 +3,7 @@
 
 import type { Role } from '@tie/shared/authz';
 import { type AuditEntry, adminOpsApi } from '@tie/shared/contracts/admin';
+import { upgradeAuditName } from '@tie/shared/legacy';
 import { useState } from 'preact/hooks';
 import { call } from '../api';
 import { AUDIT_FAMILIES, type AuditLine, auditIcon, auditLabel, groupRepeatedReads, targetText } from '../auditText';
@@ -32,7 +33,7 @@ function targetHref(e: AuditEntry): string | null {
       return `conteudo/assistentes/${e.targetId}`;
     case 'mic_mission':
       return `conteudo/missoes/${e.targetId}`;
-    case 'ebook':
+    case 'materials':
       return null;
     default:
       return null;
@@ -84,7 +85,7 @@ function DiffModal({
             e.targetType ? (
               <span class="stack" style={{ '--gap': '2px' }}>
                 <span>{target}</span>
-                <code class="xs ad-mono ad-break">{`${e.targetType} ${e.targetId ?? ''}`}</code>
+                <code class="xs ad-mono ad-break">{`${upgradeAuditName(e.targetType)} ${e.targetId ?? ''}`}</code>
               </span>
             ) : (
               '—'

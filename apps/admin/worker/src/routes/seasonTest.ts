@@ -183,7 +183,7 @@ async function readAdmin(
   };
 }
 
-/** epNum must be an episode of this season (ep_num has no FK, like ebook_test_questions). */
+/** epNum must be an episode of this season (ep_num has no FK, like episode_test_questions). */
 async function checkEpisode(db: D1Database, n: number, epNum: number | null, path = 'epNum'): Promise<void> {
   if (epNum == null) return;
   const ok = await one(db, 'SELECT 1 AS x FROM episodes WHERE num = ? AND season_n = ?', epNum, n);

@@ -73,8 +73,8 @@ const TABLE_LABEL: Record<string, string> = {
   mic_phrases: 'frases do Mic',
   exercises: 'exercícios',
   exercise_items: 'questões de exercício',
-  ebooks: 'testes e Extras',
-  ebook_test_questions: 'questões de teste',
+  episode_materials: 'testes e Extras',
+  episode_test_questions: 'questões de teste',
   extras: 'Extras',
   albums: 'álbuns',
   album_tracks: 'faixas',
@@ -297,9 +297,8 @@ function BackupList({
       body: (
         <div class="stack" style={{ '--gap': '10px' }}>
           <p class="sm">
-            Temporadas, episódios, exercícios, testes, Extras e o resto do curso voltam a ser como neste
-            backup, e vão direto para o app. Alunos, progresso e pontos não mudam. Antes, o painel guarda um backup do
-            conteúdo atual.
+            Temporadas, episódios, exercícios, testes, Extras e o resto do curso voltam a ser como neste backup, e vão
+            direto para o app. Alunos, progresso e pontos não mudam. Antes, o painel guarda um backup do conteúdo atual.
           </p>
           <RemoveNewSwitch opt={opt} />
         </div>

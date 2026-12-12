@@ -3,7 +3,7 @@
 // parents, references, media), the merge-and-revalidate update and the D1 error mapping. Both callers
 // share it so an agent's edit passes exactly the checks of a staff edit and writes the same audit
 // action. Who writes (the stamp's updated_by and the audit actor) comes from a Writer.
-import { ApiError, can, type Role } from '@tie/shared';
+import { ApiError, can, EPISODE_EXTRAS, type Role } from '@tie/shared';
 import { type AuditEntry, all, batch, batchRun, type Query, q } from '@tie/worker-core';
 import { ENTITIES, type Entity, fromRow, type Issue, type Item, mediaRefs, TEXT_ID_RE, toCol } from './entities';
 import { actor, auditStmt, type Ctx, isConstraint } from './http';
@@ -98,7 +98,7 @@ export async function checkItem(db: D1Database, e: Entity, item: Item): Promise<
   issues.push(...(e.check?.(item) ?? []));
   if (e.name === 'episodes') {
     for (const [key, col] of [
-      ['ebookNum', 'ebook_num'],
+      ['materialsNum', 'materials_num'],
       ['extraId', 'extra_id'],
     ] as const) {
       if (item[key] == null) continue;
@@ -119,7 +119,7 @@ export async function checkItem(db: D1Database, e: Entity, item: Item): Promise<
         });
     }
   }
-  if (e.name === 'ebooks') {
+  if (e.name === 'materials') {
     const required = item.testRequiredEpisodes as number[];
     if (new Set(required).size !== required.length)
       issues.push({ path: 'testRequiredEpisodes', code: 'duplicate', message: 'Não repita episódios na regra.' });
@@ -135,7 +135,7 @@ export async function checkItem(db: D1Database, e: Entity, item: Item): Promise<
         issues.push({ path: 'testRequiredEpisodes', code: 'unknown_ref', message: `O episódio ${num} não existe.` });
     }
     if (!required.length && item.testMinCompleted != null) {
-      const linked = await all(db, 'SELECT num FROM episodes WHERE ebook_num=?', pk as number);
+      const linked = await all(db, 'SELECT num FROM episodes WHERE materials_num=?', pk as number);
       if (Number(item.testMinCompleted) > Math.max(1, linked.length))
         issues.push({
           path: 'testMinCompleted',
@@ -216,11 +216,11 @@ export function stampCols(
 /**
  * POST semantics of every entity: `body` (already parsed by the entity's strict create schema) is
  * checked and inserted with its virtual state and the audit entry `content.<name>.create` in one
- * batch. A new episode without an e-book or an extra gets its own drafts of both (spec: episode
- * materials). A persona sent with a new assistant needs ai.persona (spec 05 note #1).
+ * batch. A new episode without a materials row or an extra gets its own drafts of both (spec 05
+ * "Episode materials"). A persona sent with a new assistant needs ai.persona (spec 05 note #1).
  */
 export async function createEntity(db: D1Database, e: Entity, body: Item, writer: Writer): Promise<Item> {
-  if (e.name === 'ebooks') {
+  if (e.name === 'materials') {
     throw new ApiError('bad_request', 'Os dados de teste e Extras são criados junto com o episódio.');
   }
   const now = Date.now();
@@ -244,15 +244,16 @@ export async function createEntity(db: D1Database, e: Entity, body: Item, writer
     q(db, `INSERT INTO ${e.table}(${cols.join(', ')}) VALUES(${cols.map(() => '?').join(', ')})`, ...vals),
   ];
   if (e.name === 'episodes') {
-    if (item.ebookNum == null) {
+    if (item.materialsNum == null) {
       stmts.push(
         q(
           db,
-          `INSERT INTO ebooks(num,title,pass_score,updated_at)
-          SELECT COALESCE(MAX(num),0)+1,'',0,? FROM ebooks`,
+          `INSERT INTO episode_materials(num,extras_on,pass_score,updated_at)
+          SELECT COALESCE(MAX(num),0)+1,?,0,? FROM episode_materials`,
+          JSON.stringify(EPISODE_EXTRAS),
           now,
         ),
-        q(db, 'UPDATE episodes SET ebook_num=(SELECT MAX(num) FROM ebooks) WHERE num=?', id),
+        q(db, 'UPDATE episodes SET materials_num=(SELECT MAX(num) FROM episode_materials) WHERE num=?', id),
       );
     }
     if (item.extraId == null) {

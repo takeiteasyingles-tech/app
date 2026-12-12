@@ -25,6 +25,7 @@ import {
   contentKey,
   MANIFEST_FILE,
 } from '@tie/shared/content/compile';
+import { upgradeManifest } from '@tie/shared/legacy';
 import { type AppEnv, all, batch, batchRun, fromJson, one, q } from '@tie/worker-core';
 import { Hono } from 'hono';
 import { staffWriter, type Writer } from '../lib/entityCrud';
@@ -56,7 +57,7 @@ interface ReleaseDb {
 }
 
 function releaseOf(r: ReleaseDb): Release {
-  const manifest = ContentManifestSchema.safeParse(fromJson<unknown>(r.manifest, null));
+  const manifest = ContentManifestSchema.safeParse(upgradeManifest(fromJson<unknown>(r.manifest, null)));
   return {
     id: r.id,
     version: r.version,
@@ -65,7 +66,7 @@ function releaseOf(r: ReleaseDb): Release {
       : {
           version: r.version,
           publishedAt: r.published_at,
-          files: { catalog: 'catalog.json', episodes: [], ebooks: [], extras: [] },
+          files: { catalog: 'catalog.json', episodes: [], materials: [], extras: [] },
         },
     notes: r.notes,
     publishedBy: r.published_by,
@@ -89,9 +90,6 @@ const TITLED: readonly (readonly [keyof ContentRows, string, (r: Record<string, 
 /**
  * Rows saved with a blank title before the edit bodies required one: they never reach a release
  * (the compile schemas accept any string, so this check runs first).
- * An e-book none of whose episodes is published may stay untitled: the seed creates e-books 4-10
- * that way (the prototype names only 1-3), learners never open its hub, and the Trilha labels it
- * with its first episode's title. It needs a title once one of its episodes is published.
  */
 export function blankTitleIssues(rows: ContentRows): CompileIssue[] {
   const out: CompileIssue[] = [];
@@ -100,13 +98,6 @@ export function blankTitleIssues(rows: ContentRows): CompileIssue[] {
       if (typeof r.title === 'string' && r.title.trim() !== '') continue;
       out.push({ file: table, path: `${name(r)}.title`, message: `${noun} ${name(r)} está sem título.` });
     }
-  }
-  const publishedEbooks = new Set(
-    rows.episodes.filter((episode) => episode.status === 'published').map((episode) => episode.ebook_num),
-  );
-  for (const ebook of rows.ebooks) {
-    if (!publishedEbooks.has(ebook.num) || ebook.title.trim()) continue;
-    out.push({ file: 'ebooks', path: `${ebook.num}.title`, message: `E-book ${ebook.num} está sem título.` });
   }
   return out;
 }
@@ -151,13 +142,13 @@ async function changedFiles(c: Ctx, next: CompiledContent): Promise<string[]> {
   if (!cur) return Object.keys(next.files);
   if (cur === next.version) return [];
   const manifestText = await fileText(c.env.MEDIA, cur, MANIFEST_FILE);
-  const curManifest = ContentManifestSchema.safeParse(fromJson<unknown>(manifestText, null));
+  const curManifest = ContentManifestSchema.safeParse(upgradeManifest(fromJson<unknown>(manifestText, null)));
   const curFiles = new Set<string>(
     curManifest.success
       ? [
           curManifest.data.files.catalog,
           ...curManifest.data.files.episodes.map((n) => `ep/${n}.json`),
-          ...curManifest.data.files.ebooks.map((n) => `ebook/${n}.json`),
+          ...curManifest.data.files.materials.map((n) => `materials/${n}.json`),
           ...curManifest.data.files.extras.map((id) => `extra/${id}.json`),
         ]
       : [],
@@ -178,7 +169,7 @@ async function changedFiles(c: Ctx, next: CompiledContent): Promise<string[]> {
 const EMPTY_MANIFEST = (now: number): ContentManifest => ({
   version: '',
   publishedAt: now,
-  files: { catalog: 'catalog.json', episodes: [], ebooks: [], extras: [] },
+  files: { catalog: 'catalog.json', episodes: [], materials: [], extras: [] },
 });
 
 /** What a publish would produce right now, without publishing (also the MCP preview_release tool). */

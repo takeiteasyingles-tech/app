@@ -1,6 +1,7 @@
 // tie-app Worker. Static Assets serve the PWA; this runs only for /api/*, /m/* and / (run_worker_first),
 // where routes/home.ts picks the course home (visitors) or the app shell (learners).
 import { appApi, isOutboxPath } from '@tie/shared';
+import { upgradeApiPath } from '@tie/shared/legacy';
 import { type AppEnv, createApp, type Env, fail, idempotency, type ServiceFactories } from '@tie/worker-core';
 import type { Hono } from 'hono';
 import { reconcileAgentUsage } from './ai/agentUsage';
@@ -11,12 +12,12 @@ import ai from './routes/ai';
 import auth from './routes/auth';
 import certificates from './routes/certificates';
 import content, { contentServiceFactory } from './routes/content';
-import ebook from './routes/ebook';
 import extras from './routes/extras';
 import feedback from './routes/feedback';
 import founders from './routes/founders';
 import game from './routes/game';
 import home from './routes/home';
+import materials from './routes/materials';
 import me from './routes/me';
 import media from './routes/media';
 import mic from './routes/mic';
@@ -53,7 +54,7 @@ const slices: Hono<AppEnv>[] = [
   me,
   uploads,
   progress,
-  ebook,
+  materials,
   seasons,
   certificates,
   feedback,
@@ -76,8 +77,17 @@ app.all('*', (c) => {
   return c.env.ASSETS.fetch(c.req.raw);
 });
 
+/** Writes queued offline before the rename of migration 0025 still arrive under their old path. */
+function currentRequest(req: Request): Request {
+  const url = new URL(req.url);
+  const path = upgradeApiPath(url.pathname);
+  if (path === url.pathname) return req;
+  url.pathname = path;
+  return new Request(url, req);
+}
+
 export default {
-  fetch: app.fetch,
+  fetch: (req, env, ctx) => app.fetch(currentRequest(req), env, ctx),
   // triggers.crons in wrangler.jsonc: the daily retention run (retention.ts) and the reconcile of
   // ElevenLabs agent conversations still open (ai/agentUsage.ts).
   scheduled(controller, env, ctx) {

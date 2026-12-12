@@ -29,7 +29,7 @@ export interface FixtureOptions {
   tz?: string;
   now?: number;
   /** Content rows for grading answers; built from the prototype when omitted. */
-  content?: Pick<SeedContent, 'exercise_items' | 'ebook_test_questions' | 'mic_phrases'>;
+  content?: Pick<SeedContent, 'exercise_items' | 'episode_test_questions' | 'mic_phrases'>;
 }
 
 const localDate = (ms: number, tz: string): string =>
@@ -97,7 +97,7 @@ export function fixtureStatements(state: Any, opts: FixtureOptions): string[] {
   const uid = opts.userId ?? 'U_PARITY';
   const content = opts.content ?? contentFromPrototype(now);
   const items = new Map(content.exercise_items.map((i) => [i.id, i]));
-  const questions = new Map(content.ebook_test_questions.map((q) => [q.id, q]));
+  const questions = new Map(content.episode_test_questions.map((q) => [q.id, q]));
   const phrases = new Set(content.mic_phrases.map((p) => p.id));
 
   const out: string[] = [
@@ -230,13 +230,6 @@ export function fixtureStatements(state: Any, opts: FixtureOptions): string[] {
       .map(([ep, step]) => ({ user_id: uid, episode_num: ep as number, step: step as number, completed_at: now })),
     ['user_id', 'episode_num', 'step'],
   );
-  ins(
-    'user_ebooks',
-    Object.keys(state.ebooks ?? {})
-      .filter((k) => state.ebooks[k])
-      .map((k) => ({ user_id: uid, ebook_num: Number(k), downloaded_at: now - DAY })),
-    ['user_id', 'ebook_num'],
-  );
 
   const scores: Row[] = [];
   for (const [k, v] of Object.entries(state.scores ?? {})) {
@@ -279,12 +272,20 @@ export function fixtureStatements(state: Any, opts: FixtureOptions): string[] {
       updated_at: now,
     });
   }
-  ins('ebook_test_answers', testRows, ['user_id', 'question_id']);
+  ins('episode_test_answers', testRows, ['user_id', 'question_id']);
   if (state.testDone && typeof state.testScore === 'number') {
     ins(
-      'ebook_test_results',
-      [{ user_id: uid, ebook_num: 1, score: state.testScore, passed: bool(state.testScore >= 14), submitted_at: now }],
-      ['user_id', 'ebook_num'],
+      'episode_test_results',
+      [
+        {
+          user_id: uid,
+          materials_num: 1,
+          score: state.testScore,
+          passed: bool(state.testScore >= 14),
+          submitted_at: now,
+        },
+      ],
+      ['user_id', 'materials_num'],
     );
   }
 

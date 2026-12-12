@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { Permission, Role } from '../authz';
-import { EBOOK_EXTRAS, LIMITS, MEDIA_MIME } from '../constants';
+import { EPISODE_EXTRAS, LIMITS, MEDIA_MIME } from '../constants';
 import {
   AssistantVoice,
   AwayExp,
@@ -10,8 +10,8 @@ import {
   ClipState,
   ContentManifest,
   DialogLine,
-  EbookExtraCard,
   EpisodeDone,
+  EpisodeExtraCard,
   EpisodeStatus,
   EpisodeVoices,
   ExtraCast,
@@ -24,7 +24,6 @@ import {
   MissionTurn,
   PointKind,
   PronNote,
-  RealCard,
 } from '../content/schema';
 import { youtubeId } from '../domain/youtube';
 import { QuotaInfo } from '../state';
@@ -286,7 +285,7 @@ export const EpisodeRow = z.object({
   title: z.string(),
   seasonN: z.int().positive().nullable(),
   status: EpisodeStatus,
-  ebookNum: z.int().positive().nullable(),
+  materialsNum: z.int().positive().nullable(),
   extraId: z.string().nullable().default(null),
   synopsis: z.string().nullable(),
   introMedia: MediaId,
@@ -354,30 +353,26 @@ export const ExerciseItemRow = z.object({
 });
 export type ExerciseItemRow = z.infer<typeof ExerciseItemRow>;
 
-export const EbookRow = z.object({
+/** What an episode owns besides its steps: Take the Test's settings and its Take Some Extras. */
+export const MaterialsRow = z.object({
   num: z.int().positive(),
-  title: z.string(),
-  epsLabel: z.string().nullable(),
-  scope: z.string().nullable(),
   five: z.array(Block),
-  real: z.array(RealCard),
   lead: z.array(LeadTurn),
   chat: z.array(ChatTurn),
-  extrasCards: z.array(EbookExtraCard),
+  extrasCards: z.array(EpisodeExtraCard),
   /** PROD (0018): which extras the episode end offers. */
-  extrasOn: z.array(z.enum(EBOOK_EXTRAS)).default([...EBOOK_EXTRAS]),
-  pdfMedia: MediaId,
+  extrasOn: z.array(z.enum(EPISODE_EXTRAS)).default([...EPISODE_EXTRAS]),
   passScore: z.int().min(0),
   testEnabled: z.boolean().default(true),
   testRequiredEpisodes: z.array(z.int().positive()).max(200).default([]),
   testMinCompleted: z.int().min(1).max(200).nullable().default(null),
   updatedAt: Timestamp,
 });
-export type EbookRow = z.infer<typeof EbookRow>;
+export type MaterialsRow = z.infer<typeof MaterialsRow>;
 
 export const TestQuestionRow = z.object({
   id: z.string(),
-  ebookNum: z.int().positive(),
+  materialsNum: z.int().positive(),
   partIdx: z.int().min(0),
   partTitle: z.string(),
   n: z.int().positive(),
@@ -580,7 +575,7 @@ function crud<Item extends z.ZodType, Create extends z.ZodType, Update extends z
 }
 
 /**
- * The title of what learners see in a list (episode, e-book, Extra, album, track, Mic mission): a
+ * The title of what learners see in a list (episode, Extra, album, track, Mic mission): a
  * write never leaves it blank (the row schemas stay loose so older rows still read back).
  */
 const RequiredTitle = z.string().trim().min(1);
@@ -601,13 +596,14 @@ export const EpisodeEdit = {
 export const MicPhraseEdit = editable(MicPhraseRow);
 export const ExerciseEdit = editable(ExerciseRow);
 export const ExerciseItemEdit = editable(ExerciseItemRow);
-const EbookEditable = editable(EbookRow.omit({ updatedAt: true }).extend({ title: RequiredTitle }));
-export const EbookEdit = {
-  ...EbookEditable,
-  update: EbookEditable.update.omit({ title: true, epsLabel: true, scope: true, real: true, pdfMedia: true }).extend({
-    testEnabled: EbookRow.shape.testEnabled.removeDefault().optional(),
-    testRequiredEpisodes: EbookRow.shape.testRequiredEpisodes.removeDefault().optional(),
-    testMinCompleted: EbookRow.shape.testMinCompleted.removeDefault().optional(),
+const MaterialsEditable = editable(MaterialsRow.omit({ updatedAt: true }));
+export const MaterialsEdit = {
+  ...MaterialsEditable,
+  update: MaterialsEditable.update.extend({
+    extrasOn: MaterialsRow.shape.extrasOn.removeDefault().optional(),
+    testEnabled: MaterialsRow.shape.testEnabled.removeDefault().optional(),
+    testRequiredEpisodes: MaterialsRow.shape.testRequiredEpisodes.removeDefault().optional(),
+    testMinCompleted: MaterialsRow.shape.testMinCompleted.removeDefault().optional(),
   }),
 };
 export const TestQuestionEdit = editable(TestQuestionRow);
@@ -1032,14 +1028,14 @@ export const adminPlansApi = {
   }),
 } as const;
 
-/** `list` accepts ?parent= (episode num, exercise id, ebook num or album id) for child entities. */
+/** `list` accepts ?parent= (episode num, exercise id, materials num or album id) for child entities. */
 export const adminContentApi = {
   seasons: crud('seasons', SeasonRow, SeasonEdit.create, SeasonEdit.update),
   episodes: crud('episodes', EpisodeRow, EpisodeEdit.create, EpisodeEdit.update),
   micPhrases: crud('mic-phrases', MicPhraseRow, MicPhraseEdit.create, MicPhraseEdit.update),
   exercises: crud('exercises', ExerciseRow, ExerciseEdit.create, ExerciseEdit.update),
   items: crud('items', ExerciseItemRow, ExerciseItemEdit.create, ExerciseItemEdit.update),
-  ebooks: crud('ebooks', EbookRow, EbookEdit.create, EbookEdit.update),
+  materials: crud('materials', MaterialsRow, MaterialsEdit.create, MaterialsEdit.update),
   testQuestions: crud('test-questions', TestQuestionRow, TestQuestionEdit.create, TestQuestionEdit.update),
   extras: crud('extras', ExtraRow, ExtraEdit.create, ExtraEdit.update),
   albums: crud('albums', AlbumRow, AlbumEdit.create, AlbumEdit.update),

@@ -189,7 +189,7 @@ npm run seed -- --remote
 ```
 
 The seed reads the content from `prototipo/` (read-only) and then:
-1. writes the content and config rows: episodes, Mic phrases, exercises, e-books, extras, albums, assistants, missions, option lists, gamification rules, the plans Grátis (60 min, default) and Premium (600 min), AI prompts and feature flags;
+1. writes the content and config rows: episodes, Mic phrases, exercises, episode materials, extras, albums, assistants, missions, option lists, gamification rules, the plans Grátis (60 min, default) and Premium (600 min), AI prompts and feature flags;
 2. uploads every media file to R2 as `media/{sha8}/…`, skipping objects it already uploaded (tracked in `.seed-uploaded.json`);
 3. publishes the first release (`content/{ver}/*` in R2, plus `app_settings['content.current']`).
 
@@ -267,6 +267,7 @@ Admin → **Operação → Backup** (admins, permission `backups.manage`). It ne
 - Code only: `npm run typecheck; npm test; npm run build`, then `npm run deploy -w @tie/app` and `npm run deploy -w @tie/admin`.
 - New migration in `packages/db/migrations/`: `cd apps/app; npx wrangler d1 migrations apply tie-db --remote` **before** you deploy code that depends on it.
   - `0010_backups` (the Backup screen and its cron): apply it before deploying tie-admin, or the Backup screen and the cron answer errors.
-  - `0006_step_order` (steps 1-3 become song → e-book → intro) changes the `steps` content rows: right after applying it and deploying both Workers, publish once from Admin → Publicações so `catalog.json` carries the new order. Until then the app shows the old step names on the new step bodies.
+  - `0006_step_order` (the order of steps 1-3) changes the `steps` content rows: right after applying it and deploying both Workers, publish once from Admin → Publicações so `catalog.json` carries the new order. Until then the app shows the old step names on the new step bodies.
+  - `0025_episode_materials_rename` renames content and learner tables (`episode_materials`, `episode_test_*`, `materials_num`) and drops `user_ebooks` and the empty book columns. Workers deployed before it do not know the new names, and the new Workers do not know the old ones, so do it in one go, at a quiet hour: full backup (Admin → Backup), build both Workers, apply the migration, deploy both at once, then save any episode in the admin (which publishes) or publish from Publicações. Learner answers and results keep their rows. `wrangler rollback` to an older Worker does not work after it.
 - Content is edited and published from the admin panel. Do not re-seed production to change content.
 - Rollback: Admin → Publicações → rollback to a previous content release. For code, use `npx wrangler rollback` in the app's directory.

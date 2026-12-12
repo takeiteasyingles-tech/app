@@ -49,8 +49,8 @@ export const SCREENS: Partial<Record<RouteName, ScreenDef>> = {
     perm: 'content.edit',
     nav: 'conteudo/temporadas',
   },
-  episodeBookExtras: {
-    load: m(() => import('./content/EpisodeMaterials'), 'EpisodeBookExtras'),
+  episodeExtras: {
+    load: m(() => import('./content/EpisodeMaterials'), 'EpisodeExtras'),
     perm: 'content.edit',
     nav: 'conteudo/temporadas',
   },

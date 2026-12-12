@@ -33,18 +33,18 @@ async function main() {
     await page.getByRole('button', { name: 'Entrar', exact: true }).click();
     await page.waitForFunction(() => !location.hash.includes('entrar'), null, { timeout: 20_000 });
     await page.goto('/#/conteudo/temporadas/1');
-    await expect(page.locator('a.nav').filter({ hasText: /^Episódios$|^E-books$|^Extras$|^Testes?$/ })).toHaveCount(0);
+    await expect(page.locator('a.nav').filter({ hasText: /^Episódios$|^Extras$|^Testes?$/ })).toHaveCount(0);
     await expect(page.getByRole('button', { name: 'Novo episódio', exact: true })).toBeVisible();
     await page.locator('a[href="#/conteudo/episodios/1"]').first().click();
     await expect(page.getByRole('link', { name: 'Teste e liberação', exact: true })).toBeVisible();
-    await page.getByRole('link', { name: 'E-book', exact: true }).click();
+    await page.getByRole('link', { name: 'Take Some Extras', exact: true }).click();
     await expect(page.getByRole('link', { name: 'Take Five', exact: true })).toBeVisible();
     await page.goto('/#/conteudo/episodios/1/extra');
     await expect(page.locator('h1')).toContainText('Extra');
     const resetStatus = await page.evaluate(
       async () =>
         (
-          await fetch('/admin-api/content/ebooks/1', {
+          await fetch('/admin-api/content/materials/1', {
             method: 'PUT',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ testMinCompleted: null }),
@@ -63,14 +63,15 @@ async function main() {
     await minimum.fill('2');
     const [saved] = await Promise.all([
       page.waitForResponse(
-        (response) => response.url().endsWith('/admin-api/content/ebooks/1') && response.request().method() === 'PUT',
+        (response) =>
+          response.url().endsWith('/admin-api/content/materials/1') && response.request().method() === 'PUT',
       ),
       page.getByRole('button', { name: 'Salvar', exact: true }).click(),
     ]);
     assert.equal(saved.status(), 200);
     await expect(page.getByRole('button', { name: 'Salvar', exact: true })).not.toHaveAttribute('aria-busy', 'true');
     await expect(page.getByRole('button', { name: 'Salvar', exact: true })).toBeDisabled();
-    const updated = await page.request.get('/admin-api/content/ebooks/1');
+    const updated = await page.request.get('/admin-api/content/materials/1');
     assert.equal(updated.status(), 200);
     assert.deepEqual((await updated.json()).item.testRequiredEpisodes, [1, 2]);
     const publishStatus = await page.evaluate(
@@ -85,7 +86,10 @@ async function main() {
     );
     assert.equal(publishStatus, 200);
     const episodes = await (await page.request.get('/admin-api/content/episodes')).json();
-    assert.equal(new Set(episodes.items.map((e: { ebookNum: number }) => e.ebookNum)).size, episodes.items.length);
+    assert.equal(
+      new Set(episodes.items.map((e: { materialsNum: number }) => e.materialsNum)).size,
+      episodes.items.length,
+    );
     mkdirSync('tools/e2e/out/episodes', { recursive: true });
     await page.screenshot({ path: 'tools/e2e/out/episodes/admin-test.png', fullPage: true, animations: 'disabled' });
 
@@ -104,9 +108,9 @@ async function main() {
     await expect(student.getByRole('navigation', { name: 'Temporadas', exact: true })).toBeVisible();
     await expect(student.locator('section[aria-label="Episódio 1"]')).toContainText('de 2 episódios completos');
     const ep2 = episodes.items.find((e: { num: number }) => e.num === 2);
-    await student.goto(`/#/ebook/${ep2.ebookNum}`);
+    await student.goto(`/#/materials/${ep2.materialsNum}`);
     await expect(student.getByText('Teste do episódio', { exact: true })).toBeVisible();
-    await student.goto(`/#/ebook/${ep2.ebookNum}/teste`);
+    await student.goto(`/#/materials/${ep2.materialsNum}/teste`);
     await expect(student.getByRole('heading', { name: 'Teste bloqueado' })).toBeVisible();
     await student.goto('/#/trilha');
     await expect(student.locator('.view')).toHaveCSS('opacity', '1');

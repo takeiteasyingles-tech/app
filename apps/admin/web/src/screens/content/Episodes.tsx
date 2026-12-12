@@ -18,7 +18,7 @@ export function blankEpisode(num: number, title: string) {
     title,
     seasonN: null,
     status: 'title_only' as const,
-    ebookNum: null,
+    materialsNum: null,
     synopsis: null,
     introMedia: null,
     songMedia: null,

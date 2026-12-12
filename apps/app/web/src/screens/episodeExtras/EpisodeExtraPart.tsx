@@ -1,9 +1,9 @@
-// Optional activities offered after an episode, without a book or PDF screen.
-import type { Ebook, Episode } from '@tie/shared/content/schema';
+// Optional activities offered after an episode (#/episodio/N/extras/five|lead).
+import type { Episode, Materials } from '@tie/shared/content/schema';
 import type { ScreenProps } from '../../frame';
 import { useChrome } from '../../frame';
-import { loadEbook, loadEpisode, useContent } from '../../store';
-import { isDesk, LoadFailed, pad2, PartFrame } from './common';
+import { loadEpisode, loadMaterials, useContent } from '../../store';
+import { isDesk, LoadFailed, PartFrame, pad2 } from './common';
 import { Five } from './Five';
 import { Lead } from './Lead';
 
@@ -12,13 +12,10 @@ export default function EpisodeExtraPart({ params }: ScreenProps) {
   const part = params.part;
   const title = part === 'five' ? 'Take Five' : 'Take the Lead';
   useChrome({ tabs: true, nav: 'trilha', title });
-  const { data, error } = useContent(
-    async (): Promise<{ episode: Episode; materials: Ebook }> => {
-      const episode = await loadEpisode(ep);
-      return { episode, materials: await loadEbook(episode.ebook) };
-    },
-    [ep],
-  );
+  const { data, error } = useContent(async (): Promise<{ episode: Episode; materials: Materials }> => {
+    const episode = await loadEpisode(ep);
+    return { episode, materials: await loadMaterials(episode.materials) };
+  }, [ep]);
   const back = `concluido/${ep}`;
   const kicker = `Episódio ${pad2(ep)} · Extra`;
   if (error) return <LoadFailed back={back} kicker={kicker} title={title} />;

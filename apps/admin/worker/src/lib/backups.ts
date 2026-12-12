@@ -29,6 +29,7 @@ import {
   SETTINGS,
 } from '@tie/shared';
 import { CONTENT_TABLES } from '@tie/shared/content/compile';
+import { upgradeBackupTables } from '@tie/shared/legacy';
 import { type AuditEntry, all, auditQuery, fromJson, one, type Query, q } from '@tie/worker-core';
 
 /** Tables a restore puts back: the publish pipeline's tables plus the season test questions. */
@@ -384,7 +385,7 @@ async function readFile(env: Bindings, row: BackupDb): Promise<BackupFile> {
   if (!file || file.format !== BACKUP.formatName || typeof file.tables !== 'object') {
     throw new ApiError('conflict', 'O arquivo deste backup está corrompido ou num formato desconhecido.');
   }
-  return file;
+  return { ...file, tables: upgradeBackupTables(file.tables) };
 }
 
 /** dd/mm/yyyy hh:mm in São Paulo time (UTC-3, no DST since 2019), for notes shown in the panel. */

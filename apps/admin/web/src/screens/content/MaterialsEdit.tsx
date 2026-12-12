@@ -1,10 +1,10 @@
-// Legacy storage for the episode test and optional extras. There is no book or PDF editor.
+// Editor of an episode's materials row: its Take the Test questions and its Take Some Extras.
 
-import { EBOOK_EXTRAS, type EbookExtra } from '@tie/shared/constants';
+import { EPISODE_EXTRAS, type EpisodeExtraKey } from '@tie/shared/constants';
 import {
   adminContentApi,
-  type EbookRow,
-  EbookEdit as EbookSchema,
+  type MaterialsRow,
+  MaterialsEdit as MaterialsSchema,
   TestQuestionEdit,
   type TestQuestionRow,
 } from '@tie/shared/contracts/admin';
@@ -21,7 +21,7 @@ import { ExtrasVoices } from './ExtrasVoices';
 import { BLOCK_SPECS } from './episodeSpecs';
 
 const C = adminContentApi;
-const EB_KEYS = keysOf(EbookSchema.update);
+const EB_KEYS = keysOf(MaterialsSchema.update);
 const TQ_KEYS = keysOf(TestQuestionEdit.create);
 
 function RequiredEpisodes({ value, set, id, err }: CustomProps) {
@@ -76,20 +76,19 @@ const OPT_SPECS: Spec[] = [
 ];
 
 /** Optional extras offered on the episode's completion screen. */
-const EXTRA_NAMES: Record<EbookExtra, string> = {
+const EXTRA_NAMES: Record<EpisodeExtraKey, string> = {
   five: 'Take Five · páginas culturais',
   lead: 'Take the Lead · conversa com a Margaret',
-  real: 'Take it for Real',
   out: 'Take It Out · quadrinhos (em produção)',
 };
 
 function ExtrasOnField({ value, set, id }: CustomProps) {
-  const on = new Set<string>(Array.isArray(value) ? (value as string[]) : EBOOK_EXTRAS);
-  const toggle = (k: EbookExtra, v: boolean) => {
+  const on = new Set<string>(Array.isArray(value) ? (value as string[]) : EPISODE_EXTRAS);
+  const toggle = (k: EpisodeExtraKey, v: boolean) => {
     const next = new Set(on);
     if (v) next.add(k);
     else next.delete(k);
-    set(EBOOK_EXTRAS.filter((x) => next.has(x)));
+    set(EPISODE_EXTRAS.filter((x) => next.has(x)));
   };
   return (
     <Field
@@ -99,7 +98,7 @@ function ExtrasOnField({ value, set, id }: CustomProps) {
       hint="Os extras ligados aparecem na tela de conclusão do episódio, em “Take some extras · opcionais”. Desligue os que não devem ficar. O conteúdo de cada um fica nas abas ao lado."
     >
       <div class="stack" style={{ '--gap': '10px' }}>
-        {EBOOK_EXTRAS.filter((k) => k !== 'real').map((k) => (
+        {EPISODE_EXTRAS.map((k) => (
           <div key={k} class="row" style={{ '--gap': '10px' }}>
             <Switch id={`${id}-${k}`} on={on.has(k)} onChange={(v) => toggle(k, v)} label={EXTRA_NAMES[k]} />
             <span>{EXTRA_NAMES[k]}</span>
@@ -244,7 +243,7 @@ const bySort = (a: TestQuestionRow, b: TestQuestionRow) => a.n - b.n;
 
 async function loadDoc(num: number, signal: AbortSignal): Promise<Doc> {
   const [eb, tq] = await Promise.all([
-    call(C.ebooks.get, { params: { id: String(num) }, signal }),
+    call(C.materials.get, { params: { id: String(num) }, signal }),
     call(C.testQuestions.list, { query: { parent: String(num) }, signal }),
   ]);
   return { ...pick(eb.item as unknown as Obj, EB_KEYS), num, tq: [...tq.items].sort(bySort) } as Doc;
@@ -257,18 +256,18 @@ function normalize(d: Doc): Doc {
     ...d,
     tq: d.tq.map((q0) => {
       const q = q0.n >= 1 ? q0 : { ...q0, n: ++maxN };
-      if (q.id) return { ...q, ebookNum: d.num };
+      if (q.id) return { ...q, materialsNum: d.num };
       let id = `eb${d.num}-t${q.n}`;
       let k = 2;
       while (taken.has(id)) id = `eb${d.num}-t${q.n}-${k++}`;
       taken.add(id);
-      return { ...q, id, ebookNum: d.num };
+      return { ...q, id, materialsNum: d.num };
     }),
   };
 }
 
 function validate(d: Doc): Record<string, string> {
-  const out: Record<string, string> = { ...zodErrors(EbookSchema.update, pick(d, EB_KEYS)) };
+  const out: Record<string, string> = { ...zodErrors(MaterialsSchema.update, pick(d, EB_KEYS)) };
   const ns = new Map<number, number>();
   d.tq.forEach((q, i) => {
     Object.assign(out, prefixErrors(zodErrors(TestQuestionEdit.create, pick(q as unknown as Obj, TQ_KEYS)), `tq.${i}`));
@@ -276,7 +275,7 @@ function validate(d: Doc): Record<string, string> {
     if (ns.has(q.n)) out[`tq.${i}.n`] = `O número ${q.n} já é usado pela questão ${(ns.get(q.n) as number) + 1}.`;
     ns.set(q.n, i);
   });
-  for (const k of Object.keys(out)) if (/\.(id|ebookNum)$/.test(k)) delete out[k];
+  for (const k of Object.keys(out)) if (/\.(id|materialsNum)$/.test(k)) delete out[k];
   return out;
 }
 
@@ -286,7 +285,7 @@ async function persist(base: Doc, d: Doc): Promise<Doc> {
   try {
     const patch = patchOf(pick(b, EB_KEYS), pick(d, EB_KEYS), EB_KEYS);
     if (Object.keys(patch).length) {
-      const res = await call(C.ebooks.update, { params: { id: String(d.num) }, body: patch as never });
+      const res = await call(C.materials.update, { params: { id: String(d.num) }, body: patch as never });
       Object.assign(b, pick(res.item as unknown as Obj, EB_KEYS));
     }
     stage = 'as questões do teste';
@@ -310,7 +309,7 @@ async function persist(base: Doc, d: Doc): Promise<Doc> {
 }
 
 function Preview({ d, tab }: { d: Doc; tab: string }) {
-  const five = (d.five as EbookRow['five']) ?? [];
+  const five = (d.five as MaterialsRow['five']) ?? [];
   return (
     <aside class="ad-preview" aria-label="Prévia para o aluno">
       <span class="lbl">Prévia no app</span>
@@ -335,8 +334,8 @@ function Preview({ d, tab }: { d: Doc; tab: string }) {
 }
 
 /**
- * PROD (spec 05 "No e-book", "Step order"): the e-book is gone; only its test survives, as the episode's
- * last step (Take the Test). The episode editor opens this with testOnly: the questions, then the test
+ * PROD (spec 05 "Episode materials", "Step order"): the test is the episode's last step (Take the Test).
+ * The episode editor opens this with testOnly: the questions, then the test
  * switch and the pass mark. The release rule (episodes to complete) no longer applies: the test is step 10.
  */
 /** PROD (0018): an episode's Take Some Extras (admin → episode → Take Some Extras). */
@@ -371,7 +370,7 @@ const TEST_SPECS: Record<string, readonly Spec[]> = {
   regras: (SPECS.regras ?? []).filter((x) => x.k === 'testEnabled' || x.k === 'passScore'),
 };
 
-export function EbookEdit({
+export function MaterialsEdit({
   params,
   q,
   testOnly = false,
@@ -383,9 +382,7 @@ export function EbookEdit({
     <DocEditor<Doc>
       load={(signal) => loadDoc(num, signal)}
       deps={[num, testOnly]}
-      title={() =>
-        testOnly ? `Take the Test · episódio ${params.ep}` : `Take Some Extras · episódio ${params.ep}`
-      }
+      title={() => (testOnly ? `Take the Test · episódio ${params.ep}` : `Take Some Extras · episódio ${params.ep}`)}
       kicker={testOnly ? 'Teste do episódio' : 'Extras do fim do episódio'}
       back={params.ep ? `conteudo/episodios/${params.ep}` : 'conteudo/temporadas'}
       noun={testOnly ? 'Teste' : 'Extras'}

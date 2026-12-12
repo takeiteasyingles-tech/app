@@ -76,7 +76,7 @@ export function namespaceCards(statements: string[], ns: string | null): string[
   );
 }
 
-type GradingContent = Pick<SeedContent, 'exercise_items' | 'ebook_test_questions' | 'mic_phrases'>;
+type GradingContent = Pick<SeedContent, 'exercise_items' | 'episode_test_questions' | 'mic_phrases'>;
 
 let contentCache: GradingContent | null = null;
 const gradingContent = (now: number): GradingContent => {

@@ -66,8 +66,8 @@ export const DURATIONS = {
 /**
  * Episode step numbers (spec 05 "Step order"). Since migration 0014: "In this episode" (the intro step:
  * audio, animated orb and the episode text; 0012), the song's first pass, Take a Look … Take Action, the
- * sing-along (SING) and Take the Test (TEST, the last step). The e-book step is gone (0013: the
- * prototype's 4-10 are 3-9 here). INTRO keeps its name in code. Always use these names, never numbers.
+ * sing-along (SING) and Take the Test (TEST, the last step). The prototype's step 3 is gone (0013: its
+ * 4-10 are 3-9 here). INTRO keeps its name in code. Always use these names, never numbers.
  */
 export const STEP = {
   INTRO: 1,
@@ -116,14 +116,14 @@ export const OUTBOX_USER_HEADER = 'X-Tie-User';
  */
 export const OUTBOX_PATHS: readonly RegExp[] = [
   /^\/api\/progress\//,
-  /^\/api\/ebooks\/\d+\/(download|test\/answers|test\/submit)$/,
+  /^\/api\/materials\/\d+\/test\/(answers|submit)$/,
   /^\/api\/srs\/cards(\/[\w-]+\/grade)?$/,
   /^\/api\/extras\/[\w-]+\/(seen|dub)$/,
   /^\/api\/extras\/challenge$/,
   /^\/api\/karaoke\/gap$/,
   /^\/api\/game\/event$/,
   /^\/api\/me\/(profile|settings)$/,
-  // v1 (spec 07): the season test saves and submit (like the e-book test) and the NPS rating.
+  // v1 (spec 07): the season test saves and submit (like the episode test) and the NPS rating.
   /^\/api\/seasons\/\d+\/test\/(answers|submit)$/,
   /^\/api\/feedback\/episodes\/\d+$/,
   /^\/api\/feedback\/steps\/[\w-]+$/,
@@ -300,7 +300,7 @@ export const BACKUP_EXCLUDED_TABLES: readonly string[] = [
   'idempotency_keys',
   'backups',
   'd1_migrations',
-  '_episode_books',
+  '_episode_split',
 ];
 
 // ---------- ElevenLabs voices (Configurações → Vozes) ----------
@@ -316,9 +316,9 @@ export const ELEVEN_VOICE_ID_RE = /^[A-Za-z0-9]{8,40}$/;
  * assistants' keys. The narration reads what no character says: vocabulary, Mic phrases, Take Away…
  */
 export const ELEVEN_NARRATOR_KEY = 'narrator';
-/** PROD (0018): the e-book extras an episode can offer at its end (Take Five, Lead, for Real, It Out). */
-export const EBOOK_EXTRAS = ['five', 'lead', 'real', 'out'] as const;
-export type EbookExtra = (typeof EBOOK_EXTRAS)[number];
+/** PROD (0018): the extras an episode can offer at its end (Take Five, Take the Lead, Take It Out). */
+export const EPISODE_EXTRAS = ['five', 'lead', 'out'] as const;
+export type EpisodeExtraKey = (typeof EPISODE_EXTRAS)[number];
 /**
  * PROD (spec 05 "Default lesson voice"): key of the voice every lesson audio without a voice of its own
  * uses (Configurações → Vozes → "Voz padrão das aulas"), and the one tried when a chosen voice fails.

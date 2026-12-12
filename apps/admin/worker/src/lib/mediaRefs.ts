@@ -46,7 +46,6 @@ const MEDIA_COLUMNS: readonly [string, string, string][] = [
   ['episodes', 'num', 'intro_media'],
   ['episodes', 'num', 'song_media'],
   ['episodes', 'num', 'scene_media'],
-  ['ebooks', 'num', 'pdf_media'],
   ['extras', 'id', 'cover_media'],
   ['extras', 'id', 'scene_media'],
   ['albums', 'id', 'img_media'],

@@ -43,8 +43,8 @@ a test) or accepted below with the reason. Schema changes for the fixes are in
 |---|---|---|
 | `award()` uses 3 batches and scans the ledger | One D1 batch in the common path: rules, levels, badges and the user's timezone are read in the same transaction as the writes. The timezone is guessed (last seen per isolate, else São Paulo) and every write is guarded by it, so a wrong guess writes nothing and retries once. Per-kind totals come from `user_kind_counts` and goal days from `user_stats.goal_days` (both kept by triggers, also on deletes); the per-session Mic turn count is an index range on `award_key`. A second batch runs only when a mission bonus or a badge is due. | `game/test/hardening.test.ts` (round-trip count, wrong-tz retry, counters vs ledger) |
 | Seed daily caps | `point_rules.daily_cap`: `maggie_turn` 100, `maggie_session` 8, `card` 100 (seed `SERVER_CAPS`, migration 0005 for existing rows with NULL, engine fallback `SERVER_DAILY_CAPS` for a missing row). | `game/test/hardening.test.ts`, `packages/seed/test/seed.test.ts` |
-| E-book test endpoints ignore the trilha unlock | Saving answers and submitting need every published episode of the e-book done (the Trilha's `ExtrasNode` rule); otherwise 409 `gated`. | `learning/test/ebook.test.ts`, `learning/test/routes.test.ts` |
-| Submit returns `show` every time | `show` (the expected answer) is sent with the first graded submit only; later results carry `''` and the client falls back to the published e-book file. | `learning/test/ebook.test.ts` |
+| Episode test endpoints ignore the trilha unlock | Saving answers and submitting need every published episode the test covers done (the Trilha's `ExtrasNode` rule); otherwise 409 `gated`. | `learning/test/episodeTest.test.ts`, `learning/test/routes.test.ts` |
+| Submit returns `show` every time | `show` (the expected answer) is sent with the first graded submit only; later results carry `''` and the client falls back to the published materials file. | `learning/test/episodeTest.test.ts` |
 | IA attempts deduplicated by issue time | Attempt tokens are single use: `attempt_uses` (keyed by the token signature) is claimed in the same transaction as the score write. Two real attempts always both count, in any order or issued in the same millisecond; a replay counts nothing. Also applied to the dub endpoint. | `learning/test/scored.test.ts`, `worker/test/srs-extras/extras.test.ts` |
 | Karaoke picks not locked | `karaoke_picks(user_id, track_id, line)` stores the first pick; only a right first pick earns `ex_right`. Later picks are graded for the screen and never paid. Cleared by "Zerar progresso", included in the export. | `worker/test/srs-extras/extras.test.ts` |
 | Due-only grade gate bypass | The grade reads the card ("was it due?") and updates it in one transaction, so the gate is judged on the row the update changes; `card` points also have a daily cap (100). | `worker/test/srs-extras/srs.test.ts`, `game/test/hardening.test.ts` |
@@ -62,10 +62,10 @@ a test) or accepted below with the reason. Schema changes for the fixes are in
 
 ## Accepted
 
-- **A reset deletes the e-book test results.** Prototype parity: `store.resetProgress()` resets
+- **A reset deletes the episode test results.** Prototype parity: `store.resetProgress()` resets
   `testAns`, `testDone` and `testScore` together with the episodes. After a reset the episodes that
   open the test are not done either, so a kept score would point at a test the trilha has locked
-  again. `test_pass` points are keyed per e-book and the ledger is cleared by the same reset, so
+  again. `test_pass` points are keyed per materials row and the ledger is cleared by the same reset, so
   passing again pays once, exactly like the first time.
 - **demo/script Mic scores are client-attested.** There is no audio on the server in demo mode, so
   there is nothing to verify against. The exposure is bounded: 'script' stores the phrase's scripted

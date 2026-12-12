@@ -1,19 +1,18 @@
 // Step 10 · Take the Test (PROD, spec 05 "Step order"): the episode test as the last step of the journey,
-// inside the player (it was the e-book hub's #/ebook/N/teste). The questions live on the episode's
-// hidden e-book row; parts (choice, fill-in, translate, pronunciation), a sticky progress strip and the
+// inside the player. The questions live on the episode's materials row; parts (choice, fill-in, translate, pronunciation), a sticky progress strip and the
 // result with the wrong answers. Choices are saved at once; typed answers shortly after typing stops
 // (and on blur); every save goes through one ordered queue (see enqueueSave), and the submit carries the
 // whole sheet on screen. The server grades and awards test_pass; submitting unlocks "Concluir episódio".
 import { LIMITS, STEP } from '@tie/shared/constants';
-import type { Ebook, Episode, TestQuestion } from '@tie/shared/content/schema';
-import type { TestQuestionResult, TestResult } from '@tie/shared/contracts/ebook';
+import type { Episode, Materials, TestQuestion } from '@tie/shared/content/schema';
+import type { TestQuestionResult, TestResult } from '@tie/shared/contracts/materials';
 import type { TestAnswer } from '@tie/shared/state';
 import { activator, Btn, Icon } from '@tie/ui';
 import type { ComponentChildren } from 'preact';
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { say } from '../../core/speech';
-import { loadEbook, saveTestAnswers, set, state, submitTest, useContent } from '../../store';
-import { allQuestions, isAnswered, isDesk, isRight } from '../ebook/common';
+import { loadMaterials, saveTestAnswers, set, state, submitTest, useContent } from '../../store';
+import { allQuestions, isAnswered, isDesk, isRight } from '../episodeExtras/common';
 import type { StepOut } from './model';
 
 /** Typed answers are saved this long after the last keystroke. */
@@ -43,7 +42,7 @@ const scrollTop = () => {
 };
 
 /**
- * Answer saves, per e-book, go out one at a time, in order: what waits is merged (the latest value of
+ * Answer saves, per test, go out one at a time, in order: what waits is merged (the latest value of
  * a question wins) and sent as one PUT once the previous one has landed. Parallel PUTs could land out
  * of order and leave a stale answer on the server (what a reload shows), and a typed answer still on
  * the wire could land after a "Refazer o teste" reset and bring that answer back.
@@ -83,11 +82,11 @@ function enqueueSave(n: number, answers: Readonly<Record<string, TestAnswer | nu
   return q.tail;
 }
 
-/** Resolves once every save queued so far for this e-book has landed. */
+/** Resolves once every save queued so far for this test has landed. */
 const settled = (n: number): Promise<void> => queueOf(n).tail;
 
 /**
- * The server's grade of the last submit of this session, per e-book. The review list is built from
+ * The server's grade of the last submit of this session, per test. The review list is built from
  * it, so the score and "O que revisar" always agree; after a reload (no grade in memory) the saved
  * answers the server graded are used instead.
  */
@@ -100,7 +99,7 @@ function Result({
   grade,
   onRedo,
 }: {
-  eb: Ebook;
+  eb: Materials;
   ans: Answers;
   score: number;
   grade: TestResult | undefined;
@@ -201,14 +200,14 @@ function Frame({ intro, children }: { intro?: string; children?: ComponentChildr
 
 /**
  * The step a wrong answer sends back to review. Questions written before 0013 name the old 10-step
- * journey (e-book at 3): their steps 4-10 are 3-9 now. Unknown → Take a Lesson.
+ * journey (a download at 3): their steps 4-10 are 3-9 now. Unknown → Take a Lesson.
  */
 function reviewStep(step: number | undefined): number {
   if (!step) return STEP.LESSON;
   return step >= 4 ? Math.min(step - 1, STEP.SING) : step;
 }
 
-function Teste({ eb }: { eb: Ebook }) {
+function Teste({ eb }: { eb: Materials }) {
   const k = String(eb.num);
   const s = state.value;
   const ans: Answers = s.testAns[k] ?? {};
@@ -476,7 +475,7 @@ function Teste({ eb }: { eb: Ebook }) {
 
 /** Step 10 · Take the Test: the episode's test questions, or a note when the episode has none. */
 function TestBody({ Ep }: { Ep: Episode }) {
-  const { data, error } = useContent(() => loadEbook(Ep.ebook), [Ep.ebook]);
+  const { data, error } = useContent(() => loadMaterials(Ep.materials), [Ep.materials]);
   if (error) return <p class="p-read">Não deu para carregar o teste agora. Verifique a conexão e tente de novo.</p>;
   if (!data) return <div class="card" style={{ minHeight: '120px' }} />;
   if (!data.testEnabled || !allQuestions(data).length) {

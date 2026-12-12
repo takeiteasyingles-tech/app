@@ -1,7 +1,7 @@
 import { norm, type TestAnswer } from '@tie/shared';
 import { fromJson } from '@tie/worker-core';
 
-// E-book test grading, server side (curso.js testSubmit): a multiple-choice question is right when
+// Episode test grading, server side (curso.js testSubmit): a multiple-choice question is right when
 // the chosen index equals answer_idx; a typed one when acc.includes(norm(v)).
 
 export interface TestQuestionRow {

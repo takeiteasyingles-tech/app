@@ -44,7 +44,7 @@ const TABLE_LABEL: Record<string, string> = {
   album_tracks: 'Faixa',
   assistants: 'Assistente',
   assistant_clips: 'Vídeo de assistente',
-  ebooks: 'Teste e Extras',
+  episode_materials: 'Teste e Extras',
   option_lists: 'Lista do cadastro',
   content_blobs: 'Bloco de conteúdo',
   content_releases: 'Publicação',
@@ -61,7 +61,7 @@ function refHref(table: string, id: string): string | null {
     case 'assistants':
     case 'assistant_clips':
       return `conteudo/assistentes/${id.split(':')[0]}`;
-    case 'ebooks':
+    case 'episode_materials':
       return null;
     case 'content_releases':
       return 'publicacoes';

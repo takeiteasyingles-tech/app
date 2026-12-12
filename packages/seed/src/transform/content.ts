@@ -2,18 +2,18 @@
 // Tuples become objects, positional items get stable ids, EP_GAPS fold into lyrics, asset paths
 // become media ids. All 20 TITLES become episodes; only the scripted ones are published.
 
-import { STEP_GROUP_STARTS, TTS_SPEAKERS } from '@tie/shared/constants';
+import { EPISODE_EXTRAS, STEP_GROUP_STARTS, TTS_SPEAKERS } from '@tie/shared/constants';
 import type {
   AlbumRowDb,
   AssistantClipRowDb,
   AssistantRowDb,
   BlobRowDb,
   ContentRows,
-  EbookRowDb,
   EpisodeRowDb,
   ExerciseItemRowDb,
   ExerciseRowDb,
   ExtraRowDb,
+  MaterialsRowDb,
   MicPhraseRowDb,
   MissionRowDb,
   OnboardingMetaBlob,
@@ -23,6 +23,7 @@ import type {
   TrackRowDb,
 } from '@tie/shared/content/compile';
 import { norm } from '@tie/shared/domain/norm';
+import { upgradeDone, upgradeExtrasCards } from '@tie/shared/legacy';
 import type { Extracted } from '../extract';
 import type { Any } from '../loadPrototype';
 import { ids } from './ids';
@@ -34,17 +35,24 @@ const b = (v: unknown): number => (v ? 1 : 0);
 /** Episodes with a full script in the prototype. */
 export const PUBLISHED_EPISODES = [1, 2, 5] as const;
 export const SEASON_OF_ALL_EPISODES = 1;
-export const EBOOK_COUNT = 10;
-export const EPISODES_PER_EBOOK = 2;
+/** The prototype shares one test-and-extras record between two episodes (episodeMaterials.sql splits them). */
+export const MATERIALS_COUNT = 10;
+export const EPISODES_PER_MATERIALS = 2;
 
 /** The prototype's done.go shortcuts → hash routes (curso.js concluido). */
-const DONE_GO: Record<string, string> = { ep2: 'episodio/2/1', ebook1: 'ebook/1', home: 'inicio' };
+const DONE_GO: Record<string, string> = { ep2: 'episodio/2/1', home: 'inicio' };
 
-export const ebookOfEpisode = (num: number): number => Math.ceil(num / EPISODES_PER_EBOOK);
+/** A note under one line of episode 2's dialogue (same rewrite as migration 0025). */
+const DIALOG_NOTE = [
+  'Gancho do e-book. News, tell them e after lunch são ensinados no E-book 2.',
+  'Gancho da história. News, tell them e after lunch são ensinados nos próximos episódios.',
+] as const;
+
+export const materialsOfEpisode = (num: number): number => Math.ceil(num / EPISODES_PER_MATERIALS);
 
 /**
  * Production step order (spec 05 "Step order"): the prototype's step at each position. Since migrations
- * 0012-0014: the prototype's own order without its e-book step (3), the intro renamed "In this
+ * 0012-0014: the prototype's own order without its step 3, the intro renamed "In this
  * episode", and PROD_STEPS appended (Take the Test, the last step).
  */
 export const STEP_ORDER = [1, 2, 4, 5, 6, 7, 8, 9, 10] as const;
@@ -102,7 +110,7 @@ export function buildContent(D: Any, X: Extracted, media: MediaIndex, now: numbe
       title,
       season_n: SEASON_OF_ALL_EPISODES,
       status: 'title_only',
-      ebook_num: ebookOfEpisode(num),
+      materials_num: materialsOfEpisode(num),
       synopsis: null,
       intro_media: null,
       song_media: null,
@@ -128,10 +136,8 @@ export function buildContent(D: Any, X: Extracted, media: MediaIndex, now: numbe
       return;
     }
     if (E.title !== title) throw new Error(`episode ${num}: EPS title "${E.title}" differs from TITLES "${title}"`);
-    if (E.ebook !== ebookOfEpisode(num))
-      throw new Error(`episode ${num}: e-book ${E.ebook} breaks the 2-per-e-book rule`);
     const gaps: string[] = D.EP_GAPS?.[num] ?? [];
-    const done = { ...E.done, go: DONE_GO[E.done.go] ?? E.done.go };
+    const done = upgradeDone({ ...E.done, go: DONE_GO[E.done.go] ?? E.done.go }, num, titles[num] ?? '');
     episodes.push({
       ...base,
       status: (PUBLISHED_EPISODES as readonly number[]).includes(num) ? 'published' : 'draft',
@@ -153,7 +159,7 @@ export function buildContent(D: Any, X: Extracted, media: MediaIndex, now: numbe
       ),
       cast_names: json(E.cast ?? []),
       visual: json((E.visual as Any[]).map((v, j) => ({ id: ids.visual(num, j), en: v.en, pt: v.pt }))),
-      dialog: json((E.dialog as Any[]).map((d, j) => ({ id: ids.dialog(num, j), ...d }))),
+      dialog: json((E.dialog as Any[]).map((d, j) => ({ id: ids.dialog(num, j), ...d }))).replace(...DIALOG_NOTE),
       lesson: json(E.lesson ?? []),
       pron: E.pron ? json(E.pron) : null,
       away_exp: json(E.awayExp ?? []),
@@ -202,40 +208,25 @@ export function buildContent(D: Any, X: Extracted, media: MediaIndex, now: numbe
     if (!titles[n - 1]) throw new Error(`EPS has episode ${n} but TITLES does not`);
   }
 
-  // ----- E-books (1..10, two episodes each; e-book 1 has the prototype's extras and test) -----
-  const scopeOf = (n: number): string | null => {
-    if (n === 1) return D.EB1_SCOPE;
-    const ep = [n * 2 - 1, n * 2].map((e) => D.EPS[e]).find(Boolean);
-    return ep?.scope ?? null;
-  };
-  const ebooks: EbookRowDb[] = Array.from({ length: EBOOK_COUNT }, (_, i) => {
+  // ----- Materials (1..10, two episodes each; row 1 has the prototype's extras and test) -----
+  const episode_materials: MaterialsRowDb[] = Array.from({ length: MATERIALS_COUNT }, (_, i) => {
     const n = i + 1;
     const one = n === 1;
     return {
       num: n,
-      title: X.ebookTitles[n] ?? '',
-      eps_label: `${n * 2 - 1}–${n * 2}`,
-      scope: scopeOf(n),
       five: json(one ? D.FIVE : []),
-      real: json(one ? D.REAL : []),
       lead: json(one ? D.LEAD : []),
       chat: json(one ? D.CHAT : []),
-      extras_cards: json(one ? X.EXTRAS_EB : []),
-      pdf_media: null,
+      extras_cards: json(one ? upgradeExtrasCards(X.EXTRAS_EB) : []),
+      extras_on: json(EPISODE_EXTRAS),
       pass_score: 14,
       updated_at,
     };
   });
-  for (const e of episodes) {
-    const E = D.EPS[e.num];
-    if (E?.ebookTitle && ebooks[(e.ebook_num ?? 0) - 1]?.title.toUpperCase() !== E.ebookTitle) {
-      throw new Error(`episode ${e.num}: ebookTitle "${E.ebookTitle}" does not match the Trilha e-book title`);
-    }
-  }
-  const ebook_test_questions: TestQuestionRowDb[] = (D.TEST as Any[]).flatMap((part, partIdx) =>
+  const episode_test_questions: TestQuestionRowDb[] = (D.TEST as Any[]).flatMap((part, partIdx) =>
     (part.qs as Any[]).map((q) => ({
       id: ids.testQuestion(1, q.n),
-      ebook_num: 1,
+      materials_num: 1,
       part_idx: partIdx,
       part_title: part.title,
       n: q.n,
@@ -402,8 +393,8 @@ export function buildContent(D: Any, X: Extracted, media: MediaIndex, now: numbe
     mic_phrases,
     exercises,
     exercise_items,
-    ebooks,
-    ebook_test_questions,
+    episode_materials,
+    episode_test_questions,
     extras,
     albums,
     album_tracks,

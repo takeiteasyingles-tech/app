@@ -10,17 +10,17 @@ import {
 import { episodeTestPassScore, pickEpisodeTest } from '@tie/shared/domain/episodeTest';
 import { testGate } from '@tie/shared/domain/testGate';
 import { all, batch, batchRun, fail, type Query, q } from '@tie/worker-core';
-import { contentSource, ebookOpen } from './content';
+import { contentSource, materialsOpen } from './content';
 import type { LearningDeps } from './deps';
 import { checkAnswer, type GradableQuestion, isCorrect, type TestQuestionRow, toGradable } from './grade';
 
-// E-book use cases (spec 01 §5 "teste", step 3 download). The test is graded on the server only;
-// passing (score ≥ ebooks.pass_score) awards test_pass:{n} once.
+// Take the Test of an episode (spec 01 §5 "teste"). The test is graded on the server only;
+// passing (score ≥ episode_materials.pass_score) awards test_pass:{n} once.
 
 /** More answers than any test has questions is a broken client. */
 export const MAX_ANSWERS_PER_REQUEST = 200;
 
-interface EbookRow {
+interface MaterialsRow {
   num: number;
   pass_score: number;
   test_enabled?: number;
@@ -47,28 +47,28 @@ function snapshotRow(x: TestQuestion): TestQuestionRow {
 }
 
 /**
- * The e-book, its questions and the user's saved answers. Questions and the pass score come from the
+ * The materials row, its questions and the user's saved answers. Questions and the pass score come from the
  * published file in snapshot mode (restricted to the questions D1 still has, which answers reference
- * by foreign key), else from D1. An e-book no published episode belongs to is content_unavailable.
+ * by foreign key), else from D1. A row no published episode belongs to is content_unavailable.
  */
 async function loadTest(d: LearningDeps, n: number) {
-  const [availability, [ebooks, questions, answers, doneRows, resultRows]] = await Promise.all([
-    ebookOpen(d, n),
+  const [availability, [materials, questions, answers, doneRows, resultRows]] = await Promise.all([
+    materialsOpen(d, n),
     batch(d.db, [
-      q<EbookRow>(
+      q<MaterialsRow>(
         d.db,
-        'SELECT num, pass_score, test_enabled, test_required_episodes, test_min_completed, NULL AS pdf_key FROM ebooks WHERE num = ?',
+        'SELECT num, pass_score, test_enabled, test_required_episodes, test_min_completed FROM episode_materials WHERE num = ?',
         n,
       ),
       q<TestQuestionRow & { part_idx: number; ep_num: number | null }>(
         d.db,
-        'SELECT id, n, opts, answer_idx, accept, show, part_idx, ep_num FROM ebook_test_questions WHERE ebook_num = ? ORDER BY n',
+        'SELECT id, n, opts, answer_idx, accept, show, part_idx, ep_num FROM episode_test_questions WHERE materials_num = ? ORDER BY n',
         n,
       ),
       q<AnswerRow>(
         d.db,
-        `SELECT a.question_id, a.choice_idx, a.text_value FROM ebook_test_answers a
-         JOIN ebook_test_questions t ON t.id = a.question_id WHERE a.user_id = ? AND t.ebook_num = ?`,
+        `SELECT a.question_id, a.choice_idx, a.text_value FROM episode_test_answers a
+         JOIN episode_test_questions t ON t.id = a.question_id WHERE a.user_id = ? AND t.materials_num = ?`,
         d.userId,
         n,
       ),
@@ -82,13 +82,13 @@ async function loadTest(d: LearningDeps, n: number) {
       ),
       q<{ submitted: number }>(
         d.db,
-        'SELECT 1 AS submitted FROM ebook_test_results WHERE user_id = ? AND ebook_num = ?',
+        'SELECT 1 AS submitted FROM episode_test_results WHERE user_id = ? AND materials_num = ?',
         d.userId,
         n,
       ),
     ] as const),
   ]);
-  const row = ebooks[0];
+  const row = materials[0];
   if (!row) throw fail('not_found');
   if (!availability.open) throw fail('content_unavailable');
   // Use exactly the published release rule rendered in the trail. Older snapshots keep the
@@ -187,13 +187,15 @@ function answerWrites(d: LearningDeps, changes: Map<GradableQuestion, TestAnswer
   const out: Query<unknown>[] = [];
   for (const [question, v] of changes) {
     if (v === null) {
-      out.push(q(d.db, 'DELETE FROM ebook_test_answers WHERE user_id = ? AND question_id = ?', d.userId, question.id));
+      out.push(
+        q(d.db, 'DELETE FROM episode_test_answers WHERE user_id = ? AND question_id = ?', d.userId, question.id),
+      );
       continue;
     }
     out.push(
       q(
         d.db,
-        `INSERT INTO ebook_test_answers(user_id, question_id, choice_idx, text_value, correct, updated_at)
+        `INSERT INTO episode_test_answers(user_id, question_id, choice_idx, text_value, correct, updated_at)
          VALUES(?, ?, ?, ?, ?, ?)
          ON CONFLICT(user_id, question_id) DO UPDATE SET choice_idx = excluded.choice_idx,
            text_value = excluded.text_value, correct = excluded.correct, updated_at = excluded.updated_at`,
@@ -210,7 +212,7 @@ function answerWrites(d: LearningDeps, changes: Map<GradableQuestion, TestAnswer
 }
 
 /**
- * PUT /api/ebooks/:n/test/answers. `reset` (testRedo) clears the answers and reopens the test. Like
+ * PUT /api/materials/:n/test/answers. `reset` (testRedo) clears the answers and reopens the test. Like
  * the prototype's testRedo it keeps the last score: the result row stays with submitted_at = 0
  * (score/passed kept), and /api/me/state sets testDone only when submitted_at > 0.
  */
@@ -222,12 +224,12 @@ export async function saveAnswers(d: LearningDeps, n: number, body: TestAnswersB
     writes.push(
       q(
         d.db,
-        `DELETE FROM ebook_test_answers WHERE user_id = ?
-         AND question_id IN (SELECT id FROM ebook_test_questions WHERE ebook_num = ?)`,
+        `DELETE FROM episode_test_answers WHERE user_id = ?
+         AND question_id IN (SELECT id FROM episode_test_questions WHERE materials_num = ?)`,
         d.userId,
         n,
       ),
-      q(d.db, 'UPDATE ebook_test_results SET submitted_at = 0 WHERE user_id = ? AND ebook_num = ?', d.userId, n),
+      q(d.db, 'UPDATE episode_test_results SET submitted_at = 0 WHERE user_id = ? AND materials_num = ?', d.userId, n),
     );
   }
   writes.push(...answerWrites(d, changes));
@@ -236,10 +238,10 @@ export async function saveAnswers(d: LearningDeps, n: number, body: TestAnswersB
 }
 
 /**
- * POST /api/ebooks/:n/test/submit: merges `answers` over the saved ones, grades, stores the result.
+ * POST /api/materials/:n/test/submit: merges `answers` over the saved ones, grades, stores the result.
  * The expected answers (`show`) come back with the first graded submit only: afterwards the endpoint
  * would be an answer oracle (submit blanks, read the key, redo, pass). Later results carry '' and the
- * client's review falls back to the published e-book file (spec 06 "Progress and e-book tests").
+ * client's review falls back to the published materials file (spec 06 "Progress and episode tests").
  */
 export async function submitTest(d: LearningDeps, n: number, body: TestSubmitBody): Promise<TestResult> {
   const { book, questions, saved, submittedBefore } = await loadTest(d, n);
@@ -262,8 +264,8 @@ export async function submitTest(d: LearningDeps, n: number, body: TestSubmitBod
     ...answerWrites(d, changes),
     q(
       d.db,
-      `INSERT INTO ebook_test_results(user_id, ebook_num, score, passed, submitted_at) VALUES(?, ?, ?, ?, ?)
-       ON CONFLICT(user_id, ebook_num) DO UPDATE SET score = excluded.score, passed = excluded.passed,
+      `INSERT INTO episode_test_results(user_id, materials_num, score, passed, submitted_at) VALUES(?, ?, ?, ?, ?)
+       ON CONFLICT(user_id, materials_num) DO UPDATE SET score = excluded.score, passed = excluded.passed,
          submitted_at = excluded.submitted_at`,
       d.userId,
       n,
@@ -274,5 +276,5 @@ export async function submitTest(d: LearningDeps, n: number, body: TestSubmitBod
   ]);
 
   const award = passed ? await d.award.award(d.userId, 'test_pass', `test_pass:${n}`, { now: d.now }) : null;
-  return { ebook: book.num, score, total: questions.length, passScore: book.pass_score, passed, results, award };
+  return { materials: book.num, score, total: questions.length, passScore: book.pass_score, passed, results, award };
 }

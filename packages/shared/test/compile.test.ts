@@ -3,7 +3,7 @@
 import { describe, expect, it } from 'vitest';
 import { STEP_COUNT } from '../src/constants';
 import { ContentCompileError, type ContentRows, compileContent, contentKey } from '../src/content/compile';
-import { autoTrackEp, Catalog, Ebook, Episode, Extra } from '../src/content/schema';
+import { autoTrackEp, Catalog, Episode, Extra, Materials } from '../src/content/schema';
 
 const NOW = 1_760_000_000_000;
 const j = JSON.stringify;
@@ -24,7 +24,7 @@ function rows(): ContentRows {
     title: `Ep ${num}`,
     season_n: 1,
     status,
-    ebook_num: Math.ceil(num / 2),
+    materials_num: Math.ceil(num / 2),
     synopsis: status === 'published' ? 'Sinopse' : null,
     intro_media: num === 1 ? 'm-intro' : null,
     song_media: null,
@@ -153,40 +153,30 @@ function rows(): ContentRows {
         say: null,
       },
     ],
-    ebooks: [
+    episode_materials: [
       {
         num: 1,
-        title: 'Nice to Meet You',
-        eps_label: '1–2',
-        scope: 'Escopo',
         five: j([{ k: 'CUMPRIMENTO', title: 'T', rows: [{ q: 'How are you?', en: 'Good', pt: 'Bem' }] }]),
-        real: j([{ book: 'b', street: 's', why: 'w' }]),
         lead: j([{ m: { en: 'Hi', pt: 'Oi' }, opts: [{ en: 'Hi {N}', pt: 'Oi {N}' }] }]),
         chat: j([]),
-        extras_cards: j([{ name: 'Take Five', pt: 'p', desc: 'd', meta: 'm', go: 'ebook/1/five' }]),
-        pdf_media: null,
+        extras_cards: j([{ name: 'Take Five', pt: 'p', desc: 'd', meta: 'm', go: 'extras/five' }]),
         pass_score: 14,
         updated_at: NOW,
       },
       {
         num: 2,
-        title: 'Sunday Lunch',
-        eps_label: '3–4',
-        scope: null,
         five: '[]',
-        real: '[]',
         lead: '[]',
         chat: '[]',
         extras_cards: '[]',
-        pdf_media: null,
         pass_score: 14,
         updated_at: NOW,
       },
     ],
-    ebook_test_questions: [
+    episode_test_questions: [
       {
         id: 'eb1-t2',
-        ebook_num: 1,
+        materials_num: 1,
         part_idx: 1,
         part_title: 'PARTE B',
         n: 2,
@@ -202,7 +192,7 @@ function rows(): ContentRows {
       },
       {
         id: 'eb1-t1',
-        ebook_num: 1,
+        materials_num: 1,
         part_idx: 0,
         part_title: 'PARTE A',
         n: 1,
@@ -347,7 +337,6 @@ function rows(): ContentRows {
       { key: 'mic_follow', json: j([{ en: 'Bye', pt: 'Tchau', end: true }]) },
       { key: 'mic_pron', json: j([{ en: 'Hi', target: 'h', tip: 't' }]) },
       { key: 'mic_help', json: j([{ en: 'Sorry?', pt: 'não entendi' }]) },
-      { key: 'ebook_teasers', json: j({ 1: { title: 'O almoço', sub: 'E-book 2' } }) },
       { key: 'scene_images', json: j({ default: 'm-home', episodes: { 2: 'm-cafe' } }) },
       { key: 'ui_images', json: j({ 'bg/home': 'm-home' }) },
       { key: 'onboarding_meta', json: j({ remindMax: 5 }) },
@@ -388,19 +377,19 @@ function rows(): ContentRows {
 }
 
 describe('compileContent', () => {
-  it('builds a valid catalog, published episodes, available e-books and published extras', async () => {
+  it('builds a valid catalog, published episodes, episode materials and published extras', async () => {
     const c = await compileContent(rows(), { publishedAt: NOW });
     expect(Object.keys(c.files)).toEqual([
       'catalog.json',
-      'ebook/1.json',
       'ep/1.json',
       'ep/2.json',
       'extra/woods-and-beans.json',
+      'materials/1.json',
     ]);
     expect(c.manifest).toEqual({
       version: c.version,
       publishedAt: NOW,
-      files: { catalog: 'catalog.json', episodes: [1, 2], ebooks: [1], extras: ['woods-and-beans'] },
+      files: { catalog: 'catalog.json', episodes: [1, 2], materials: [1], extras: ['woods-and-beans'] },
     });
     expect(c.version).toMatch(/^[0-9a-f]{64}$/);
     expect(c.premiumExtras).toEqual(['woods-and-beans']);
@@ -409,7 +398,6 @@ describe('compileContent', () => {
     expect(cat.version).toBe(c.version);
     expect(cat.titles).toEqual(['Ep 1', 'Ep 2', 'Ep 3']);
     expect(cat.episodes.map((e) => e.status)).toEqual(['published', 'published', 'title_only']);
-    expect(cat).not.toHaveProperty('ebooks');
     expect(cat.steps[0]).toEqual({ n: 1, name: 'Step 1', pt: 'etapa 1', group: 'ABERTURA' });
     expect(cat.steps[1]).not.toHaveProperty('group');
     expect(cat.onboarding.genres).toEqual({
@@ -487,8 +475,6 @@ describe('compileContent', () => {
     expect(e1.introAudio).toBe('/m/media/abcd1234/audio/intro.mp3');
     expect(e1.sceneVideo).toBe('/m/media/abcd1234/video/cena.mp4');
     expect(e1.sceneImage).toBe('/m/media/abcd1234/img/gen/bg/home.webp');
-    expect(e1).not.toHaveProperty('ebookTitle');
-    expect(e1).not.toHaveProperty('ebookEps');
     expect(e1.lyrics.map((l) => l.id)).toEqual(['e1-ly0', 'e1-ly1']);
     expect(e1.lyrics[0]?.gap).toBe('morning');
     expect(e1.visual[0]).toEqual({ id: 'e1-vi0', en: 'door', pt: 'porta' });
@@ -521,9 +507,9 @@ describe('compileContent', () => {
     await expect(compileContent(bad, { publishedAt: NOW })).rejects.toThrow(ContentCompileError);
   });
 
-  it('e-book test parts follow part_idx and n, with defaults for ep and step', async () => {
+  it('episode test parts follow part_idx and n, with defaults for ep and step', async () => {
     const c = await compileContent(rows(), { publishedAt: NOW });
-    const eb = Ebook.parse(JSON.parse(c.files['ebook/1.json'] as string));
+    const eb = Materials.parse(JSON.parse(c.files['materials/1.json'] as string));
     expect(eb.test.map((p) => p.title)).toEqual(['PARTE A', 'PARTE B']);
     expect(eb.test[0]?.qs[0]).toEqual({
       id: 'eb1-t1',

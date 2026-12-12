@@ -47,7 +47,7 @@ function mountEntity(e: Entity): void {
   route(routes, api.list, async (c) => {
     const { parent } = queryOf(c, api.list.query) as { parent?: string };
     if (parent !== undefined && e.parent) {
-      const value = e.parent.table === 'episodes' || e.parent.table === 'ebooks' ? Number(parent) : parent;
+      const value = e.parent.table === 'episodes' || e.parent.table === 'episode_materials' ? Number(parent) : parent;
       if (typeof value === 'number' && !Number.isInteger(value)) return c.json({ items: [] });
       const parentCol = e.fields.find((fd) => fd.key === e.parent?.key)?.col ?? e.parent.key;
       return c.json({ items: await loadRows(c.env.DB, e, `${parentCol} = ?`, value) });

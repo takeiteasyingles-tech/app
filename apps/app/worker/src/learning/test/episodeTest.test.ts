@@ -1,6 +1,6 @@
 import { ApiError, STEP } from '@tie/shared';
 import { beforeEach, describe, expect, it } from 'vitest';
-import { saveAnswers, submitTest } from '../ebook';
+import { saveAnswers, submitTest } from '../episodeTest';
 import { isCorrect, toGradable } from '../grade';
 import { OTHER, publish, USER, type World, world } from './helpers/fixtures';
 
@@ -56,18 +56,18 @@ describe('typed answer grading (TEST acc lists, shared norm())', () => {
   });
 });
 
-/** Every episode of e-book `n` done for the user: what opens its test on the trilha. */
-function finishEbook(w: World, user: string, n = 1): void {
+/** Every episode of materials row `n` done for the user: what opens its test on the trilha. */
+function finishMaterials(w: World, user: string, n = 1): void {
   w.db.exec(
     `INSERT INTO episode_progress(user_id, episode_num, furthest_step, done_at, updated_at)
-     SELECT ?, num, 10, 1, 1 FROM episodes WHERE ebook_num = ?
+     SELECT ?, num, 10, 1, 1 FROM episodes WHERE materials_num = ?
      ON CONFLICT(user_id, episode_num) DO UPDATE SET done_at = 1`,
     user,
     n,
   );
 }
 
-describe('e-book test unlock (trilha)', () => {
+describe('episode test unlock (trilha)', () => {
   let w: World;
   beforeEach(() => {
     w = world();
@@ -86,23 +86,23 @@ describe('e-book test unlock (trilha)', () => {
     expect((await submitTest(w.deps(), 1, { answers: ALL_RIGHT })).passed).toBe(true);
   });
 
-  it('refuses answers and submits until every published episode of the e-book is done', async () => {
+  it('refuses answers and submits until every published episode it covers is done', async () => {
     expect(await code(saveAnswers(w.deps(), 1, { answers: { 'eb1-t1': 0 } }))).toBe('gated');
     expect(await code(submitTest(w.deps(), 1, { answers: ALL_RIGHT }))).toBe('gated');
     w.db.exec(
       'INSERT INTO episode_progress(user_id, episode_num, furthest_step, done_at, updated_at) VALUES(?, 1, 10, 1, 1)',
       USER,
     );
-    // Episode 2 (also e-book 1) is still open.
+    // Episode 2 (also materials 1) is still open.
     expect(await code(submitTest(w.deps(), 1, { answers: ALL_RIGHT }))).toBe('gated');
     expect(w.award.calls).toEqual([]);
-    expect(w.db.rows('SELECT * FROM ebook_test_answers')).toEqual([]);
-    finishEbook(w, USER);
+    expect(w.db.rows('SELECT * FROM episode_test_answers')).toEqual([]);
+    finishMaterials(w, USER);
     expect((await submitTest(w.deps(), 1, { answers: ALL_RIGHT })).passed).toBe(true);
   });
 
   it('shows the expected answers on the first submit only', async () => {
-    finishEbook(w, USER);
+    finishMaterials(w, USER);
     const first = await submitTest(w.deps(), 1, { answers: { 'eb1-t1': 1 } });
     expect(first.results.every((r) => r.show !== '')).toBe(true);
     const second = await submitTest(w.deps(), 1, { answers: { 'eb1-t1': 0 } });
@@ -114,7 +114,7 @@ describe('e-book test unlock (trilha)', () => {
   });
 
   it('enforces an episode-count rule on both answer saves and submit, including disabled tests', async () => {
-    w.db.exec("UPDATE ebooks SET test_required_episodes='[1,2]', test_min_completed=1 WHERE num=1");
+    w.db.exec("UPDATE episode_materials SET test_required_episodes='[1,2]', test_min_completed=1 WHERE num=1");
     expect(await code(saveAnswers(w.deps(), 1, { answers: { 'eb1-t1': 0 } }))).toBe('gated');
     w.db.exec(
       'INSERT INTO episode_progress(user_id,episode_num,furthest_step,done_at,updated_at) VALUES(?,1,10,1,1)',
@@ -122,32 +122,34 @@ describe('e-book test unlock (trilha)', () => {
     );
     expect(await code(saveAnswers(w.deps(), 1, { answers: { 'eb1-t1': 0 } }))).toBe('ok');
     expect(await code(submitTest(w.deps(), 1, { answers: ALL_RIGHT }))).toBe('ok');
-    w.db.exec('UPDATE ebooks SET test_enabled=0 WHERE num=1');
+    w.db.exec('UPDATE episode_materials SET test_enabled=0 WHERE num=1');
     expect(await code(saveAnswers(w.deps(), 1, { answers: { 'eb1-t1': 0 } }))).toBe('content_unavailable');
     expect(await code(submitTest(w.deps(), 1, {}))).toBe('content_unavailable');
   });
 
   it('does not apply draft release rules to a published snapshot, including older snapshots', async () => {
-    finishEbook(w, USER);
+    finishMaterials(w, USER);
     const content = publish(w);
-    w.db.exec("UPDATE ebooks SET test_enabled=0,test_required_episodes='[3]',test_min_completed=3 WHERE num=1");
+    w.db.exec(
+      "UPDATE episode_materials SET test_enabled=0,test_required_episodes='[3]',test_min_completed=3 WHERE num=1",
+    );
     const d = { ...w.deps(), content };
     expect(await code(saveAnswers(d, 1, { answers: { 'eb1-t1': 0 } }))).toBe('ok');
     expect(await code(submitTest(d, 1, { answers: ALL_RIGHT }))).toBe('ok');
   });
 });
 
-describe('e-book test', () => {
+describe('episode test', () => {
   let w: World;
   beforeEach(() => {
     w = world();
-    finishEbook(w, USER);
-    finishEbook(w, OTHER);
+    finishMaterials(w, USER);
+    finishMaterials(w, OTHER);
   });
 
   const saved = () =>
     w.db.rows<{ question_id: string; choice_idx: number | null; text_value: string | null; correct: number }>(
-      'SELECT question_id, choice_idx, text_value, correct FROM ebook_test_answers WHERE user_id = ? ORDER BY question_id',
+      'SELECT question_id, choice_idx, text_value, correct FROM episode_test_answers WHERE user_id = ? ORDER BY question_id',
       USER,
     );
 
@@ -169,7 +171,7 @@ describe('e-book test', () => {
     expect(await code(saveAnswers(w.deps(), 1, { answers: { 'eb1-t1': 3 } }))).toBe('validation_failed');
     expect(await code(saveAnswers(w.deps(), 1, { answers: { 'eb1-t9': 0 } }))).toBe('validation_failed');
     expect(await code(saveAnswers(w.deps(), 99, { answers: {} }))).toBe('not_found');
-    // E-book 2 exists but has no test yet.
+    // Materials 2 exists but has no test yet.
     expect(await code(saveAnswers(w.deps(), 2, { answers: {} }))).toBe('content_unavailable');
     expect(saved()).toEqual([]);
   });
@@ -177,7 +179,7 @@ describe('e-book test', () => {
   it('submit grades server-side, merges over saved answers, passes at pass_score and awards test_pass once', async () => {
     await saveAnswers(w.deps(), 1, { answers: { 'eb1-t1': 0, 'eb1-t2': 0 } });
     const fail = await submitTest(w.deps(), 1, { answers: { 'eb1-t9': 'name' } });
-    expect(fail).toMatchObject({ ebook: 1, score: 2, total: 6, passScore: 4, passed: false, award: null });
+    expect(fail).toMatchObject({ materials: 1, score: 2, total: 6, passScore: 4, passed: false, award: null });
     expect(fail.results.find((r) => r.questionId === 'eb1-t2')).toEqual({
       questionId: 'eb1-t2',
       n: 2,
@@ -197,8 +199,8 @@ describe('e-book test', () => {
     expect(again).toMatchObject({ score: 6, passed: true });
     expect(again.award?.awarded).toBe(false);
     expect(w.award.awardedKeys()).toEqual(['test_pass:1']);
-    expect(w.db.rows('SELECT ebook_num, score, passed FROM ebook_test_results WHERE user_id = ?', USER)).toEqual([
-      { ebook_num: 1, score: 6, passed: 1 },
+    expect(w.db.rows('SELECT materials_num, score, passed FROM episode_test_results WHERE user_id = ?', USER)).toEqual([
+      { materials_num: 1, score: 6, passed: 1 },
     ]);
   });
 
@@ -212,16 +214,16 @@ describe('e-book test', () => {
     await submitTest(w.deps(), 1, { answers: ALL_RIGHT });
     await saveAnswers(w.deps(), 1, { answers: { 'eb1-t1': 1 }, reset: true });
     expect(saved()).toEqual([{ question_id: 'eb1-t1', choice_idx: 1, text_value: null, correct: 0 }]);
-    expect(w.db.rows('SELECT ebook_num, passed, submitted_at FROM ebook_test_results WHERE user_id = ?', USER)).toEqual(
-      [{ ebook_num: 1, passed: 1, submitted_at: 0 }],
-    );
+    expect(
+      w.db.rows('SELECT materials_num, passed, submitted_at FROM episode_test_results WHERE user_id = ?', USER),
+    ).toEqual([{ materials_num: 1, passed: 1, submitted_at: 0 }]);
     // Passing again later does not award twice.
     expect((await submitTest(w.deps(), 1, { answers: ALL_RIGHT })).award?.awarded).toBe(false);
   });
 
-  it('test endpoints refuse e-books no published episode belongs to', async () => {
+  it('test endpoints refuse materials no published episode belongs to', async () => {
     w.db.exec(
-      `INSERT INTO ebook_test_questions(id, ebook_num, part_idx, part_title, n, q, accept)
+      `INSERT INTO episode_test_questions(id, materials_num, part_idx, part_title, n, q, accept)
        VALUES('eb2-t1', 2, 0, 'P', 1, 'q', '["yes"]')`,
     );
     expect(await code(saveAnswers(w.deps(), 2, { answers: { 'eb2-t1': 'yes' } }))).toBe('content_unavailable');
@@ -233,10 +235,10 @@ describe('e-book test', () => {
   it('in snapshot mode, grades with the published questions, keys and pass score', async () => {
     w.content = publish(w);
     // Unpublished edits: a new key, a stricter pass score and an extra question.
-    w.db.exec("UPDATE ebook_test_questions SET answer_idx = 1 WHERE id = 'eb1-t1'");
-    w.db.exec('UPDATE ebooks SET pass_score = 6 WHERE num = 1');
+    w.db.exec("UPDATE episode_test_questions SET answer_idx = 1 WHERE id = 'eb1-t1'");
+    w.db.exec('UPDATE episode_materials SET pass_score = 6 WHERE num = 1');
     w.db.exec(
-      `INSERT INTO ebook_test_questions(id, ebook_num, part_idx, part_title, n, q, accept)
+      `INSERT INTO episode_test_questions(id, materials_num, part_idx, part_title, n, q, accept)
        VALUES('eb1-t20', 1, 0, 'P', 20, 'q', '["hi"]')`,
     );
     expect(await code(saveAnswers(w.deps(), 1, { answers: { 'eb1-t20': 'hi' } }))).toBe('validation_failed');

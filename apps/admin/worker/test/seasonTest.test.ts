@@ -44,7 +44,14 @@ beforeEach(async () => {
     ]),
   );
   await ins('seasons', { n: 2, title: 'Other', synopsis: null });
-  await ins('episodes', { num: 30, title: 'Elsewhere', season_n: 2, status: 'published', ebook_num: 1, updated_at: 0 });
+  await ins('episodes', {
+    num: 30,
+    title: 'Elsewhere',
+    season_n: 2,
+    status: 'published',
+    materials_num: 1,
+    updated_at: 0,
+  });
   editor = await staff(['editor']);
   admin = await staff(['admin']);
   moderator = await staff(['moderator']);

@@ -1,5 +1,5 @@
 // TIE.blocks(list, badLabel) from prototipo/js/screens/curso.js: the lesson / Take Five content
-// blocks (Take a Lesson in the player, Take Five in the e-book), with the prototype's exact markup.
+// blocks (Take a Lesson in the player, Take Five in the extras), with the prototype's exact markup.
 import type { Block, BlockRow } from '@tie/shared/content/schema';
 
 export interface BlocksProps {

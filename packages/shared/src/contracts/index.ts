@@ -3,11 +3,11 @@ import { aiApi } from './ai';
 import { authApi } from './auth';
 import { certificatesApi } from './certificates';
 import { contentApi } from './content';
-import { ebookApi } from './ebook';
 import { extrasApi } from './extras';
 import { feedbackApi } from './feedback';
 import { foundersApi } from './founders';
 import { gameApi } from './game';
+import { materialsApi } from './materials';
 import { meApi } from './me';
 import { micApi } from './mic';
 import { progressApi } from './progress';
@@ -24,12 +24,12 @@ export * from './backups';
 export * from './certificates';
 export * from './common';
 export * from './content';
-export * from './ebook';
 export * from './extras';
 export * from './feedback';
 export * from './founders';
 export * from './game';
 export * from './http';
+export * from './materials';
 export * from './mcp';
 export * from './me';
 export * from './mic';
@@ -48,7 +48,7 @@ export const appApi = {
   me: meApi,
   content: contentApi,
   progress: progressApi,
-  ebook: ebookApi,
+  materials: materialsApi,
   srs: srsApi,
   extras: extrasApi,
   game: gameApi,

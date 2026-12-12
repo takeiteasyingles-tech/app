@@ -23,9 +23,9 @@ export const UserLearningStats = z.object({
       updatedAt: Timestamp,
     }),
   ),
-  ebookTests: z.array(
+  episodeTests: z.array(
     z.object({
-      ebookNum: z.int().positive(),
+      materialsNum: z.int().positive(),
       score: z.int().min(0),
       passScore: z.int().min(0).nullable(),
       passed: z.boolean(),
@@ -118,9 +118,9 @@ export const LearningStats = z.object({
       nps: z.int().min(-100).max(100).nullable(),
     }),
   ),
-  ebookTests: z.array(
+  episodeTests: z.array(
     z.object({
-      ebookNum: z.int().positive(),
+      materialsNum: z.int().positive(),
       /** Learners with a graded result (submitted_at > 0). */
       takers: z.int().min(0),
       passed: z.int().min(0),

@@ -3,15 +3,15 @@ import { LIMITS } from '../constants';
 import { SeasonTestState, TestAnswer } from '../state';
 import { CertificateSummary } from './certificates';
 import { IdString, NumParams, Timestamp } from './common';
-import { TestAnswersBody, TestSubmitBody } from './ebook';
 import { AwardResult } from './game';
 import { endpoint } from './http';
+import { TestAnswersBody, TestSubmitBody } from './materials';
 
 // Season test (spec 07, feature B). One test per season, open once every PUBLISHED episode of the
 // season is done. Questions are drafted by AI (or by an agent over MCP, or typed by staff) and only
 // APPROVED ones reach learners. The test is served live from D1 (not part of a content release), and
 // the answer key never leaves the server: learners get questions without answers, the grade comes
-// from POST submit. Grading mirrors the e-book test: a choice question is right when the index
+// from POST submit. Grading mirrors the episode test: a choice question is right when the index
 // matches; a typed one when accept (stored normalized) includes norm(given).
 
 export const SeasonParams = NumParams;

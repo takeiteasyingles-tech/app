@@ -1,5 +1,5 @@
 // Teste da temporada (#/temporada/:n/teste), spec 07 feature B (PROD, no prototype counterpart). The
-// e-book test's layout (screens/ebook/Teste.tsx): parts, a sticky progress strip, choice tiles or a
+// episode test's layout (screens/player/TestStep.tsx): parts, a sticky progress strip, choice tiles or a
 // typed answer, an audio button, one submit; then the result with the review and, once passed, the
 // certificate. The questions come live from GET /api/seasons/:n/test (approved questions of a published
 // test, without the answer key); the server grades, awards season_pass and issues the certificate.
@@ -20,7 +20,7 @@ import { say } from '../../core/speech';
 import { type ScreenProps, useChrome } from '../../frame';
 import { catalog } from '../../store';
 import { saveSeasonAnswers, submitSeasonTest } from '../../store/season';
-import { DESK_WRAP, DeskHead, isDesk, pad2, seasonCefr } from '../ebook/common';
+import { DESK_WRAP, DeskHead, isDesk, pad2, seasonCefr } from '../episodeExtras/common';
 import { CertificateCard } from './CertificateCard';
 
 const TITLE = 'Teste da temporada';

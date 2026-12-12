@@ -3,7 +3,7 @@
 // de 5") on every page, a sticky page bar (one page at a time on both layouts: the bar and "Anterior /
 // Próxima" switch it; pages already read in a soft blue, the page being read ringed in navy),
 // an EVITE line that stays readable (its label over dark text) instead of blue-struck text, and the
-// e-book's next parts at the end ("Depois daqui").
+// episode's next extras at the end ("Depois daqui").
 import type { Block, BlockRow } from '@tie/shared/content/schema';
 import { activator, Btn, Icon } from '@tie/ui';
 import { useEffect, useRef, useState } from 'preact/hooks';

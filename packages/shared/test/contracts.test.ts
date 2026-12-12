@@ -9,8 +9,8 @@ import {
   type BodyOut,
   buildPath,
   contentFileUrl,
-  ebookApi,
   listEndpoints,
+  type materialsApi,
   type ParamsOut,
   ProfilePatch,
   type ResOf,
@@ -141,7 +141,7 @@ describe('schemas', () => {
   it('infers request and response types', () => {
     expectTypeOf<BodyIn<typeof authApi.login>>().toHaveProperty('turnstileToken');
     expectTypeOf<BodyOut<typeof appApi.progress.exercise>>().toEqualTypeOf<{ itemId: string; choice: number }>();
-    expectTypeOf<ParamsOut<typeof ebookApi.testSubmit>>().toEqualTypeOf<{ n: number }>();
+    expectTypeOf<ParamsOut<typeof materialsApi.testSubmit>>().toEqualTypeOf<{ n: number }>();
     expectTypeOf<ResOf<typeof appApi.ai.tts>>().toEqualTypeOf<ArrayBuffer>();
     expectTypeOf<ResOf<typeof appApi.me.state>>().toEqualTypeOf<TieState>();
     expectTypeOf<BodyIn<typeof appApi.me.state>>().toEqualTypeOf<undefined>();

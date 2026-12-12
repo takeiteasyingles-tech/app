@@ -28,6 +28,7 @@ import {
   isUncacheableMePath,
   MSG,
   OUTBOX_HEADER,
+  RETIRED_CACHES,
   replayOutcome,
   type SwMessage,
   USER_CACHES,
@@ -294,6 +295,7 @@ self.addEventListener('activate', (event) => {
   event.waitUntil(
     (async () => {
       await self.clients.claim();
+      await Promise.all(RETIRED_CACHES.map((name) => caches.delete(name)));
       if (!repairing) return;
       for (const client of await self.clients.matchAll({ type: 'window' })) {
         await client.navigate(client.url).catch(() => null);

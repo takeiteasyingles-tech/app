@@ -11,7 +11,7 @@
 // answered, the options use the lettered .opt rows of the exercises, the help phrases are even
 // one-line rows, and on desktop the scene and the help phrases move to a sticky side column.
 import { extrasRole } from '@tie/shared/constants';
-import type { Ebook } from '@tie/shared/content/schema';
+import type { Materials } from '@tie/shared/content/schema';
 import { assistantThe, getAssistant } from '@tie/shared/domain/assist';
 import { activator, Btn, Icon, uiConfig } from '@tie/ui';
 import { useEffect, useRef, useState } from 'preact/hooks';
@@ -36,19 +36,19 @@ interface LeadState {
 /** The scene's speaker (her voice profile is Maggie's: aka Margaret). */
 const HER = 'Margaret';
 /**
- * PROD (spec 05 "Extras voices"): her lines are extras audio of the e-book row's episode, read with the
+ * PROD (spec 05 "Extras voices"): her lines are extras audio of the materials row's episode, read with the
  * episode's extras voice for her (else the extras' voice, the course's extras voice, her course voice).
  */
-const lessonOf = (eb: Ebook) => {
+const lessonOf = (eb: Materials) => {
   const ep = eb.episodes[0];
   return ep ? { ep, role: extrasRole(HER) } : undefined;
 };
 const SCENE = 'Você toca a campainha da casa dos Woods, em Beacon. Margaret Woods abre a porta. Ela não conhece você.';
 const MISSION = 'cumprimentar, dizer o seu nome, responder quando ela perguntar como você está, e se despedir.';
 /** quiz_hit scope of the right answers: `lead-eb{n}:{turn}`, once per turn a day. */
-const scopeOf = (ebook: number) => `lead-eb${ebook}`;
+const scopeOf = (materials: number) => `lead-eb${materials}`;
 
-function fresh(eb: Ebook): LeadState {
+function fresh(eb: Materials): LeadState {
   const first = eb.lead[0]?.m ?? { en: '', pt: '' };
   return { msgs: [{ who: 'her', en: first.en, pt: first.pt }], turn: 0, fix: [], typing: false, done: false };
 }
@@ -101,7 +101,7 @@ function Bubble({ m, panel = false }: { m: Msg; panel?: boolean }) {
   );
 }
 
-export function Lead({ eb, desk = false }: { eb: Ebook; desk?: boolean }) {
+export function Lead({ eb, desk = false }: { eb: Materials; desk?: boolean }) {
   const name = state.value.profile?.name ?? '';
   const c = catalog.value;
   const help = c?.mic.help ?? [];

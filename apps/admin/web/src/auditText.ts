@@ -1,4 +1,6 @@
 // pt-BR descriptions of audit_log actions (apps/admin/worker writes them; unknown ones show raw).
+import { upgradeAuditAction, upgradeAuditName } from '@tie/shared/legacy';
+
 const FIXED: Record<string, string> = {
   'admin.auth.login': 'Entrou no painel',
   'admin.auth.login_denied': 'Tentou entrar sem papel de equipe',
@@ -21,6 +23,7 @@ const FIXED: Record<string, string> = {
   'plans.create': 'Criou um plano',
   'plans.update': 'Editou um plano',
   'plans.deactivate': 'Desativou um plano',
+  'content.materials.copy_extras': 'Copiou os Extras para todos os episódios',
   'content.publish': 'Publicou o conteúdo no app',
   'content.publish_failed': 'Salvou, mas o conteúdo não foi para o app (erro no conteúdo)',
   'content.rollback': 'Voltou a uma publicação anterior',
@@ -58,7 +61,7 @@ const ENTITY: Record<string, string> = {
   'mic-phrases': 'frase do Mic',
   exercises: 'exercício',
   items: 'questão de exercício',
-  ebooks: 'teste e Extras',
+  materials: 'teste e Extras',
   'test-questions': 'questão de teste',
   extras: 'Extra',
   albums: 'álbum',
@@ -69,7 +72,8 @@ const ENTITY: Record<string, string> = {
 
 const OP: Record<string, string> = { create: 'Criou', update: 'Editou', delete: 'Excluiu' };
 
-export function auditLabel(action: string): string {
+export function auditLabel(written: string): string {
+  const action = upgradeAuditAction(written);
   const fixed = FIXED[action];
   if (fixed) return fixed;
   const m = /^content\.([\w-]+)\.(create|update|delete)$/.exec(action);
@@ -90,7 +94,7 @@ const TARGET: Record<string, string> = {
   mic_session: 'Conversa do Mic',
   exercise: 'Exercício',
   exercise_item: 'Questão de exercício',
-  ebook: 'Teste e Extras',
+  materials: 'Teste e Extras',
   test_question: 'Questão de teste',
   moderation_item: 'Item da moderação',
   content_release: 'Publicação',
@@ -111,7 +115,7 @@ const TARGET: Record<string, string> = {
 
 /** A target type in words ("moderation_item" → "Item da moderação"). */
 export function targetTypeLabel(type: string): string {
-  return TARGET[type] ?? type.replace(/_/g, ' ').replace(/^./, (c) => c.toUpperCase());
+  return TARGET[upgradeAuditName(type)] ?? type.replace(/_/g, ' ').replace(/^./, (c) => c.toUpperCase());
 }
 
 /**
@@ -124,7 +128,7 @@ export function targetText(
   email?: (id: string) => string | undefined,
 ): { text: string; full: string } {
   if (!type) return { text: '—', full: '' };
-  const full = `${type} ${id ?? ''}`.trim();
+  const full = `${upgradeAuditName(type)} ${id ?? ''}`.trim();
   if (!id) return { text: targetTypeLabel(type), full };
   const who = type === 'user' ? email?.(id) : undefined;
   const shown = who ?? (id.length > 18 ? `${id.slice(0, 10)}…` : id);

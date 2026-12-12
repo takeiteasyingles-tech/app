@@ -171,7 +171,7 @@ async function main() {
     await page.getByRole('heading', { level: 1, name: /Oi, Sofia/ }).waitFor({ timeout: 20_000 });
     step(`founder invite + signup + onboarding (${email}) → Hoje`);
 
-    // 2. Episode 1, the media steps up to Take It In (server-side gating; no e-book step since 0013).
+    // 2. Episode 1, the media steps up to Take It In (server-side gating).
     // step-ok marks the media of step s as played; advance names the step to move to (s + 1).
     for (const s of [STEP.INTRO, STEP.SONG, STEP.LOOK, STEP.DIALOG]) {
       ok(await api(page, 'POST', '/api/progress/step-ok', { ep: 1, step: s }), `step-ok ${s}`);

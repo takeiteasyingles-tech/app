@@ -106,7 +106,6 @@ function stateOf(kind: Kind): Any {
     const s = notTraining(base);
     s.prog = { 1: 1 };
     s.stepOk = {};
-    s.ebooks = {};
     s.scores = {};
     s.exAns = {};
     s.epsDone = {};
@@ -122,7 +121,7 @@ function stateOf(kind: Kind): Any {
     return s;
   }
   if (kind === 'end') {
-    // On Take the Test (10) with the episode test already handed in (e-book row 1: ebook_test_results).
+    // On Take the Test (10) with the episode test already handed in (materials row 1: episode_test_results).
     const s = notTraining(ep1At(base, 10));
     s.testDone = true;
     s.testScore = 6;
@@ -342,8 +341,8 @@ async function endMedia(page: Page, tag: 'AUDIO' | 'VIDEO' = 'AUDIO'): Promise<s
   }, tag);
 }
 
-/** Content JSON (`ep` or `ebook` files) as the app loaded it (captured from the content file response). */
-function captureContent(page: Page, kind: 'ep' | 'ebook'): Map<number, Any> {
+/** Content JSON (`ep` or `materials` files) as the app loaded it (captured from the content file response). */
+function captureContent(page: Page, kind: 'ep' | 'materials'): Map<number, Any> {
   const files = new Map<number, Any>();
   const re = new RegExp(`/${kind}/(\\d+)\\.json`);
   page.on('response', async (r) => {
@@ -411,7 +410,7 @@ for (const vp of VPS) {
       await prepApp(context, `u2-flow-${vp}`, { noMic: true });
       const w = watch(page);
       const eps = captureEpisodes(page);
-      const ebs = captureContent(page, 'ebook');
+      const ebs = captureContent(page, 'materials');
       const log: string[] = [];
 
       // No step → prog (1).
@@ -427,7 +426,7 @@ for (const vp of VPS) {
       if (vp === 'desktop') {
         const aside = page.locator('aside');
         await expect(aside).toContainText('Voltar para Hoje');
-        await expect(aside).not.toContainText('E-book 1');
+        await expect(aside).not.toContainText('E-book');
         await expect(aside).toContainText('Episódio 01');
         await expect(aside.locator('.steprow')).toHaveCount(10);
         await expect(aside.locator('.steprow.now')).toContainText('Você está aqui');
@@ -744,8 +743,8 @@ for (const vp of VPS) {
       await atStep(page, 1, 10);
 
       // ---- 10 · Take the Test (the episode's questions) → concluir
-      await expect.poll(() => !!ebs.get(ep1().ebook)).toBe(true);
-      const eb = ebs.get(ep1().ebook) as Any;
+      await expect.poll(() => !!ebs.get(ep1().materials)).toBe(true);
+      const eb = ebs.get(ep1().materials) as Any;
       const qs = (eb.test as Any[]).flatMap((p) => p.qs as Any[]);
       expect(qs.length).toBe(ep1().testCount);
       await expect(kicker(page)).toHaveText('Faça o teste até o fim');
@@ -762,7 +761,7 @@ for (const vp of VPS) {
             .fill(String(q.show ?? q.acc[0]));
       }
       await expect(body(page)).toContainText(`${qs.length} de ${qs.length}`);
-      const sub = await apiCall(page, `/api/ebooks/${eb.num}/test/submit`, () =>
+      const sub = await apiCall(page, `/api/materials/${eb.num}/test/submit`, () =>
         body(page).getByRole('button', { name: 'Entregar o teste' }).click(),
       );
       log.push(`test submit: ${sub.status} ${JSON.stringify(sub.json)}`);
@@ -1420,7 +1419,7 @@ function diff(a: string[], b: string[]): string[] {
 
 /**
  * The prototype's route for a production route (spec 05 "Step order"): steps 1-2 (intro, song) keep
- * their numbers, 3-9 are the prototype's 4-10 (its e-book step, 3, is gone). Take the Test (10) has no
+ * their numbers, 3-9 are the prototype's 4-10 (its step 3 is gone). Take the Test (10) has no
  * prototype step and is not compared.
  */
 function protoRoute(route: string): string {

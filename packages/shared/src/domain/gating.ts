@@ -5,10 +5,10 @@ import { stepKey, type TieState } from '../state';
 // need() from prototipo/js/screens/player.js, keyed by stable ids instead of list indexes:
 // scores[phraseId] instead of scores['ep-i'], exAns[itemId] instead of exAns['ep-x-j']. Steps 1-3 follow
 // STEP (In this episode, song, Take a Look… sing-along, Take the Test): the prototype's steps without
-// its e-book (3), plus the episode test as the last step (0014).
+// its step 3 (a download), plus the episode test as the last step (0014).
 // The server runs the same function before accepting /api/progress/advance.
 
-export type GateEpisode = Pick<Episode, 'num' | 'ebook'> & {
+export type GateEpisode = Pick<Episode, 'num' | 'materials'> & {
   sceneVideo: string | null | undefined;
   /** PROD (0020): the scene as a YouTube video id; it gates Take a Look like an uploaded video. */
   sceneYoutube?: string | null;
@@ -18,7 +18,7 @@ export type GateEpisode = Pick<Episode, 'num' | 'ebook'> & {
   testCount?: number;
 };
 
-export type GateState = Pick<TieState, 'ebooks' | 'epsDone' | 'prog' | 'stepOk' | 'scores' | 'exAns'> &
+export type GateState = Pick<TieState, 'epsDone' | 'prog' | 'stepOk' | 'scores' | 'exAns'> &
   Partial<Pick<TieState, 'testDone'>>;
 
 /** What is still missing before the step lets the student move on ('' = unlocked). */
@@ -38,7 +38,7 @@ export function need(ep: GateEpisode, s: GateState, step: number): string {
   }
   if (step === STEP.SING) return 'Cante a música até o fim';
   if (step === STEP.TEST)
-    return !ep.testCount || (ep.ebook != null && s.testDone?.[ep.ebook]) ? '' : 'Faça o teste até o fim';
+    return !ep.testCount || (ep.materials != null && s.testDone?.[ep.materials]) ? '' : 'Faça o teste até o fim';
   return '';
 }
 

@@ -3,7 +3,7 @@
 import type { SessionInfo } from '@tie/worker-core';
 import { createApp, type Env } from '@tie/worker-core';
 import { describe, expect, it } from 'vitest';
-import ebookRoutes from '../../routes/ebook';
+import materialsRoutes from '../../routes/materials';
 import progressRoutes from '../../routes/progress';
 import { SECRET, USER, type World, world } from './helpers/fixtures';
 
@@ -32,7 +32,7 @@ function app(w: World, signedIn = true) {
     });
   }
   a.route('/', progressRoutes);
-  a.route('/', ebookRoutes);
+  a.route('/', materialsRoutes);
   const env = { APP_ORIGIN: ORIGIN, DB: w.db.asD1(), MEDIA_TOKEN_KEY: SECRET } as Env;
   return (method: string, path: string, body?: unknown) =>
     a.request(
@@ -51,7 +51,7 @@ describe('learning routes', () => {
     const call = app(world(), false);
     const res = await call('POST', '/api/progress/advance', { ep: 1, step: 2 });
     expect(res.status).toBe(401);
-    expect((await call('POST', '/api/ebooks/1/download')).status).toBe(401);
+    expect((await call('POST', '/api/materials/1/download')).status).toBe(401);
   });
 
   it('answer gated steps with 409 gated and the need() message', async () => {
@@ -66,7 +66,7 @@ describe('learning routes', () => {
     const call = app(world());
     expect((await call('POST', '/api/progress/advance', { ep: 1, step: 11 })).status).toBe(400);
     expect((await call('POST', '/api/progress/exercise', { itemId: 'x', choice: 7 })).status).toBe(400);
-    expect((await call('POST', '/api/ebooks/abc/download')).status).toBe(404);
+    expect((await call('POST', '/api/materials/abc/download')).status).toBe(404);
   });
 
   it('serve the happy path end to end', async () => {
@@ -80,9 +80,9 @@ describe('learning routes', () => {
     expect(adv.status).toBe(200);
     expect(await adv.json()).toMatchObject({ prog: 2, award: { kind: 'step', awarded: true } });
 
-    expect((await call('POST', '/api/ebooks/1/download')).status).toBe(404);
-    // The test opens once both episodes of e-book 1 are done (the trilha's rule).
-    expect((await call('PUT', '/api/ebooks/1/test/answers', { answers: { 'eb1-t1': 0 } })).status).toBe(409);
+    expect((await call('POST', '/api/materials/1/download')).status).toBe(404);
+    // The test opens once both episodes of materials 1 are done (the trilha's rule).
+    expect((await call('PUT', '/api/materials/1/test/answers', { answers: { 'eb1-t1': 0 } })).status).toBe(409);
     w.db.exec(
       `INSERT INTO episode_progress(user_id, episode_num, furthest_step, done_at, updated_at)
        VALUES(?, 1, 10, 1, 1), (?, 2, 10, 1, 1)
@@ -90,10 +90,10 @@ describe('learning routes', () => {
       USER,
       USER,
     );
-    expect(await (await call('PUT', '/api/ebooks/1/test/answers', { answers: { 'eb1-t1': 0 } })).json()).toEqual({
+    expect(await (await call('PUT', '/api/materials/1/test/answers', { answers: { 'eb1-t1': 0 } })).json()).toEqual({
       ok: true,
     });
-    const sub = await call('POST', '/api/ebooks/1/test/submit', {});
-    expect(await sub.json()).toMatchObject({ ebook: 1, score: 1, total: 6, passed: false });
+    const sub = await call('POST', '/api/materials/1/test/submit', {});
+    expect(await sub.json()).toMatchObject({ materials: 1, score: 1, total: 6, passed: false });
   });
 });

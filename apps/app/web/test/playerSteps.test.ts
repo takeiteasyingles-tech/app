@@ -10,9 +10,8 @@ import { describe, expect, it } from 'vitest';
 
 const src = (f: string) => readFileSync(fileURLToPath(new URL(`../src/screens/player/${f}`, import.meta.url)), 'utf8');
 
-const ep: GateEpisode = { num: 1, ebook: 1, sceneVideo: '/m/scene.mp4', mic: [], ex: [], testCount: 0 };
+const ep: GateEpisode = { num: 1, materials: 1, sceneVideo: '/m/scene.mp4', mic: [], ex: [], testCount: 0 };
 const at = (step: number, ok: number[] = []): GateState => ({
-  ebooks: {},
   epsDone: {},
   prog: { 1: step },
   stepOk: Object.fromEntries(ok.map((n) => [stepKey(1, n), true])),

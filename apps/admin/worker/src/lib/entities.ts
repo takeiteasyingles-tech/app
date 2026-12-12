@@ -152,7 +152,7 @@ const episodes: Entity = {
     f('title', 'title'),
     f('seasonN', 'season_n', 'int'),
     f('status', 'status'),
-    f('ebookNum', 'ebook_num', 'int'),
+    f('materialsNum', 'materials_num', 'int'),
     f('extraId', 'extra_id'),
     f('synopsis', 'synopsis'),
     f('introMedia', 'intro_media', 'media', ['audio']),
@@ -181,7 +181,7 @@ const episodes: Entity = {
   api: C.episodes,
   refs: [
     { key: 'seasonN', table: 'seasons', col: 'n', label: 'temporada' },
-    { key: 'ebookNum', table: 'ebooks', col: 'num', label: 'e-book' },
+    { key: 'materialsNum', table: 'episode_materials', col: 'num', label: 'materiais do episódio' },
     { key: 'extraId', table: 'extras', col: 'id', label: 'extra' },
   ],
   inUse: [
@@ -279,24 +279,19 @@ const items: Entity = {
   check: (item) => optsIssues(item, 'opts', 'answerIdx'),
 };
 
-const ebooks: Entity = {
-  name: 'ebooks',
-  target: 'ebook',
-  table: 'ebooks',
+const materials: Entity = {
+  name: 'materials',
+  target: 'materials',
+  table: 'episode_materials',
   pk: f('num', 'num', 'int'),
   numericPk: true,
   fields: [
     f('num', 'num', 'int'),
-    f('title', 'title'),
-    f('epsLabel', 'eps_label'),
-    f('scope', 'scope'),
     f('five', 'five', 'json'),
-    f('real', 'real', 'json'),
     f('lead', 'lead', 'json'),
     f('chat', 'chat', 'json'),
     f('extrasCards', 'extras_cards', 'json'),
     f('extrasOn', 'extras_on', 'json'),
-    f('pdfMedia', 'pdf_media', 'media', ['pdf']),
     f('passScore', 'pass_score', 'int'),
     f('testEnabled', 'test_enabled', 'bool'),
     f('testRequiredEpisodes', 'test_required_episodes', 'json'),
@@ -304,24 +299,23 @@ const ebooks: Entity = {
   ],
   orderBy: 'num',
   stamp: { updatedAt: true, updatedBy: false },
-  api: C.ebooks,
+  api: C.materials,
   inUse: [
-    { label: 'episódios', sql: 'SELECT COUNT(*) AS n FROM episodes WHERE ebook_num = ?' },
-    { label: 'downloads de alunos', sql: 'SELECT COUNT(*) AS n FROM user_ebooks WHERE ebook_num = ?' },
-    { label: 'resultados de teste', sql: 'SELECT COUNT(*) AS n FROM ebook_test_results WHERE ebook_num = ?' },
+    { label: 'episódios', sql: 'SELECT COUNT(*) AS n FROM episodes WHERE materials_num = ?' },
+    { label: 'resultados de teste', sql: 'SELECT COUNT(*) AS n FROM episode_test_results WHERE materials_num = ?' },
   ],
 };
 
 const testQuestions: Entity = {
   name: 'test-questions',
   target: 'test_question',
-  table: 'ebook_test_questions',
+  table: 'episode_test_questions',
   pk: f('id', 'id'),
   numericPk: false,
-  parent: { key: 'ebookNum', table: 'ebooks', col: 'num' },
+  parent: { key: 'materialsNum', table: 'episode_materials', col: 'num' },
   fields: [
     f('id', 'id'),
-    f('ebookNum', 'ebook_num', 'int'),
+    f('materialsNum', 'materials_num', 'int'),
     f('partIdx', 'part_idx', 'int'),
     f('partTitle', 'part_title'),
     f('n', 'n', 'int'),
@@ -335,10 +329,12 @@ const testQuestions: Entity = {
     f('show', 'show'),
     f('audio', 'audio'),
   ],
-  orderBy: 'ebook_num, n',
+  orderBy: 'materials_num, n',
   api: C.testQuestions,
   refs: [{ key: 'epNum', table: 'episodes', col: 'num', label: 'episódio' }],
-  inUse: [{ label: 'respostas de alunos', sql: 'SELECT COUNT(*) AS n FROM ebook_test_answers WHERE question_id = ?' }],
+  inUse: [
+    { label: 'respostas de alunos', sql: 'SELECT COUNT(*) AS n FROM episode_test_answers WHERE question_id = ?' },
+  ],
   // Typed answers are compared after norm() (spec: "already normalized with norm()").
   normalize(item) {
     const accept = item.accept;
@@ -555,7 +551,7 @@ export const ENTITIES: readonly Entity[] = [
   micPhrases,
   exercises,
   items,
-  ebooks,
+  materials,
   testQuestions,
   extras,
   albums,

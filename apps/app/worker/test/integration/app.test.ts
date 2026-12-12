@@ -69,7 +69,7 @@ beforeAll(async () => {
   const manifest = {
     version: VER,
     publishedAt: now,
-    files: { catalog: 'catalog.json', episodes: [], ebooks: [], extras: ['gold', 'open'] },
+    files: { catalog: 'catalog.json', episodes: [], materials: [], extras: ['gold', 'open'] },
   };
   const catalog = {
     version: VER,
@@ -86,6 +86,8 @@ beforeAll(async () => {
     put(VER, 'extra/open.json', { id: 'open', premium: false }),
     // An older version in which 'gold' was still free.
     put(OLD, 'extra/gold.json', { id: 'gold', premium: false }),
+    // A materials file under its name and shape before migration 0025.
+    put(OLD, 'ebook/1.json', { num: 1, title: 'Nice to Meet You', real: [], extrasOn: ['five', 'real'] }),
     testEnv.MEDIA.put(MEDIA_KEY, new Uint8Array(64).fill(7), { httpMetadata: { contentType: 'image/webp' } }),
   ]);
 });
@@ -131,11 +133,24 @@ describe('GET /api/content/*', () => {
     expect(again.status).toBe(304);
   });
 
-  it('revalidates versioned files whose reading material can be redacted and 404s unknown ones', async () => {
+  it('revalidates versioned files and 404s unknown ones', async () => {
     const res = await call(`/api/content/v/${VER}/extra/open.json`, { token: freeToken });
     expect(res.status).toBe(200);
     expect(res.headers.get('Cache-Control')).toContain('no-cache');
     expect((await call(`/api/content/v/${VER}/extra/missing.json`, { token: freeToken })).status).toBe(404);
+  });
+
+  it('serves files published before 0025 under their current name and shape', async () => {
+    const res = await call(`/api/content/v/${OLD}/materials/1.json`, { token: freeToken });
+    expect(res.status).toBe(200);
+    expect(await res.json()).toEqual({ num: 1, extrasOn: ['five'] });
+  });
+
+  it('routes test answers queued offline under the old path', async () => {
+    const send = (path: string) => call(path, { method: 'PUT', token: freeToken });
+    const [old, now] = await Promise.all([send('/api/ebooks/1/test/answers'), send('/api/materials/1/test/answers')]);
+    expect(old.status).not.toBe(404);
+    expect(old.status).toBe(now.status);
   });
 
   it('gates premium extras by plan, also through an older version where they were free', async () => {

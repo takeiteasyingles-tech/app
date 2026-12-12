@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { EPISODE_TEST_SIZE, episodeTestPassScore, pickEpisodeTest } from '../src/domain/episodeTest';
 
-// The prototype's e-book 1 test: [part, n, episode reviewed].
-const EBOOK1: [number, number, number][] = [
+// The prototype's test: [part, n, episode reviewed].
+const PROTO_TEST: [number, number, number][] = [
   [0, 1, 1],
   [0, 2, 2],
   [0, 3, 2],
@@ -24,7 +24,7 @@ const EBOOK1: [number, number, number][] = [
   [3, 19, 2],
   [3, 20, 1],
 ];
-const qs = EBOOK1.map(([part, n, ep]) => ({ part, n, ep }));
+const qs = PROTO_TEST.map(([part, n, ep]) => ({ part, n, ep }));
 
 describe('pickEpisodeTest', () => {
   it('keeps six questions about the episode, one part at a time, in test order', () => {

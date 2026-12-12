@@ -75,7 +75,7 @@ export async function buildFixtureInPage(): Promise<Any> {
     free: false,
   });
 
-  // Episode 1 at step 6 (Take the Mic): steps 1-5 behind, e-book 1 downloaded, half of the phrases
+  // Episode 1 at step 6 (Take the Mic): steps 1-5 behind, the prototype's step 3 download done, half of the phrases
   // recorded, and a few Take Action answers already given.
   const E1 = D.EPS[1];
   s.prog = { 1: 6 };

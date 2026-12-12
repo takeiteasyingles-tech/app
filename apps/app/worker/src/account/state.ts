@@ -191,7 +191,6 @@ export async function buildState(db: D1Database, s: SessionInfo, now: number): P
     steps,
     scores,
     answers,
-    ebooks,
     testAnswers,
     testResults,
     cards,
@@ -233,16 +232,15 @@ export async function buildState(db: D1Database, s: SessionInfo, now: number): P
       'SELECT item_id, choice_idx FROM exercise_answers WHERE user_id = ?',
       uid,
     ),
-    q<{ ebook_num: number }>(db, 'SELECT ebook_num FROM user_ebooks WHERE user_id = ?', uid),
-    q<{ question_id: string; ebook_num: number; choice_idx: number | null; text_value: string | null }>(
+    q<{ question_id: string; materials_num: number; choice_idx: number | null; text_value: string | null }>(
       db,
-      `SELECT a.question_id, q.ebook_num, a.choice_idx, a.text_value FROM ebook_test_answers a
-       JOIN ebook_test_questions q ON q.id = a.question_id WHERE a.user_id = ?`,
+      `SELECT a.question_id, q.materials_num, a.choice_idx, a.text_value FROM episode_test_answers a
+       JOIN episode_test_questions q ON q.id = a.question_id WHERE a.user_id = ?`,
       uid,
     ),
-    q<{ ebook_num: number; score: number; passed: number; submitted_at: number }>(
+    q<{ materials_num: number; score: number; passed: number; submitted_at: number }>(
       db,
-      'SELECT ebook_num, score, passed, submitted_at FROM ebook_test_results WHERE user_id = ?',
+      'SELECT materials_num, score, passed, submitted_at FROM episode_test_results WHERE user_id = ?',
       uid,
     ),
     q<{ id: string; en: string; pt: string; scene: string | null; note: string | null; due_at: number; reps: number }>(
@@ -343,14 +341,11 @@ export async function buildState(db: D1Database, s: SessionInfo, now: number): P
   const exAns: Record<string, number> = {};
   for (const a of answers) if (a.choice_idx >= 0) exAns[a.item_id] = a.choice_idx;
 
-  const ebookMap: Record<string, boolean> = {};
-  for (const e of ebooks) ebookMap[String(e.ebook_num)] = true;
-
   const testAns: Record<string, Record<string, TestAnswer>> = {};
   for (const a of testAnswers) {
     const value: TestAnswer | null = a.choice_idx != null && a.choice_idx >= 0 ? a.choice_idx : a.text_value;
     if (value == null) continue;
-    const key = String(a.ebook_num);
+    const key = String(a.materials_num);
     testAns[key] ??= {};
     testAns[key][a.question_id] = value;
   }
@@ -358,8 +353,8 @@ export async function buildState(db: D1Database, s: SessionInfo, now: number): P
   const testScore: Record<string, number> = {};
   for (const r of testResults) {
     // A redo (testRedo) keeps the last score with submitted_at = 0: not done, score still shown.
-    if (r.submitted_at > 0) testDone[String(r.ebook_num)] = true;
-    testScore[String(r.ebook_num)] = Math.max(0, r.score);
+    if (r.submitted_at > 0) testDone[String(r.materials_num)] = true;
+    testScore[String(r.materials_num)] = Math.max(0, r.score);
   }
 
   const st = stats[0];
@@ -410,7 +405,6 @@ export async function buildState(db: D1Database, s: SessionInfo, now: number): P
     onbStep: Math.min(7, Math.max(1, profileRow?.onb_step ?? 1)),
     draft: draftFromRow(profileRow, email),
     prog,
-    ebooks: ebookMap,
     epsDone,
     stepOk,
     scores: scoreMap,

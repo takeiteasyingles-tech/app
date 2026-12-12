@@ -197,10 +197,10 @@ const CONTENT_TABLES = [
   'exercise_items',
   'exercises',
   'mic_phrases',
-  'ebook_test_questions',
+  'episode_test_questions',
   'episodes',
   'extras',
-  'ebooks',
+  'episode_materials',
   'seasons',
   'steps',
   'cast_members',
@@ -277,23 +277,18 @@ export async function seedContent(): Promise<void> {
   await media('m-intro', 'media/aaaa0001/audio/intro.mp3', 'audio', 'audio/mpeg');
   await media('m-video', 'media/aaaa0002/video/cena.mp4', 'video', 'video/mp4');
   await media('m-img', 'media/aaaa0003/img/home.webp', 'image', 'image/webp');
-  await media('m-pdf', 'media/aaaa0004/ebook.pdf', 'pdf', 'application/pdf');
+  await media('m-pdf', 'media/aaaa0004/materials.pdf', 'pdf', 'application/pdf');
   await media('m-clip', 'media/aaaa0005/video/idle.mp4', 'video', 'video/mp4');
   for (let n = 1; n <= STEP_COUNT; n++)
     await ins('steps', { n, name: `Step ${n}`, pt: `etapa ${n}`, group_label: null });
   await ins('seasons', { n: 1, title: 'Arrival', synopsis: 'A família' });
   await ins('cast_members', { name: 'Zach', initials: 'ZW', color: '#3C5580' });
-  await ins('ebooks', {
+  await ins('episode_materials', {
     num: 1,
-    title: 'Nice to Meet You',
-    eps_label: '1–2',
-    scope: 'Escopo',
     five: [{ k: 'CUMPRIMENTO', title: 'T', rows: [{ en: 'Good', pt: 'Bem' }] }],
-    real: [],
     lead: [{ m: { en: 'Hi', pt: 'Oi' }, opts: [{ en: 'Hi {N}', pt: 'Oi {N}' }] }],
     chat: [],
     extras_cards: [],
-    pdf_media: 'm-pdf',
     pass_score: 1,
     updated_at: NOW,
   });
@@ -312,7 +307,7 @@ export async function seedContent(): Promise<void> {
     title: 'Good Morning',
     season_n: 1,
     status: 'published',
-    ebook_num: 1,
+    materials_num: 1,
     synopsis: 'Sinopse',
     intro_media: 'm-intro',
     song_media: null,
@@ -332,7 +327,14 @@ export async function seedContent(): Promise<void> {
     done,
     updated_at: NOW,
   });
-  await ins('episodes', { num: 2, title: 'Family', season_n: 1, status: 'title_only', ebook_num: 1, updated_at: NOW });
+  await ins('episodes', {
+    num: 2,
+    title: 'Family',
+    season_n: 1,
+    status: 'title_only',
+    materials_num: 1,
+    updated_at: NOW,
+  });
   await ins('mic_phrases', {
     id: 'e1-mic-0',
     episode_num: 1,
@@ -360,9 +362,9 @@ export async function seedContent(): Promise<void> {
     opts: ['a', 'b'],
     answer_idx: 1,
   });
-  await ins('ebook_test_questions', {
+  await ins('episode_test_questions', {
     id: 'eb1-t1',
-    ebook_num: 1,
+    materials_num: 1,
     part_idx: 0,
     part_title: 'PARTE A',
     n: 1,
@@ -459,7 +461,6 @@ export async function seedContent(): Promise<void> {
     mic_follow: [{ en: 'Bye', pt: 'Tchau', end: true }],
     mic_pron: [{ en: 'Hi', target: 'h', tip: 't' }],
     mic_help: [{ en: 'Sorry?', pt: 'não entendi' }],
-    ebook_teasers: { 1: { title: 'O almoço', sub: 'E-book 2' } },
     scene_images: { default: 'm-img', episodes: {} },
     ui_images: { 'bg/home': 'm-img' },
     onboarding_meta: { remindMax: 5 },

@@ -1,4 +1,4 @@
-import type { Catalog, ContentManifest, Ebook, Episode, Extra } from '@tie/shared';
+import type { Catalog, ContentManifest, Episode, Extra, Materials } from '@tie/shared';
 import { NotImplementedError } from '../errors';
 
 /**
@@ -12,7 +12,7 @@ export interface ContentService {
   catalog(): Promise<Catalog>;
   /** null when the episode is not published. */
   episode(num: number): Promise<Episode | null>;
-  ebook(num: number): Promise<Ebook | null>;
+  materials(num: number): Promise<Materials | null>;
   extra(id: string): Promise<Extra | null>;
 }
 
@@ -22,6 +22,6 @@ export const contentServiceStub: ContentService = {
   current: () => notImplemented('current'),
   catalog: () => notImplemented('catalog'),
   episode: () => notImplemented('episode'),
-  ebook: () => notImplemented('ebook'),
+  materials: () => notImplemented('materials'),
   extra: () => notImplemented('extra'),
 };

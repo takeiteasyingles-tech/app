@@ -229,7 +229,7 @@ route(routes, adminStatsApi.user, async (c) => {
   // The learner's timezone is only known once the batch answers: fetch from a bound safely before
   // "30 days ago" in any timezone, then cut the window in the learner's own calendar.
   const since = localDate(now - 32 * DAY, 'UTC');
-  const [users, episodes, ebooks, seasons, certs, stats, totals, days, cards, ratings] = await batch(db, [
+  const [users, episodes, materials, seasons, certs, stats, totals, days, cards, ratings] = await batch(db, [
     q<UserDb>(db, 'SELECT id, status, tz FROM users WHERE id = ?', id),
     q<{
       episode_num: number;
@@ -245,11 +245,11 @@ route(routes, adminStatsApi.user, async (c) => {
        WHERE p.user_id = ? ORDER BY p.episode_num`,
       id,
     ),
-    q<{ ebook_num: number; score: number; passed: number; submitted_at: number; pass_score: number | null }>(
+    q<{ materials_num: number; score: number; passed: number; submitted_at: number; pass_score: number | null }>(
       db,
-      `SELECT r.ebook_num, r.score, r.passed, r.submitted_at, b.pass_score
-       FROM ebook_test_results r LEFT JOIN ebooks b ON b.num = r.ebook_num
-       WHERE r.user_id = ? ORDER BY r.ebook_num`,
+      `SELECT r.materials_num, r.score, r.passed, r.submitted_at, b.pass_score
+       FROM episode_test_results r LEFT JOIN episode_materials b ON b.num = r.materials_num
+       WHERE r.user_id = ? ORDER BY r.materials_num`,
       id,
     ),
     q<{
@@ -336,8 +336,8 @@ route(routes, adminStatsApi.user, async (c) => {
       doneAt: e.done_at,
       updatedAt: e.updated_at,
     })),
-    ebookTests: ebooks.map((r) => ({
-      ebookNum: r.ebook_num,
+    episodeTests: materials.map((r) => ({
+      materialsNum: r.materials_num,
       score: Math.max(0, r.score),
       passScore: r.pass_score,
       passed: r.passed === 1,
@@ -389,7 +389,7 @@ route(routes, adminStatsApi.learning, async (c) => {
   const dates = lastDates(localDate(now, DEFAULT_TZ), days);
   const first = dates[0] ?? localDate(now, DEFAULT_TZ);
   const last = dates[dates.length - 1] ?? first;
-  const [episodes, ratings, ebooks, ebookResults, seasons, active] = await batch(db, [
+  const [episodes, ratings, materials, testResults, seasons, active] = await batch(db, [
     // Correlated counts per published episode walk ix_progress_ep (episode_num, done_at).
     q<{ num: number; title: string; season_n: number | null; started: number; completed: number }>(
       db,
@@ -404,16 +404,16 @@ route(routes, adminStatsApi.learning, async (c) => {
       `SELECT f.episode_num, f.stars, COUNT(*) AS n FROM lesson_feedback f
        WHERE ${learnerOnly('f.user_id')} GROUP BY f.episode_num, f.stars`,
     ),
-    // E-books open to learners: a published episode belongs to them.
+    // Episode tests open to learners: a published episode uses the materials row.
     q<{ num: number }>(
       db,
-      `SELECT b.num FROM ebooks b
-       WHERE EXISTS (SELECT 1 FROM episodes e WHERE e.ebook_num = b.num AND e.status = 'published') ORDER BY b.num`,
+      `SELECT b.num FROM episode_materials b
+       WHERE EXISTS (SELECT 1 FROM episodes e WHERE e.materials_num = b.num AND e.status = 'published') ORDER BY b.num`,
     ),
-    q<{ ebook_num: number; takers: number; passed: number | null }>(
+    q<{ materials_num: number; takers: number; passed: number | null }>(
       db,
-      `SELECT r.ebook_num, COUNT(*) AS takers, SUM(CASE WHEN r.passed = 1 THEN 1 ELSE 0 END) AS passed
-       FROM ebook_test_results r WHERE r.submitted_at > 0 AND ${learnerOnly('r.user_id')} GROUP BY r.ebook_num`,
+      `SELECT r.materials_num, COUNT(*) AS takers, SUM(CASE WHEN r.passed = 1 THEN 1 ELSE 0 END) AS passed
+       FROM episode_test_results r WHERE r.submitted_at > 0 AND ${learnerOnly('r.user_id')} GROUP BY r.materials_num`,
     ),
     q<{
       n: number;
@@ -452,8 +452,8 @@ route(routes, adminStatsApi.learning, async (c) => {
     addStars(d, r.stars, r.n);
     dists.set(r.episode_num, d);
   }
-  const results = new Map(ebookResults.map((r) => [r.ebook_num, r]));
-  const ebookNums = [...new Set([...ebooks.map((b) => b.num), ...ebookResults.map((r) => r.ebook_num)])].sort(
+  const results = new Map(testResults.map((r) => [r.materials_num, r]));
+  const materialsNums = [...new Set([...materials.map((b) => b.num), ...testResults.map((r) => r.materials_num)])].sort(
     (a, b) => a - b,
   );
   const activeBy = new Map(active.map((r) => [r.local_date, r.n]));
@@ -474,11 +474,11 @@ route(routes, adminStatsApi.learning, async (c) => {
         nps: s.nps,
       };
     }),
-    ebookTests: ebookNums.map((n) => {
+    episodeTests: materialsNums.map((n) => {
       const r = results.get(n);
       const takers = r?.takers ?? 0;
       const passed = r?.passed ?? 0;
-      return { ebookNum: n, takers, passed, passPct: pct(passed, takers) };
+      return { materialsNum: n, takers, passed, passPct: pct(passed, takers) };
     }),
     seasonTests: seasons.map((s) => ({
       seasonN: s.n,

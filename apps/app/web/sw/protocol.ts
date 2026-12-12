@@ -7,14 +7,17 @@ export { IDEMPOTENCY_HEADER, isOutboxPath, OUTBOX_USER_HEADER } from '@tie/share
  * plan, state by session), so logout deletes all of them.
  */
 export const CACHE_NAMES = {
-  content: 'tie-content-v1',
-  manifest: 'tie-content-manifest-v1',
+  content: 'tie-content-v2',
+  manifest: 'tie-content-manifest-v2',
   me: 'tie-api-me-v1',
   media: 'tie-media-v1',
   avatars: 'tie-avatars-v1',
 } as const;
 
 export const USER_CACHES: readonly string[] = Object.values(CACHE_NAMES);
+
+/** Filled by earlier versions (content files in the shape before migration 0025); dropped on activate. */
+export const RETIRED_CACHES: readonly string[] = ['tie-content-v1', 'tie-content-manifest-v1'];
 
 /** Never cached: the LGPD export holds everything about the user and must not outlive the download. */
 export const isUncacheableMePath = (pathname: string): boolean => pathname === '/api/me/export';

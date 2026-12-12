@@ -9,10 +9,10 @@
 // or was queued offline (no award to play yet).
 import { batch } from '@preact/signals';
 import { LIMITS, STEP } from '@tie/shared/constants';
-import { ebookApi } from '@tie/shared/contracts/ebook';
 import { extrasApi } from '@tie/shared/contracts/extras';
 import { type AwardResult, type GameEventBody, gameApi } from '@tie/shared/contracts/game';
 import type { EndpointDef, ResOf } from '@tie/shared/contracts/http';
+import { materialsApi } from '@tie/shared/contracts/materials';
 import { type ClientTurn, micApi, type StartSessionBody } from '@tie/shared/contracts/mic';
 import { type MicScoreSource, progressApi } from '@tie/shared/contracts/progress';
 import { type CardSource, type NewCard, srsApi } from '@tie/shared/contracts/srs';
@@ -170,7 +170,7 @@ export const saveMicScore = (phraseId: string, score: number, source: MicScoreSo
 /** Saves test answers (null clears one); `reset` is testRedo (answers and the done flag cleared). */
 export const saveTestAnswers = (n: number, answers: Readonly<Record<string, TestAnswer | null>>, reset = false) =>
   send(
-    ebookApi.testAnswers,
+    materialsApi.testAnswers,
     { body: { answers: { ...answers }, ...(reset ? { reset } : {}) }, params: { n } },
     {
       optimistic: (s) => {
@@ -187,7 +187,7 @@ export const saveTestAnswers = (n: number, answers: Readonly<Record<string, Test
 /** testSubmit: done + score; passing awards test_pass, failing plays the soft sfx. */
 export const submitTest = (n: number, answers?: Readonly<Record<string, TestAnswer | null>>) =>
   send(
-    ebookApi.testSubmit,
+    materialsApi.testSubmit,
     { params: { n }, body: answers ? { answers: { ...answers } } : {} },
     {
       apply: (r, s) => {

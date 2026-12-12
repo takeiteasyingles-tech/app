@@ -1,9 +1,9 @@
 // Published content (the prototype's TIE.data): GET /api/content/manifest, then the immutable
-// versioned files catalog.json, ep/{n}.json, ebook/{n}.json and extra/{id}.json. Each file is
+// versioned files catalog.json, ep/{n}.json, materials/{n}.json and extra/{id}.json. Each file is
 // fetched once per version and shared by every screen; the catalog is also a signal, so chrome that
 // depends on it (levels, assistant voices, avatar images) re-renders when it lands.
 import { computed, effect, signal, untracked } from '@preact/signals';
-import type { Catalog, ContentManifest, Ebook, Episode, Extra } from '@tie/shared/content/schema';
+import type { Catalog, ContentManifest, Episode, Extra, Materials } from '@tie/shared/content/schema';
 import { contentApi, contentFileUrl } from '@tie/shared/contracts/content';
 import { useEffect, useState } from 'preact/hooks';
 import { call } from '../api';
@@ -61,7 +61,7 @@ export function loadCatalog(): Promise<Catalog> {
 }
 
 export const loadEpisode = (num: number): Promise<Episode> => loadFile<Episode>(`ep/${num}.json`);
-export const loadEbook = (num: number): Promise<Ebook> => loadFile<Ebook>(`ebook/${num}.json`);
+export const loadMaterials = (num: number): Promise<Materials> => loadFile<Materials>(`materials/${num}.json`);
 export const loadExtra = (id: string): Promise<Extra> => loadFile<Extra>(`extra/${id}.json`);
 
 export interface ContentState<T> {

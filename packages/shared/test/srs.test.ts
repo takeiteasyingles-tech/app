@@ -33,7 +33,7 @@ describe('srs parity with review.js', () => {
     for (const n of [1, 2, 5]) {
       const E = T.data.EPS[n];
       const ep = tsEpisode(T.data, n);
-      // Production steps 1-2 are the prototype's 1-2 and 3-9 its 4-10 (no e-book step); past the last is 10 vs 11.
+      // Production steps 1-2 are the prototype's 1-2 and 3-9 its 4-10 (without the prototype's step 3); past the last is 10 vs 11.
       const proto = (p: number | undefined) => (p === undefined || p <= 2 ? p : p + 1);
       for (const upTo of [undefined, 0, 1, 3, 4, 7, 8, 9, 10]) {
         expect(cardsOf(ep, upTo), `${n}/${upTo}`).toEqual(plain(T.review.cardsOf(E, proto(upTo))));

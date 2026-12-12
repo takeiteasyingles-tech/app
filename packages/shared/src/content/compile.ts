@@ -1,5 +1,5 @@
 // Content compiler: D1 content rows → the Zod-validated JSON snapshots published to R2 under
-// content/{ver}/ (catalog.json, ep/{n}.json, ebook/{n}.json, extra/{id}.json) plus their manifest.
+// content/{ver}/ (catalog.json, ep/{n}.json, materials/{n}.json, extra/{id}.json) plus their manifest.
 // Pure and runtime-neutral (Workers, Node, browser): the seed calls it from Node, the admin publish
 // route from the admin Worker. Media ids become '/m/<r2_key>' URLs; assistant personas never leave.
 //
@@ -7,7 +7,7 @@
 // and then written into the catalog, so republishing identical content yields the same version.
 
 import type { z } from 'zod';
-import { EBOOK_EXTRAS } from '../constants';
+import { EPISODE_EXTRAS } from '../constants';
 import { mediaUrl } from '../contracts/content';
 import { episodeTestPassScore, pickEpisodeTest } from '../domain/episodeTest';
 import { micSpeaker, type SpeakerLine } from '../domain/micSpeaker';
@@ -32,11 +32,11 @@ import {
   CONTENT_FILES,
   type ContentManifest,
   ContentManifest as ContentManifestSchema,
-  Ebook,
   Episode,
   type EpisodeIndexEntry,
   Extra,
   type ExtraMeta,
+  Materials,
   MicAvatar,
   type MicAvatarPublic,
   type MicCatalog,
@@ -88,7 +88,7 @@ export interface EpisodeRowDb {
   title: string;
   season_n: Num;
   status: string;
-  ebook_num: Num;
+  materials_num: Num;
   extra_id?: Text;
   synopsis: Text;
   intro_media: Text;
@@ -148,19 +148,14 @@ export interface ExerciseItemRowDb {
   fix: Text;
   say: Text;
 }
-export interface EbookRowDb {
+export interface MaterialsRowDb {
   num: number;
-  title: string;
-  eps_label: Text;
-  scope: Text;
   five: string;
-  real: string;
   lead: string;
   chat: string;
   extras_cards: string;
-  /** 0018: JSON array of EBOOK_EXTRAS. */
+  /** 0018: JSON array of EPISODE_EXTRAS. */
   extras_on?: string;
-  pdf_media: Text;
   pass_score: number;
   test_enabled?: number;
   test_required_episodes?: string;
@@ -169,7 +164,7 @@ export interface EbookRowDb {
 }
 export interface TestQuestionRowDb {
   id: string;
-  ebook_num: number;
+  materials_num: number;
   part_idx: number;
   part_title: string;
   n: number;
@@ -311,8 +306,8 @@ export interface ContentRows {
   mic_phrases: MicPhraseRowDb[];
   exercises: ExerciseRowDb[];
   exercise_items: ExerciseItemRowDb[];
-  ebooks: EbookRowDb[];
-  ebook_test_questions: TestQuestionRowDb[];
+  episode_materials: MaterialsRowDb[];
+  episode_test_questions: TestQuestionRowDb[];
   extras: ExtraRowDb[];
   albums: AlbumRowDb[];
   album_tracks: TrackRowDb[];
@@ -336,8 +331,8 @@ export const CONTENT_TABLES = [
   'mic_phrases',
   'exercises',
   'exercise_items',
-  'ebooks',
-  'ebook_test_questions',
+  'episode_materials',
+  'episode_test_questions',
   'extras',
   'albums',
   'album_tracks',
@@ -494,54 +489,54 @@ export async function compileContent(rows: ContentRows, opts: CompileOptions): P
   const cast = Object.fromEntries(rows.cast_members.map((c) => [c.name, { initials: c.initials, color: c.color }]));
 
   const episodesSorted = [...rows.episodes].sort((a, b) => a.num - b.num);
-  const ebooksSorted = [...rows.ebooks].sort((a, b) => a.num - b.num);
-  const ebookByNum = new Map(ebooksSorted.map((e) => [e.num, e]));
-  const questionsByEbook = new Map<number, TestQuestionRowDb[]>();
-  for (const q of rows.ebook_test_questions) {
-    const list = questionsByEbook.get(q.ebook_num) ?? [];
+  const materialsSorted = [...rows.episode_materials].sort((a, b) => a.num - b.num);
+  const materialsByNum = new Map(materialsSorted.map((e) => [e.num, e]));
+  const questionsByMaterials = new Map<number, TestQuestionRowDb[]>();
+  for (const q of rows.episode_test_questions) {
+    const list = questionsByMaterials.get(q.materials_num) ?? [];
     list.push(q);
-    questionsByEbook.set(q.ebook_num, list);
+    questionsByMaterials.set(q.materials_num, list);
   }
-  const epsOfEbook = (n: number) => episodesSorted.filter((e) => e.ebook_num === n).map((e) => e.num);
+  const epsOfMaterials = (n: number) => episodesSorted.filter((e) => e.materials_num === n).map((e) => e.num);
   // PROD (spec 05 "Take the Test: six questions"): each test keeps EPISODE_TEST_SIZE of its questions;
   // the pass score keeps its share of the full test (episodeTestPassScore).
   const fullTestSize = new Map<number, number>();
-  for (const [n, list] of questionsByEbook) {
+  for (const [n, list] of questionsByMaterials) {
     fullTestSize.set(n, list.length);
     const cands = list.map((row) => ({ part: row.part_idx, n: row.n, ep: row.ep_num ?? null, row }));
-    questionsByEbook.set(
+    questionsByMaterials.set(
       n,
-      pickEpisodeTest(cands, epsOfEbook(n)).map((c) => c.row),
+      pickEpisodeTest(cands, epsOfMaterials(n)).map((c) => c.row),
     );
   }
 
-  /** Keep the episode's test and optional extras available even without reading material. */
-  const ebookAvailable = (e: EbookRowDb): boolean =>
-    episodesSorted.some((ep) => ep.ebook_num === e.num && ep.status === 'published') ||
-    (questionsByEbook.get(e.num)?.length ?? 0) > 0 ||
-    J<unknown[]>(e.five, [], `ebooks.${e.num}.five`).length > 0 ||
-    J<unknown[]>(e.lead, [], `ebooks.${e.num}.lead`).length > 0;
+  /** Rows worth shipping: a published episode uses them, or they have a test or extras. */
+  const materialsAvailable = (e: MaterialsRowDb): boolean =>
+    episodesSorted.some((ep) => ep.materials_num === e.num && ep.status === 'published') ||
+    (questionsByMaterials.get(e.num)?.length ?? 0) > 0 ||
+    J<unknown[]>(e.five, [], `episode_materials.${e.num}.five`).length > 0 ||
+    J<unknown[]>(e.lead, [], `episode_materials.${e.num}.lead`).length > 0;
 
-  /** The extras an e-book row offers at its episode's end: switched on and with something to open. */
-  const offeredExtras = (e: EbookRowDb | null): (typeof EBOOK_EXTRAS)[number][] => {
+  /** The extras a materials row offers at its episode's end: switched on and with something to open. */
+  const offeredExtras = (e: MaterialsRowDb | null): (typeof EPISODE_EXTRAS)[number][] => {
     if (!e) return [];
-    const on = quiet<string[]>(e.extras_on ?? JSON.stringify(EBOOK_EXTRAS), [...EBOOK_EXTRAS]);
+    const on = quiet<string[]>(e.extras_on ?? JSON.stringify(EPISODE_EXTRAS), [...EPISODE_EXTRAS]);
     const cards = quiet<{ go?: string }[]>(e.extras_cards, []);
     const has = (k: string): boolean =>
       k === 'out'
         ? cards.some((x) => !x.go)
         : quiet<unknown[]>((e as unknown as Record<string, string>)[k], []).length > 0 &&
           cards.some((x) => x.go?.endsWith(`/${k}`));
-    return EBOOK_EXTRAS.filter((k) => k !== 'real' && on.includes(k) && has(k));
+    return EPISODE_EXTRAS.filter((k) => on.includes(k) && has(k));
   };
   const episodeIndex: EpisodeIndexEntry[] = episodesSorted.map((e) => ({
     num: e.num,
     title: e.title,
     status: e.status as EpisodeIndexEntry['status'],
     season: e.season_n,
-    ebook: e.ebook_num,
+    materials: e.materials_num,
     extra: e.extra_id ?? null,
-    extras: e.ebook_num != null ? offeredExtras(ebookByNum.get(e.ebook_num) ?? null) : [],
+    extras: e.materials_num != null ? offeredExtras(materialsByNum.get(e.materials_num) ?? null) : [],
   }));
 
   // ----- Onboarding option lists -----
@@ -775,8 +770,8 @@ export async function compileContent(rows: ContentRows, opts: CompileOptions): P
   for (const e of episodesSorted) {
     if (e.status !== 'published') continue;
     const file = CONTENT_FILES.episode(e.num);
-    const eb = e.ebook_num != null ? ebookByNum.get(e.ebook_num) : undefined;
-    if (!eb) issues.push({ file, path: 'ebook', message: `published episode ${e.num} has no e-book row` });
+    const mat = e.materials_num != null ? materialsByNum.get(e.materials_num) : undefined;
+    if (!mat) issues.push({ file, path: 'materials', message: `published episode ${e.num} has no materials row` });
     const w = (col: string) => `episodes.${e.num}.${col}`;
     const youtube = e.scene_youtube || null;
     if (youtube && !YOUTUBE_ID_RE.test(youtube))
@@ -786,7 +781,7 @@ export async function compileContent(rows: ContentRows, opts: CompileOptions): P
       title: e.title,
       status: e.status,
       season: e.season_n,
-      ebook: e.ebook_num,
+      materials: e.materials_num,
       synopsis: str(e.synopsis),
       introAudio: url(e.intro_media, w('intro_media')),
       songAudio: url(e.song_media, w('song_media')),
@@ -795,7 +790,7 @@ export async function compileContent(rows: ContentRows, opts: CompileOptions): P
       // Only when set, so the snapshots of episodes with an uploaded scene stay byte-identical.
       ...(youtube ? { sceneYoutube: youtube } : {}),
       lookAudio: url(e.look_media, w('look_media')),
-      testCount: eb && eb.test_enabled !== 0 ? (questionsByEbook.get(eb.num)?.length ?? 0) : 0,
+      testCount: mat && mat.test_enabled !== 0 ? (questionsByMaterials.get(mat.num)?.length ?? 0) : 0,
       sceneImage: url(scenes.episodes[String(e.num)] ?? scenes.default, 'content_blobs.scene_images'),
       sceneNote: str(e.scene_note),
       lyrics: lyricsOf(e),
@@ -846,13 +841,13 @@ export async function compileContent(rows: ContentRows, opts: CompileOptions): P
     episodeNums.push(e.num);
   }
 
-  // ----- Episode tests and optional extras (legacy storage key) -----
-  const ebookNums: number[] = [];
-  for (const eb of ebooksSorted) {
-    if (!ebookAvailable(eb)) continue;
-    const file = CONTENT_FILES.ebook(eb.num);
-    const episodes = epsOfEbook(eb.num);
-    const qs = [...(questionsByEbook.get(eb.num) ?? [])].sort((a, b) => a.part_idx - b.part_idx || a.n - b.n);
+  // ----- Episode materials: tests and optional extras -----
+  const materialsNums: number[] = [];
+  for (const mat of materialsSorted) {
+    if (!materialsAvailable(mat)) continue;
+    const file = CONTENT_FILES.materials(mat.num);
+    const episodes = epsOfMaterials(mat.num);
+    const qs = [...(questionsByMaterials.get(mat.num) ?? [])].sort((a, b) => a.part_idx - b.part_idx || a.n - b.n);
     const parts: TestPart[] = [];
     for (const q of qs) {
       let part = parts[q.part_idx];
@@ -860,8 +855,8 @@ export async function compileContent(rows: ContentRows, opts: CompileOptions): P
         part = { title: q.part_title, qs: [] };
         parts[q.part_idx] = part;
       }
-      const opts = J<string[] | null>(q.opts, null, `ebook_test_questions.${q.id}.opts`);
-      const acc = J<string[] | null>(q.accept, null, `ebook_test_questions.${q.id}.accept`);
+      const opts = J<string[] | null>(q.opts, null, `episode_test_questions.${q.id}.opts`);
+      const acc = J<string[] | null>(q.accept, null, `episode_test_questions.${q.id}.accept`);
       const out: TestQuestion = {
         id: q.id,
         n: q.n,
@@ -877,31 +872,29 @@ export async function compileContent(rows: ContentRows, opts: CompileOptions): P
       part.qs.push(out);
     }
     const draft = {
-      num: eb.num,
+      num: mat.num,
       episodes,
-      five: J(eb.five, [], `ebooks.${eb.num}.five`),
-      lead: J(eb.lead, [], `ebooks.${eb.num}.lead`),
-      chat: J(eb.chat, [], `ebooks.${eb.num}.chat`),
-      extrasCards: J<{ go: string }[]>(eb.extras_cards, [], `ebooks.${eb.num}.extras_cards`).filter(
-        (card) => !card.go?.endsWith('/real'),
-      ),
+      five: J(mat.five, [], `episode_materials.${mat.num}.five`),
+      lead: J(mat.lead, [], `episode_materials.${mat.num}.lead`),
+      chat: J(mat.chat, [], `episode_materials.${mat.num}.chat`),
+      extrasCards: J<{ go: string }[]>(mat.extras_cards, [], `episode_materials.${mat.num}.extras_cards`),
       extrasOn: J<string[]>(
-        eb.extras_on ?? JSON.stringify(EBOOK_EXTRAS),
-        [...EBOOK_EXTRAS],
-        `ebooks.${eb.num}.extras_on`,
-      ).filter((part) => part !== 'real'),
-      passScore: episodeTestPassScore(eb.pass_score, fullTestSize.get(eb.num) ?? 0, qs.length),
-      testEnabled: eb.test_enabled !== 0,
-      testRequiredEpisodes: J<number[]>(
-        eb.test_required_episodes ?? '[]',
-        [],
-        `ebooks.${eb.num}.test_required_episodes`,
+        mat.extras_on ?? JSON.stringify(EPISODE_EXTRAS),
+        [...EPISODE_EXTRAS],
+        `episode_materials.${mat.num}.extras_on`,
       ),
-      testMinCompleted: eb.test_min_completed ?? null,
+      passScore: episodeTestPassScore(mat.pass_score, fullTestSize.get(mat.num) ?? 0, qs.length),
+      testEnabled: mat.test_enabled !== 0,
+      testRequiredEpisodes: J<number[]>(
+        mat.test_required_episodes ?? '[]',
+        [],
+        `episode_materials.${mat.num}.test_required_episodes`,
+      ),
+      testMinCompleted: mat.test_min_completed ?? null,
       test: parts.filter(Boolean),
     };
-    files[file] = JSON.stringify(validate(Ebook, draft, file, issues));
-    ebookNums.push(eb.num);
+    files[file] = JSON.stringify(validate(Materials, draft, file, issues));
+    materialsNums.push(mat.num);
   }
 
   // ----- Extras -----
@@ -936,7 +929,7 @@ export async function compileContent(rows: ContentRows, opts: CompileOptions): P
   const manifest = ContentManifestSchema.parse({
     version,
     publishedAt: opts.publishedAt,
-    files: { catalog: CONTENT_FILES.catalog, episodes: episodeNums, ebooks: ebookNums, extras: extraIds },
+    files: { catalog: CONTENT_FILES.catalog, episodes: episodeNums, materials: materialsNums, extras: extraIds },
   });
 
   const ordered: Record<string, string> = {};
