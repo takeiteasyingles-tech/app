@@ -40,6 +40,19 @@ The foundation (F0) has been built and verified. The first section lists known i
 
 ## Accepted production deviations
 
+### Founder waitlist and invitation-only enrollment (2026-12-11, redone 2026-12-12)
+
+The public course home (`web/home.html`, design from the "Alunos Fundadores" landing reviewed on
+2026-12-12) collects founder applications in `founder_waitlist` instead of creating learner
+accounts: the "Aluno Fundador" header button, the `#fundadores` section with the waitlist form, a
+closing call ("Ainda dá tempo de ser Aluno Fundador.") and a founder FAQ item. Applicants under 18
+name a legal guardian, who consents in the form and receives a copy of the invitation (migration
+0024). Staff review the queue under Admin → Alunos Fundadores and send one-time, seven-day
+invitations. The student login route remains accessible by direct URL (`/app#/entrar`), but the
+public home no longer links to it. New student signup requires a matching unexpired invite token;
+existing accounts can still log in. This is a launch decision requested after the original
+prototype was built (migrations 0022–0024, `foundersApi`).
+
 Screens that knowingly depart from the prototype's markup (the golden rule's "same DOM/classes"), because the prototype had a placeholder, a layout defect or a weaker behaviour there. Every behaviour in 01-features still works. The DOM-signature diffs against `prototipo/` for these routes are expected.
 
 ### Cross-cutting product changes (2026-10-18, from the client's tests on phones)

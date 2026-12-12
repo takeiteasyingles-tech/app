@@ -1,11 +1,10 @@
 // Course home (web/home.html): the page's phase (pre-premiere, MVP, official launch), the premiere
-// countdown, the demo conversation with the Woods and the sign-up form, which hands its fields to the
-// app's own sign-up (#/cadastro/1) where the visitor picks a password and the account is created.
+// countdown, the demo conversation with the Woods and the Alunos Fundadores waitlist form, which posts
+// to /api/founders. Staff invite each founder from the admin; the invitation opens the app's sign-up.
 // The CSP forbids innerHTML: every node is built with the DOM API.
 import '@tie/ui/css/fonts.css';
 import './site.css';
-import { writeSignupHandoff } from '../core/signupHandoff';
-import { APP_BASE, type Fase, SITE } from './config';
+import { type Fase, SITE } from './config';
 import { CONVERSAS, type Opcao, type Personagem, RESULTADOS, type Tipo } from './conversa';
 
 /* ---------- Phase ---------- */
@@ -21,7 +20,7 @@ function faseAtual(): Fase {
 }
 const FASE = faseAtual();
 document.body.classList.add(`fase-${FASE}`);
-const CTA_EPISODIO = FASE === 'pre' ? 'Garantir meu acesso ao Episódio 1' : 'Assistir ao Episódio 1 grátis';
+const CTA_EPISODIO = FASE === 'pre' ? 'Quero ser Aluno Fundador' : 'Assistir ao Episódio 1 grátis';
 
 const byId = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T | null;
 
@@ -39,7 +38,10 @@ function el<K extends keyof HTMLElementTagNameMap>(
 
 /* ---------- Countdown ---------- */
 
-if (FASE === 'pre') {
+const cdBox = document.querySelector<HTMLElement>('.countdown');
+// Forced 'pre' after the premiere date: nothing left to count down to.
+if (cdBox && FASE === 'pre' && new Date(SITE.estreia).getTime() <= Date.now()) cdBox.hidden = true;
+if (FASE === 'pre' && cdBox && !cdBox.hidden) {
   const alvo = new Date(SITE.estreia).getTime();
   const cell = (k: string) => document.querySelector<HTMLElement>(`[data-cd="${k}"]`);
   const [d, h, m] = [cell('d'), cell('h'), cell('m')];
@@ -180,7 +182,7 @@ if (pick && chat && body && opcoesEl && resEl && barra) {
   });
 }
 
-/* ---------- Sign-up: hands the fields over to the app's sign-up ---------- */
+/* ---------- Alunos Fundadores: the waitlist form (POST /api/founders) ---------- */
 
 /** Age from dd/mm/aaaa, or null when it is not a real past date. */
 function idade(str: string, hoje = new Date()): number | null {
@@ -196,19 +198,28 @@ function idade(str: string, hoje = new Date()): number | null {
   return anos;
 }
 
-/** dd/mm/aaaa → YYYY-MM-DD (the app's date input). */
+/** dd/mm/aaaa → YYYY-MM-DD. */
 const isoDe = (br: string) => br.split('/').reverse().join('-');
 
 const emailOk = (v: string) => /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(v);
+const nomeCompleto = (v: string) => v.trim().split(/\s+/).length >= 2;
 
 const form = byId<HTMLFormElement>('form-cadastro');
 const nasc = byId<HTMLInputElement>('f-nasc');
+const blocoResp = byId('bloco-responsavel');
+const erroEl = byId('form-erro');
+
+const menorDeIdade = (v: string) => {
+  const anos = idade(v);
+  return anos !== null && anos < 18;
+};
 
 nasc?.addEventListener('input', () => {
   let v = nasc.value.replace(/\D/g, '').slice(0, 8);
   if (v.length > 4) v = `${v.slice(0, 2)}/${v.slice(2, 4)}/${v.slice(4)}`;
   else if (v.length > 2) v = `${v.slice(0, 2)}/${v.slice(2)}`;
   nasc.value = v;
+  blocoResp?.classList.toggle('show', menorDeIdade(v));
 });
 
 function marcar(input: HTMLInputElement, ok: boolean): boolean {
@@ -217,8 +228,160 @@ function marcar(input: HTMLInputElement, ok: boolean): boolean {
   return ok;
 }
 
-form?.addEventListener('submit', (e) => {
+function mostrarErro(msg: string) {
+  if (!erroEl) return;
+  erroEl.textContent = msg;
+  erroEl.hidden = !msg;
+}
+
+/* Turnstile: loads on the first interaction with the form; "interaction-only", so it takes no space
+   unless Cloudflare needs a click. The CSP allows challenges.cloudflare.com (script-src, frame-src). */
+
+interface TurnstileApi {
+  render(el: HTMLElement, opts: Record<string, unknown>): string;
+  reset(id: string): void;
+}
+type TurnstileWindow = Window & { turnstile?: TurnstileApi };
+
+const TEST_SITEKEY = '1x00000000000000000000AA';
+const DUMMY_TOKEN = 'XXXX.DUMMY.TOKEN.XXXX';
+const ERRO_VERIFICACAO = 'Não deu para fazer a verificação de segurança. Confira a internet e tente de novo.';
+const ts = {
+  started: false,
+  widget: '',
+  api: null as TurnstileApi | null,
+  token: '',
+  interactive: false,
+  waiters: [] as ((t: string | null) => void)[],
+};
+let configP: Promise<{ termsVersion: string; turnstileSiteKey: string }> | null = null;
+
+function siteConfig() {
+  configP ??= fetch('/api/auth/config', { headers: { Accept: 'application/json' } })
+    .then((res) => {
+      if (!res.ok) throw new Error('config');
+      return res.json() as Promise<{ termsVersion: string; turnstileSiteKey: string }>;
+    })
+    .catch((err: unknown) => {
+      configP = null;
+      throw err;
+    });
+  return configP;
+}
+
+function settle(t: string | null) {
+  for (const fn of ts.waiters.splice(0)) fn(t);
+}
+
+function loadTurnstile(): Promise<TurnstileApi> {
+  const w = window as TurnstileWindow;
+  if (w.turnstile) return Promise.resolve(w.turnstile);
+  return new Promise((resolve, reject) => {
+    const s = document.createElement('script');
+    s.src = 'https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit';
+    s.async = true;
+    s.onload = () => (w.turnstile ? resolve(w.turnstile) : reject(new Error('turnstile')));
+    s.onerror = () => {
+      s.remove();
+      reject(new Error('turnstile'));
+    };
+    document.head.append(s);
+  });
+}
+
+function startTurnstile() {
+  if (ts.started) return;
+  ts.started = true;
+  void siteConfig()
+    .then(async (cfg) => {
+      const key = cfg.turnstileSiteKey;
+      // Local dev uses Cloudflare's always-pass test key; the server accepts its dummy token.
+      if (!key || key === TEST_SITEKEY) {
+        ts.token = DUMMY_TOKEN;
+        settle(DUMMY_TOKEN);
+        return;
+      }
+      const api = await loadTurnstile();
+      const holder = byId('cf-turnstile');
+      if (!holder) throw new Error('turnstile holder');
+      ts.api = api;
+      ts.widget = api.render(holder, {
+        sitekey: key,
+        action: 'signup',
+        appearance: 'interaction-only',
+        language: 'pt-br',
+        'refresh-expired': 'auto',
+        callback: (t: string) => {
+          ts.token = t;
+          ts.interactive = false;
+          settle(t);
+        },
+        'expired-callback': () => {
+          ts.token = '';
+        },
+        'before-interactive-callback': () => {
+          ts.interactive = true;
+        },
+        'after-interactive-callback': () => {
+          ts.interactive = false;
+        },
+        'error-callback': () => {
+          ts.token = '';
+          settle(null);
+          return true;
+        },
+      });
+    })
+    .catch(() => {
+      ts.started = false;
+      settle(null);
+    });
+}
+
+/** A fresh token: waits up to 20 s, or up to 3 min while Cloudflare shows its checkbox. */
+function turnstileToken(): Promise<string> {
+  if (ts.token) return Promise.resolve(ts.token);
+  startTurnstile();
+  return new Promise((resolve, reject) => {
+    const inicio = Date.now();
+    const done = (t: string | null) => {
+      clearInterval(timer);
+      if (t) resolve(t);
+      else reject(new Error(ERRO_VERIFICACAO));
+    };
+    const timer = setInterval(() => {
+      const limite = ts.interactive ? 180_000 : 20_000;
+      if (Date.now() - inicio < limite) {
+        if (ts.interactive) mostrarErro('Marque a caixa “Confirme que é humano” logo acima do botão.');
+        return;
+      }
+      ts.waiters = ts.waiters.filter((w) => w !== done);
+      done(null);
+    }, 1000);
+    ts.waiters.push(done);
+  });
+}
+
+function resetTurnstile() {
+  if (ts.token === DUMMY_TOKEN) return;
+  ts.token = '';
+  if (ts.api && ts.widget) {
+    try {
+      ts.api.reset(ts.widget);
+    } catch {
+      // The next submit renders again.
+    }
+  }
+}
+
+form?.addEventListener('focusin', startTurnstile, { once: true });
+
+const btnEnviar = form?.querySelector<HTMLButtonElement>('button[type="submit"]') ?? null;
+
+form?.addEventListener('submit', async (e) => {
   e.preventDefault();
+  if (btnEnviar?.disabled) return;
+  mostrarErro('');
   const campo = (name: string) => form.elements.namedItem(name) as HTMLInputElement;
   const nome = campo('nome');
   const apelido = campo('apelido');
@@ -227,12 +390,23 @@ form?.addEventListener('submit', (e) => {
   const aceite = campo('aceite');
 
   let ok = true;
-  ok = marcar(nome, nome.value.trim().split(/\s+/).length >= 2) && ok;
+  ok = marcar(nome, nomeCompleto(nome.value)) && ok;
   ok = marcar(apelido, apelido.value.trim().length >= 2) && ok;
-  // The app accepts ages 5 to 110 (cadastro/onb.ts accountErrors).
+  // The server accepts ages 5 to 110 (account/common.ts checkBirth).
   const anos = idade(nascimento.value);
   ok = marcar(nascimento, anos !== null && anos >= 5 && anos <= 110) && ok;
   ok = marcar(email, emailOk(email.value.trim())) && ok;
+  const menor = anos !== null && anos < 18;
+  if (menor) {
+    const respNome = campo('responsavel_nome');
+    const respEmail = campo('responsavel_email');
+    const respOk = campo('responsavel_autoriza');
+    ok = marcar(respNome, nomeCompleto(respNome.value)) && ok;
+    const re = respEmail.value.trim().toLowerCase();
+    ok = marcar(respEmail, emailOk(re) && re !== email.value.trim().toLowerCase()) && ok;
+    byId('check-resp')?.classList.toggle('invalido', !respOk.checked);
+    ok = respOk.checked && ok;
+  }
   byId('check-termos')?.classList.toggle('invalido', !aceite.checked);
   ok = aceite.checked && ok;
   if (!ok) {
@@ -240,19 +414,50 @@ form?.addEventListener('submit', (e) => {
     return;
   }
 
-  writeSignupHandoff({
-    fullName: nome.value.trim().replace(/\s+/g, ' '),
-    name: apelido.value.trim(),
-    birth: isoDe(nascimento.value),
-    email: email.value.trim(),
-  });
-  const btn = form.querySelector<HTMLButtonElement>('button[type="submit"]');
-  if (btn) btn.disabled = true;
-  location.assign(`${APP_BASE}#/cadastro/1`);
-});
-
-// Back from the app's sign-up (bfcache): the button works again.
-window.addEventListener('pageshow', () => {
-  const btn = form?.querySelector<HTMLButtonElement>('button[type="submit"]');
-  if (btn) btn.disabled = false;
+  if (btnEnviar) btnEnviar.disabled = true;
+  try {
+    const [cfg, token] = await Promise.all([siteConfig(), turnstileToken()]);
+    mostrarErro('');
+    const res = await fetch('/api/founders', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+      body: JSON.stringify({
+        fullName: nome.value.trim().replace(/\s+/g, ' '),
+        name: apelido.value.trim(),
+        birth: isoDe(nascimento.value),
+        email: email.value.trim(),
+        termsVersion: cfg.termsVersion,
+        acceptTerms: true,
+        turnstileToken: token,
+        ...(menor
+          ? {
+              guardian: {
+                name: campo('responsavel_nome').value.trim().replace(/\s+/g, ' '),
+                email: campo('responsavel_email').value.trim(),
+                consent: true,
+              },
+            }
+          : {}),
+      }),
+    });
+    if (!res.ok) {
+      const body = (await res.json().catch(() => null)) as { error?: { message?: string } } | null;
+      throw new Error(body?.error?.message || 'Não conseguimos concluir o cadastro agora. Tente de novo em instantes.');
+    }
+    const sNome = byId('s-nome');
+    if (sNome) sNome.textContent = apelido.value.trim();
+    const sTexto = byId('s-texto');
+    if (sTexto) {
+      sTexto.textContent = menor
+        ? `Sua vaga de Aluno Fundador está guardada. O convite chega antes da abertura ao público, no seu e-mail e no de ${campo('responsavel_email').value.trim()}.`
+        : 'Sua vaga de Aluno Fundador está guardada. Você vai receber o convite por e-mail antes da abertura ao público.';
+    }
+    form.hidden = true;
+    byId('sucesso')?.classList.add('show');
+  } catch (err) {
+    mostrarErro(err instanceof Error ? err.message : 'Tente de novo em instantes.');
+  } finally {
+    resetTurnstile();
+    if (btnEnviar) btnEnviar.disabled = false;
+  }
 });

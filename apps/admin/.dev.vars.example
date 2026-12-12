@@ -6,6 +6,7 @@
 APP_ORIGIN=http://localhost:8788
 # The student app the invite and reset links point to.
 STUDENT_APP_ORIGIN=http://localhost:8787
+MAIL_FROM=Take It Easy <onboarding@resend.dev>
 TURNSTILE_SITEKEY=1x00000000000000000000AA
 COOKIE_PREFIX=
 

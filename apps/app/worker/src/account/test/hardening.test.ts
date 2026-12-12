@@ -286,11 +286,24 @@ describe('spec 06 auth minors', () => {
 });
 
 describe('account route limits', () => {
-  it('rate limits the export per user', async () => {
+  it('rate limits the export per user when the binding refuses it', async () => {
     const { client } = await signup('exp@example.com');
+    const keys: string[] = [];
+    const limited = new Client({
+      ...testEnv,
+      RL_AUTH: {
+        async limit({ key }: { key: string }) {
+          keys.push(key);
+          return { success: keys.length <= 5 };
+        },
+      } as RateLimit,
+    });
+    for (const [key, value] of client.cookies) limited.cookies.set(key, value);
     const codes: number[] = [];
-    for (let i = 0; i < 6; i++) codes.push((await client.send(M.export.path)).status);
+    for (let i = 0; i < 6; i++) codes.push((await limited.send(M.export.path)).status);
     expect(codes.slice(0, 5)).toEqual([200, 200, 200, 200, 200]);
     expect(codes[5]).toBe(429);
+    expect(new Set(keys).size).toBe(1);
+    expect(keys[0]).toMatch(/^RL_AUTH:u:.+\|export$/);
   });
 });

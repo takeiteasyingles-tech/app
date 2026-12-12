@@ -244,10 +244,6 @@ h3 {
   color: var(--azul-escuro);
 }
 /* Learners sign in from the home: the link stays at every width, before the CTA. */
-.nav .nav-entrar {
-  font-weight: 800;
-  white-space: nowrap;
-}
 .nav .btn {
   white-space: nowrap;
 }
@@ -265,9 +261,6 @@ h3 {
   }
   .nav {
     gap: 12px;
-  }
-  .nav .nav-entrar {
-    font-size: 14px;
   }
   .nav .btn {
     padding: 9px 12px;
@@ -1462,6 +1455,130 @@ section {
 .form-card .btn {
   width: 100%;
   margin-top: 22px;
+}
+.form-card h3,
+.sec-navy .form-card h3,
+.sec-navy .form-card .display {
+  color: var(--navy);
+}
+.form-card .form-erro {
+  color: #a8433b;
+  font-weight: 700;
+}
+.responsavel {
+  display: none;
+  margin-top: 18px;
+  padding: 18px;
+  border-radius: 14px;
+  background: var(--azul-claro);
+}
+.responsavel.show {
+  display: block;
+}
+.responsavel > p {
+  margin: 0;
+  color: var(--navy);
+  font-weight: 700;
+}
+.sucesso {
+  display: none;
+  text-align: center;
+  padding: 20px 0;
+}
+.sucesso.show {
+  display: block;
+}
+.sucesso .display {
+  font-size: 2.2rem;
+}
+
+/* ---------- Alunos Fundadores (header button, waitlist section, closing call) ---------- */
+.btn-fundador {
+  position: relative;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  font-size: 14px;
+  white-space: nowrap;
+}
+.btn-fundador .tip {
+  position: absolute;
+  top: calc(100% + 12px);
+  right: 0;
+  background: var(--navy);
+  color: var(--branco);
+  white-space: nowrap;
+  font-size: 14px;
+  font-weight: 700;
+  letter-spacing: 0;
+  text-transform: none;
+  padding: 9px 14px;
+  border-radius: 10px;
+  box-shadow: 0 10px 24px -12px rgba(15, 42, 85, 0.6);
+  opacity: 0;
+  transform: translateY(-4px);
+  pointer-events: none;
+  transition:
+    opacity 0.15s ease,
+    transform 0.15s ease;
+}
+.btn-fundador .tip::before {
+  content: "";
+  position: absolute;
+  top: -6px;
+  right: 24px;
+  width: 12px;
+  height: 12px;
+  background: var(--navy);
+  transform: rotate(45deg);
+}
+.btn-fundador:hover .tip,
+.btn-fundador:focus-visible .tip {
+  opacity: 1;
+  transform: none;
+}
+@media (hover: none) {
+  .btn-fundador .tip {
+    display: none;
+  }
+}
+@media (max-width: 480px) {
+  .btn-fundador {
+    font-size: 12px;
+    padding: 10px 14px;
+    letter-spacing: 0.04em;
+  }
+}
+.fund-sub {
+  margin-top: 28px;
+  color: var(--branco);
+}
+.vagas {
+  margin-top: 24px;
+  border-left: 4px solid var(--laranja);
+  padding: 4px 0 4px 16px;
+}
+.vagas b {
+  display: block;
+  color: var(--branco);
+  font-size: 1.15rem;
+}
+.vagas span {
+  color: #dde4f2;
+}
+.fund-apelo {
+  margin-top: 22px;
+  font-size: 1.1rem;
+  color: var(--branco);
+}
+.final-cta {
+  text-align: left;
+  padding: 72px 0;
+}
+.final-cta .btn {
+  margin-top: 24px;
+}
+.final-cta .cta-note {
+  color: #c9d3e6;
 }
 
 /* ---------- Manifesto ---------- */

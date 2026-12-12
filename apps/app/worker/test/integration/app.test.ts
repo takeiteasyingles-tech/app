@@ -131,10 +131,10 @@ describe('GET /api/content/*', () => {
     expect(again.status).toBe(304);
   });
 
-  it('serves versioned files as immutable and 404s unknown ones', async () => {
+  it('revalidates versioned files whose reading material can be redacted and 404s unknown ones', async () => {
     const res = await call(`/api/content/v/${VER}/extra/open.json`, { token: freeToken });
     expect(res.status).toBe(200);
-    expect(res.headers.get('Cache-Control')).toContain('immutable');
+    expect(res.headers.get('Cache-Control')).toContain('no-cache');
     expect((await call(`/api/content/v/${VER}/extra/missing.json`, { token: freeToken })).status).toBe(404);
   });
 

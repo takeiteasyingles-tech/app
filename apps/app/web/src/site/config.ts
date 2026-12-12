@@ -7,8 +7,11 @@ export const SITE = {
   estreia: '2026-12-01T00:00:00-03:00',
   /** Official launch (the whole Season 1 and the paid plans). */
   lancamentoOficial: '2027-02-01T00:00:00-03:00',
-  /** Forces a phase for testing; null follows the dates. `?fase=mvp` in the URL does the same. */
-  forcarFase: null as Fase | null,
+  /**
+   * Forces a phase; null follows the dates. `?fase=mvp` in the URL does the same. 'pre' for now: the
+   * course is not open to the public yet and the page recruits Alunos Fundadores (manual invitations).
+   */
+  forcarFase: 'pre' as Fase | null,
 } as const;
 
 /** Where the app shell always answers (the Worker serves the course home at /; SPA fallback here). */

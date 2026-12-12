@@ -20,6 +20,7 @@ export const NAV_GROUPS: readonly NavGroup[] = [
     label: 'Pessoas',
     items: [
       { href: 'alunos', label: 'Alunos', icon: 'users', perm: 'users.read' },
+      { href: 'fundadores', label: 'Alunos Fundadores', icon: 'users', perm: 'users.read' },
       { href: 'usuarios', label: 'Usuários', icon: 'users', perm: 'users.read' },
       { href: 'moderacao', label: 'Moderação', icon: 'flag', perm: 'moderation.manage' },
       { href: 'feedbacks', label: 'Feedbacks', icon: 'star', perm: 'feedback.read' },
