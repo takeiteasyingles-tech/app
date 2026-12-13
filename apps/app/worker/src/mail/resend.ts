@@ -54,7 +54,7 @@ async function viaSmtp(env: MailEnv, msg: MailMessage, connect?: SmtpConnect): P
   if (!smtp?.config.enabled) return null;
   if (!smtp.password) {
     console.error(JSON.stringify({ level: 'error', msg: 'mail send failed: no SMTP password', tag: msg.tag }));
-    return { sent: false, reason: 'smtp_password', error: 'Digite de novo a senha em Configurações → E-mail.' };
+    return { sent: false, reason: 'smtp_password', error: 'Digite de novo a senha em Configurações → Notificações.' };
   }
   try {
     await sendSmtp(smtpServerOf(smtp.config, smtp.password), msg, { connect });

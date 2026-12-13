@@ -27,7 +27,7 @@ export function Founders(_props: ScreenProps) {
         setNotice(
           result.error
             ? `O e-mail não foi enviado. ${result.error}`
-            : 'O e-mail não foi enviado. Confira Configurações → E-mail e tente novamente.',
+            : 'O e-mail não foi enviado. Confira Configurações → Notificações e tente novamente.',
         );
         setFallback(result.url ?? '');
       }
@@ -54,6 +54,11 @@ export function Founders(_props: ScreenProps) {
             onInput={(e) => setQuery(e.currentTarget.value)}
           />
           {notice && <p role="status">{notice}</p>}
+          {fallback && can('settings.manage') && (
+            <p class="sm">
+              <a href="#/config?aba=notificacoes">Abrir configuração SMTP</a>
+            </p>
+          )}
           {fallback && (
             <p class="sm">
               Link para envio manual (uso único): <a href={fallback}>{fallback}</a>

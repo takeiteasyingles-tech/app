@@ -421,11 +421,12 @@ export function Settings({ q }: ScreenProps) {
     ...(can('flags.manage') ? ([['flags', 'Flags']] as const) : []),
     ...(can('settings.manage') ? ([['app', 'Valores do app']] as const) : []),
     ...(can('settings.manage') ? ([['vozes', 'Vozes']] as const) : []),
-    ...(can('settings.manage') ? ([['email', 'E-mail']] as const) : []),
+    ...(can('settings.manage') ? ([['notificacoes', 'Notificações']] as const) : []),
     ...(can('ai.prompts') ? ([['prompts', 'Prompts da IA']] as const) : []),
     ...(can('api_tokens.manage') ? ([['integracoes', 'Integrações']] as const) : []),
   ];
-  const tab = tabs.some(([t]) => t === q.aba) ? (q.aba as string) : (tabs[0]?.[0] ?? 'flags');
+  const requestedTab = q.aba === 'email' ? 'notificacoes' : q.aba;
+  const tab = tabs.some(([t]) => t === requestedTab) ? requestedTab : (tabs[0]?.[0] ?? 'flags');
   return (
     <Page
       title="Configurações"
@@ -457,7 +458,7 @@ export function Settings({ q }: ScreenProps) {
         <AppSettings />
       ) : tab === 'vozes' ? (
         <VoicesSettings />
-      ) : tab === 'email' ? (
+      ) : tab === 'notificacoes' ? (
         <MailSettings />
       ) : tab === 'integracoes' ? (
         <ApiTokens />

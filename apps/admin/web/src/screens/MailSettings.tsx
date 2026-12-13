@@ -246,7 +246,7 @@ export function MailSettings() {
   const load = useLoad((signal) => call(adminMailApi.get, { signal }), []);
   return (
     <Card
-      title="Servidor de e-mail"
+      title="Configuração SMTP"
       sub="Os convites de Aluno Fundador e a recuperação de senha saem por este servidor, com o seu domínio como remetente."
     >
       <Async load={load}>{(d) => <MailForm d={d} onSaved={(r) => load.setData(() => r)} />}</Async>
