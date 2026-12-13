@@ -33,6 +33,7 @@ export interface Env {
   /** Optional fallbacks for the keys saved in the admin (Configurações → IA). */
   ANTHROPIC_API_KEY?: string;
   OPENAI_API_KEY?: string;
+  GEMINI_API_KEY?: string;
   /** Var. JSON {assistantKey: voiceId}, e.g. '{"margaret":"abc123"}'. */
   ELEVENLABS_VOICES?: string;
   /** Var. ElevenLabs model id; default eleven_turbo_v2_5. */

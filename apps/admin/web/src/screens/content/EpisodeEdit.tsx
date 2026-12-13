@@ -19,6 +19,7 @@ import {
 } from '@tie/shared/contracts/admin';
 import { lyricTimesOutOfOrder } from '@tie/shared/domain/songSync';
 import { mergeVoices } from '@tie/shared/domain/voices';
+import { Fragment } from 'preact';
 import { useEffect, useMemo, useState } from 'preact/hooks';
 import { call, errorMessage, issuesOf, savePublishing } from '../../api';
 import { fmtAgo, fmtDateTime } from '../../format';
@@ -52,6 +53,7 @@ import {
 import { EpisodeMaterials } from './EpisodeMaterials';
 import { EpisodePreview } from './EpisodePreview';
 import { ALL_SPECS, TAB_SPECS, TABS, type TabId, tabOf } from './episodeSpecs';
+import { SceneCaptions } from './SceneCaptions';
 import { SongSync } from './SongSync';
 
 type Ex = ExerciseRow & { items: ExerciseItemRow[] };
@@ -63,6 +65,15 @@ const EX_KEYS = keysOf(ExerciseEdit.create);
 const ITEM_KEYS = keysOf(ExerciseItemEdit.create);
 const bySort = <T extends { sort: number }>(a: T, b: T) => a.sort - b.sort;
 const C = adminContentApi;
+
+/** A tab's fields, cut where the captions card goes (Take a Look only). */
+const SPEC_PARTS = Object.fromEntries(
+  Object.entries(TAB_SPECS).map(([tab, specs]) => {
+    const at = specs.findIndex((s) => s.k === 'sceneCaptions');
+    return [tab, at < 0 ? [specs] : [specs.slice(0, at), specs.slice(at)]];
+  }),
+);
+const specParts = (tab: TabId) => SPEC_PARTS[tab] as (typeof TAB_SPECS)[TabId][];
 
 /** Ids, parents and order for every row (new rows get the seed's id pattern). */
 function normalize(d: Doc): Doc {
@@ -389,13 +400,21 @@ export function EpisodeEdit({ params, q }: ScreenProps) {
                 {tab === 'musica' ? (
                   <SongSync doc={draft} set={(fn) => setDraft((p) => (p ? (fn(p) as Doc) : p))} />
                 ) : null}
-                <Form
-                  specs={TAB_SPECS[tab]}
-                  value={draft}
-                  set={(fn) => setDraft((p) => (p ? fn(p) : p))}
-                  errors={errors}
-                  idp="ep"
-                />
+                {/* The captions card sits between the scene's video and the list of its lines. */}
+                {specParts(tab).map((specs, i) => (
+                  <Fragment key={`${tab}${i}`}>
+                    {i > 0 ? (
+                      <SceneCaptions doc={draft} set={(fn) => setDraft((p) => (p ? (fn(p) as Doc) : p))} />
+                    ) : null}
+                    <Form
+                      specs={specs}
+                      value={draft}
+                      set={(fn) => setDraft((p) => (p ? fn(p) : p))}
+                      errors={errors}
+                      idp="ep"
+                    />
+                  </Fragment>
+                ))}
                 {tab === 'mic' ? (
                   <p class="xs">
                     <Icon name="bulb" size={14} /> Uma frase com notas de alunos não pode ser excluída (o servidor

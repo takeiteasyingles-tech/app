@@ -197,8 +197,14 @@ function Look({ Ep, s, P, a, tap, homeBg }: StepCtx, onVideoEnd: () => void): St
         </div>
         {Ep.sceneYoutube ? (
           // The custom poster hides YouTube metadata until playback starts; the video starts fullscreen.
-          <div class="pl-video pl-yt">
-            <YoutubeFrame id={Ep.sceneYoutube} title={`Cena · ${Ep.title}`} onEnd={onVideoEnd} locked={shut} />
+          <div class={`pl-video pl-yt${Ep.sceneCaptions?.length ? ' cc' : ''}`}>
+            <YoutubeFrame
+              id={Ep.sceneYoutube}
+              title={`Cena · ${Ep.title}`}
+              onEnd={onVideoEnd}
+              locked={shut}
+              captions={Ep.sceneCaptions}
+            />
             {shut ? lock : null}
           </div>
         ) : Ep.sceneVideo ? (

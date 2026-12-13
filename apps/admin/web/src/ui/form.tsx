@@ -58,6 +58,8 @@ export type Spec =
       summary?: (v: Obj, i: number) => string;
       /** One compact line per item instead of a collapsible card. */
       inline?: boolean;
+      /** Inline rows of four cells in two lines: two short ones on the left, two long texts beside them. */
+      paired?: boolean;
       max?: number;
       make?: () => Obj;
       /** Items start open (short lists). */
@@ -735,11 +737,19 @@ function ListView({ spec, value, path }: { spec: Extract<Spec, { t: 'list' }>; v
       </div>
       {ownErr ? <span class="err">{ownErr}</span> : null}
       {spec.inline && arr.length ? (
-        <div class="ad-inline-head" aria-hidden="true" style={{ '--cols': String(spec.of.length) }}>
+        <div
+          class={`ad-inline-head${spec.paired ? ' paired' : ''}`}
+          aria-hidden="true"
+          style={{ '--cols': String(spec.of.length) }}
+        >
           <span>#</span>
-          {spec.of.map((s) => (
-            <span key={s.k}>{s.label}</span>
-          ))}
+          {spec.of.map((s, k) =>
+            !spec.paired ? (
+              <span key={s.k}>{s.label}</span>
+            ) : k % 2 === 0 ? (
+              <span key={s.k}>{`${s.label} / ${spec.of[k + 1]?.label ?? ''}`}</span>
+            ) : null,
+          )}
           <span />
         </div>
       ) : null}
@@ -854,7 +864,7 @@ const ItemView = memo(function ItemView({ spec, value, path, n, ek, ops, initial
 const InlineRow = memo(function InlineRow({ spec, value, path, n, ek, ops }: ItemProps) {
   const i = path[path.length - 1] as number;
   return (
-    <div class={`ad-irow${ek ? ' bad' : ''}`}>
+    <div class={`ad-irow${spec.paired ? ' paired' : ''}${ek ? ' bad' : ''}`}>
       <span class="ad-item-n">{i + 1}</span>
       {spec.of.map((s) => (
         <InlineCell key={s.k} spec={s} parent={value} path={[...path, s.k]} listLabel={spec.label} i={i} />

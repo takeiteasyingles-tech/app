@@ -507,6 +507,29 @@ describe('compileContent', () => {
     await expect(compileContent(bad, { publishedAt: NOW })).rejects.toThrow(ContentCompileError);
   });
 
+  it('captions ship in order, and only with the YouTube video they were made for (0026)', async () => {
+    const lines = [
+      { t: 4, end: 6, en: 'Nice to meet you.', pt: 'Prazer.' },
+      { t: 1, end: 3, en: 'Hi!', pt: 'Oi!' },
+    ];
+    const ep1 = async (patch: Record<string, unknown>) => {
+      const r = rows();
+      Object.assign(r.episodes[0] as object, { scene_captions: JSON.stringify(lines) }, patch);
+      return (await compileContent(r, { publishedAt: NOW })).files['ep/1.json'] as string;
+    };
+    const shipped = Episode.parse(
+      JSON.parse(await ep1({ scene_youtube: 'dQw4w9WgXcQ', scene_captions_video: 'dQw4w9WgXcQ' })),
+    );
+    expect(shipped.sceneCaptions?.map((l) => l.en)).toEqual(['Hi!', 'Nice to meet you.']);
+    // Typed by hand: no video id, they go with whatever YouTube scene there is.
+    expect(await ep1({ scene_youtube: 'dQw4w9WgXcQ' })).toContain('sceneCaptions');
+    // Another video, or an uploaded file: none. No key at all, so older releases keep their bytes.
+    expect(await ep1({ scene_youtube: 'dQw4w9WgXcQ', scene_captions_video: '40dC6H7FpcQ' })).not.toContain(
+      'sceneCaptions',
+    );
+    expect(await ep1({ scene_captions_video: '40dC6H7FpcQ' })).not.toContain('sceneCaptions');
+  });
+
   it('episode test parts follow part_idx and n, with defaults for ep and step', async () => {
     const c = await compileContent(rows(), { publishedAt: NOW });
     const eb = Materials.parse(JSON.parse(c.files['materials/1.json'] as string));

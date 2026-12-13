@@ -1,4 +1,5 @@
 export * from './assist';
+export { CAPTIONS_MAX, captionAt, captionSeconds, captionsMatch, cleanCaptions, shiftCaptions } from './captions';
 export * from './daytime';
 export * from './episodeTest';
 export * from './feedback';

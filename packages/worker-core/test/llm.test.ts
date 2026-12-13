@@ -174,6 +174,6 @@ describe('readProviderKeys', () => {
     const DB = await dbWith({ [SETTINGS.aiKeyAnthropic]: ANTHROPIC_KEY });
     const k = await readProviderKeys({ DB, MEDIA_TOKEN_KEY: MK, OPENAI_API_KEY: 'sk-env-openai-000000000000' });
     expect(k.anthropic).toBe(ANTHROPIC_KEY);
-    expect(k.source).toEqual({ anthropic: 'settings', openai: 'env' });
+    expect(k.source).toEqual({ anthropic: 'settings', openai: 'env', google: null });
   });
 });

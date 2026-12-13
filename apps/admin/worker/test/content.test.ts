@@ -73,6 +73,25 @@ describe('content CRUD', () => {
     expect(back.body.item).toMatchObject({ sceneMedia: 'm-video', sceneYoutube: null });
   });
 
+  it('stores the scene captions, and an update without them keeps them (0026)', async () => {
+    const path = p(C.episodes.update.path, 1);
+    const sceneCaptions = [{ t: 1, end: 2.5, en: 'Hi!', pt: 'Oi!' }];
+    const set = await editor.client.json(path, {
+      method: 'PUT',
+      json: { sceneCaptions, sceneCaptionsVideo: 'dQw4w9WgXcQ' },
+    });
+    expect(set.status, JSON.stringify(set.body)).toBe(200);
+    expect(set.body.item).toMatchObject({ sceneCaptions, sceneCaptionsVideo: 'dQw4w9WgXcQ' });
+    const rename = await editor.client.json(path, { method: 'PUT', json: { title: 'Meet the Woods' } });
+    expect(rename.body.item.sceneCaptions).toEqual(sceneCaptions);
+    const bad = await editor.client.json(path, {
+      method: 'PUT',
+      json: { sceneCaptions: [{ t: 3, end: 2, en: 'Hi!', pt: '' }] },
+    });
+    expect(bad.status).toBe(400);
+    expect(bad.body.error.details.issues[0].path).toBe('sceneCaptions.0.end');
+  });
+
   it('validates test release rules and rejects unknown fields', async () => {
     const path = p(C.materials.update.path, 1);
     expect(

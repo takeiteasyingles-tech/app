@@ -4,12 +4,13 @@ import { Timestamp } from './common';
 import { endpoint } from './http';
 
 // PROD (spec 05 "Paid AI providers"): Configurações → App → Provedores de IA (tie-admin, permission
-// settings.manage). The Claude (Anthropic) and OpenAI API keys, sealed in app_settings like the
+// settings.manage). The Claude (Anthropic), OpenAI and Google API keys, sealed in app_settings like the
 // ElevenLabs key and write-only: only their last 4 characters ever come back, and the audit log carries
 // only those. Both Workers read them through worker-core's aiRunner, falling back to the
 // ANTHROPIC_API_KEY / OPENAI_API_KEY secrets. Which model runs where stays in the ai.model.* settings.
+// The Google key is only for the captions of the YouTube scenes (contracts/sceneCaptions.ts).
 
-export const AiProviderEnum = z.enum(['anthropic', 'openai']);
+export const AiProviderEnum = z.enum(['anthropic', 'openai', 'google']);
 export type AiProviderName = z.infer<typeof AiProviderEnum>;
 
 export const AiProviderKey = z.object({
@@ -32,6 +33,7 @@ export const AiProvidersBody = z.strictObject({
   /** A new key; null removes the stored one; absent keeps it. */
   anthropic: ApiKey.nullable().optional(),
   openai: ApiKey.nullable().optional(),
+  google: ApiKey.nullable().optional(),
 });
 export type AiProvidersBody = z.infer<typeof AiProvidersBody>;
 

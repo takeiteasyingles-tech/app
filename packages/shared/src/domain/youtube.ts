@@ -42,9 +42,12 @@ function queryParam(query: string, name: string): string | undefined {
   return undefined;
 }
 
-/** The privacy-enhanced embed URL of a video id (enablejsapi: the player reports its end by postMessage). */
-export function youtubeEmbedUrl(id: string, origin?: string): string {
-  const q = `rel=0&playsinline=1&modestbranding=1&enablejsapi=1${origin ? `&origin=${encodeURIComponent(origin)}` : ''}`;
+/**
+ * The privacy-enhanced embed URL of a video id (enablejsapi: the player reports its end by postMessage).
+ * `fullscreen: false` hides YouTube's fullscreen button (the caller has its own, with the captions).
+ */
+export function youtubeEmbedUrl(id: string, origin?: string, opts: { fullscreen?: boolean } = {}): string {
+  const q = `rel=0&playsinline=1&modestbranding=1&enablejsapi=1${opts.fullscreen === false ? '&fs=0' : ''}${origin ? `&origin=${encodeURIComponent(origin)}` : ''}`;
   return `${YOUTUBE_EMBED_ORIGIN}/embed/${encodeURIComponent(id)}?${q}`;
 }
 

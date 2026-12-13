@@ -1,9 +1,9 @@
 // /admin-api/ai-providers (Configurações → App → Provedores de IA, permission settings.manage).
-// PROD (spec 05 "Paid AI providers"): the Claude (Anthropic) and OpenAI API keys, sealed in app_settings
+// PROD (spec 05 "Paid AI providers"): the Claude (Anthropic), OpenAI and Google API keys, sealed in app_settings
 // (worker-core secrets.ts) and write-only: responses and the audit log carry only their last 4
 // characters. Both Workers use them through worker-core's aiRunner whenever an ai.model.* setting names
-// an "anthropic:" or "openai:" model.
-import { type AiProviderKey, type AiProviderName, adminApi, SETTINGS } from '@tie/shared';
+// an "anthropic:" or "openai:" model; the Google key is for the YouTube scene captions only.
+import { AiProviderEnum, type AiProviderKey, type AiProviderName, adminApi, SETTINGS } from '@tie/shared';
 import {
   type AppEnv,
   aiRunner,
@@ -24,20 +24,25 @@ const api = adminApi.aiProviders;
 const KEY_OF: Record<AiProviderName, string> = {
   anthropic: SETTINGS.aiKeyAnthropic,
   openai: SETTINGS.aiKeyOpenai,
+  google: SETTINGS.aiKeyGoogle,
 };
-const NAME: Record<AiProviderName, string> = { anthropic: 'Anthropic (Claude)', openai: 'OpenAI' };
+const PROVIDERS = AiProviderEnum.options;
+const NAME: Record<AiProviderName, string> = {
+  anthropic: 'Anthropic (Claude)',
+  openai: 'OpenAI',
+  google: 'Google (Gemini)',
+};
 
 async function view(c: Ctx): Promise<AiProviderKey[]> {
   const [keys, stamps] = await Promise.all([
     readProviderKeys(c.env),
     all<{ key: string; at: number; by: string | null }>(
       c.env.DB,
-      'SELECT key, updated_at AS at, updated_by AS by FROM app_settings WHERE key IN (?, ?)',
-      SETTINGS.aiKeyAnthropic,
-      SETTINGS.aiKeyOpenai,
+      'SELECT key, updated_at AS at, updated_by AS by FROM app_settings WHERE key IN (?, ?, ?)',
+      ...PROVIDERS.map((p) => KEY_OF[p]),
     ),
   ]);
-  return (['anthropic', 'openai'] as const).map((p) => {
+  return PROVIDERS.map((p) => {
     const key = keys[p];
     const stamp = stamps.find((s) => s.key === KEY_OF[p]);
     return {
@@ -61,7 +66,7 @@ route(routes, api.put, async (c) => {
   const before = await readProviderKeys(c.env);
   const stmts: Query<unknown>[] = [];
   const diff: Record<string, unknown> = {};
-  for (const p of ['anthropic', 'openai'] as const) {
+  for (const p of PROVIDERS) {
     const next = body[p];
     if (next === undefined) continue;
     const from = before.source[p] === 'settings' && before[p] ? secretHint(before[p] as string) : null;

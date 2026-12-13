@@ -35,6 +35,7 @@ export * from './me';
 export * from './mic';
 export * from './progress';
 export * from './reports';
+export * from './sceneCaptions';
 export * from './seasonTest';
 export * from './songLyrics';
 export * from './srs';

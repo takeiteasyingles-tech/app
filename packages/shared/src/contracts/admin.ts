@@ -6,6 +6,7 @@ import {
   AwayExp,
   Bilingual,
   Block,
+  CaptionLine,
   ChatTurn,
   ClipState,
   ContentManifest,
@@ -25,7 +26,8 @@ import {
   PointKind,
   PronNote,
 } from '../content/schema';
-import { youtubeId } from '../domain/youtube';
+import { CAPTIONS_MAX } from '../domain/captions';
+import { YOUTUBE_ID_RE, youtubeId } from '../domain/youtube';
 import { QuotaInfo } from '../state';
 import { Feedback, PronTip, ReportResult } from './ai';
 import { adminAiProvidersApi } from './aiProviders';
@@ -49,6 +51,7 @@ import { adminFeedbackApi } from './feedback';
 import { foundersApi } from './founders';
 import { BadgeRule } from './game';
 import { type EndpointDef, endpoint } from './http';
+import { adminSceneCaptionsApi } from './sceneCaptions';
 import { adminSeasonTestApi } from './seasonTest';
 import { adminSongLyricsApi } from './songLyrics';
 import { adminStatsApi } from './stats';
@@ -294,6 +297,10 @@ export const EpisodeRow = z.object({
   sceneMedia: MediaId,
   /** PROD (0020): the scene video as a YouTube video id, instead of an uploaded file (sceneMedia). */
   sceneYoutube: YoutubeVideo.nullable().default(null),
+  /** PROD (0026): bilingual captions of the YouTube scene. */
+  sceneCaptions: z.array(CaptionLine).max(CAPTIONS_MAX).default([]),
+  /** The YouTube id the captions were made for; they ship only while it is the scene's. null = typed by hand. */
+  sceneCaptionsVideo: z.string().regex(YOUTUBE_ID_RE).nullable().default(null),
   /** PROD (0014): Take a Look's context audio. */
   lookMedia: MediaId.default(null),
   sceneNote: z.string().nullable(),
@@ -1316,6 +1323,8 @@ export const adminApi = {
   aiProviders: adminAiProvidersApi,
   // Episode editor → Música: lyrics and line times from the song (contracts/songLyrics.ts).
   songLyrics: adminSongLyricsApi,
+  // Episode editor → Take a Look: captions from the YouTube link (contracts/sceneCaptions.ts).
+  sceneCaptions: adminSceneCaptionsApi,
 } as const;
 
 /** Flattens a nested endpoint map (for route tables and tests). */

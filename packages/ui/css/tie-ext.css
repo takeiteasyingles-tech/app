@@ -26,3 +26,126 @@
   --fg: var(--navy);
   border-color: var(--navy);
 }
+
+/* Captions of a YouTube scene (PROD, spec 05 "Scene captions"): a dark band attached under the 16:9
+   picture, never over it (YouTube forbids that). The band keeps the height of its longest usual line,
+   so the page does not jump between captions; fullscreen takes the whole box. */
+.yt-cc {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  background: #08142d;
+}
+.yt-cc-v {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+}
+.yt-cc-b {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 116px;
+  padding: 10px 48px;
+  text-align: center;
+}
+.yt-cc-t {
+  max-width: 760px;
+}
+.yt-cc-t p {
+  margin: 0;
+  font-weight: 800;
+  font-size: 1.05rem;
+  line-height: 1.3;
+  color: #fff;
+  text-wrap: balance;
+}
+.yt-cc-t p + p {
+  margin-top: 4px;
+  font-weight: 600;
+  font-size: 0.95rem;
+  color: #ffd98a;
+}
+.yt-cc-t .yt-cc-h {
+  font-weight: 600;
+  font-size: 0.9rem;
+  color: rgba(255, 255, 255, 0.72);
+}
+.yt-cc-f {
+  position: absolute;
+  right: 4px;
+  bottom: 4px;
+  width: 44px;
+  height: 44px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 0;
+  border-radius: 10px;
+  background: none;
+  color: #fff;
+  cursor: pointer;
+}
+.yt-cc-f:focus-visible {
+  outline: 3px solid #ffd98a;
+  outline-offset: -4px;
+}
+.yt-cc.full {
+  height: 100%;
+}
+.yt-cc.full .yt-cc-v {
+  flex: 1;
+  min-height: 0;
+  aspect-ratio: auto;
+}
+.yt-cc.full .yt-cc-b {
+  min-height: clamp(84px, 17vh, 168px);
+}
+.yt-cc.full .yt-cc-t {
+  max-width: 1100px;
+}
+.yt-cc.full .yt-cc-t p {
+  font-size: clamp(1.05rem, 2.4vw, 1.9rem);
+}
+.yt-cc.full .yt-cc-t p + p {
+  font-size: clamp(0.95rem, 2vw, 1.55rem);
+}
+
+/* The poster of YoutubeFrame (Take a Look and the admin preview): thumbnail and play button. */
+.pl-yt-poster {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  width: 100%;
+  height: 100%;
+  padding: 0;
+  overflow: hidden;
+  border: 0;
+  border-radius: inherit;
+  background: var(--navyD);
+  cursor: pointer;
+}
+.pl-yt-poster img {
+  width: 100%;
+  height: 100%;
+  display: block;
+  object-fit: cover;
+}
+.pl-yt-play {
+  position: absolute;
+  inset: 50% auto auto 50%;
+  width: 64px;
+  height: 46px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transform: translate(-50%, -50%);
+  border-radius: 14px;
+  background: #f03;
+  color: #fff;
+  box-shadow: 0 3px 12px rgba(0, 0, 0, 0.35);
+}
+.pl-yt-poster:hover .pl-yt-play {
+  background: #d9002b;
+}

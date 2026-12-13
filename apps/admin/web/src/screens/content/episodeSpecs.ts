@@ -137,6 +137,21 @@ const OLHAR: Spec[] = [
     yt: 'sceneYoutube',
     hint: 'Envie o arquivo ou cole um link do YouTube.',
   },
+  {
+    t: 'list',
+    k: 'sceneCaptions',
+    label: 'Linhas da legenda',
+    item: 'linha',
+    inline: true,
+    paired: true,
+    when: (d) => !!d.sceneYoutube || (Array.isArray(d.sceneCaptions) && d.sceneCaptions.length > 0),
+    of: [
+      { t: 'num', k: 't', label: 'Início', min: 0, step: 0.1 },
+      { t: 'num', k: 'end', label: 'Fim (s)', min: 0, step: 0.1 },
+      { t: 'text', k: 'en', label: 'Inglês' },
+      { t: 'text', k: 'pt', label: 'Tradução' },
+    ],
+  },
   { t: 'text', k: 'sceneNote', label: 'Nota da cena', opt: 'null', rows: 2 },
   {
     t: 'list',

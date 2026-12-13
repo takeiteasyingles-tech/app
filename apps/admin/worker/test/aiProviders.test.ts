@@ -23,6 +23,7 @@ describe('ai providers', () => {
     expect(empty.body.providers).toEqual([
       expect.objectContaining({ provider: 'anthropic', keySet: false }),
       expect.objectContaining({ provider: 'openai', keySet: false }),
+      expect.objectContaining({ provider: 'google', keySet: false }),
     ]);
     const since = Date.now();
     const put = await admin.client.json(P.put.path, { method: 'PUT', json: { anthropic: KEY } });

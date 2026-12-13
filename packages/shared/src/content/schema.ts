@@ -403,6 +403,17 @@ export const LyricLine = z.object({
 });
 export type LyricLine = z.infer<typeof LyricLine>;
 
+/** PROD (0026): one bilingual caption of the YouTube scene; times in seconds. */
+export const CaptionLine = z
+  .object({
+    t: z.number().min(0).max(36_000),
+    end: z.number().min(0).max(36_000),
+    en: z.string().trim().min(1).max(300),
+    pt: z.string().max(300),
+  })
+  .refine((l) => l.end > l.t, { path: ['end'], message: 'O fim precisa vir depois do início.' });
+export type CaptionLine = z.infer<typeof CaptionLine>;
+
 /** Take a Look word with its stable id (`e1-vi0`). */
 export const VisualWord = Bilingual.extend({ id: z.string().optional() });
 export type VisualWord = z.infer<typeof VisualWord>;
@@ -522,6 +533,8 @@ export const Episode = z.object({
    * an uploaded file; when set, sceneVideo is null.
    */
   sceneYoutube: z.string().regex(YOUTUBE_ID_RE).nullable().optional(),
+  /** PROD (0026): captions of the YouTube scene, shown in a band under the video. Absent = none. */
+  sceneCaptions: z.array(CaptionLine).optional(),
   /** PROD (0014): Take a Look's context audio, "1º Ouça o contexto e prepare a mente". */
   lookAudio: OptMedia.optional(),
   /** PROD (0014): questions of the episode test (Take the Test, the last step); 0 = no test. */

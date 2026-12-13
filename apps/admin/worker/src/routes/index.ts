@@ -16,6 +16,7 @@ import moderation from './moderation';
 import ops from './ops';
 import plans from './plans';
 import publish from './publish';
+import sceneCaptions from './sceneCaptions';
 import seasonTest from './seasonTest';
 import songLyrics from './songLyrics';
 import users from './users';
@@ -45,6 +46,7 @@ for (const r of [
   backups,
   voices,
   aiProviders,
+  sceneCaptions,
   songLyrics,
 ]) {
   routes.route('/', r);

@@ -2,8 +2,9 @@
 // phone frame: the part shown follows the editor tab (lyrics, dialogue, lesson blocks, exercises…).
 
 import { DEFAULT_ASSISTANT, ELEVEN_DEFAULT_KEY, ELEVEN_NARRATOR_KEY, STEP } from '@tie/shared/constants';
-import type { Block, BlockRow, EpisodeVoices } from '@tie/shared/content/schema';
+import type { Block, BlockRow, CaptionLine, EpisodeVoices } from '@tie/shared/content/schema';
 import { adminVoicesApi } from '@tie/shared/contracts/voices';
+import { captionsMatch, cleanCaptions } from '@tie/shared/domain/captions';
 import { micSpeaker, type SpeakerLine } from '@tie/shared/domain/micSpeaker';
 import { lyricLineAt } from '@tie/shared/domain/songSync';
 import { YOUTUBE_ID_RE } from '@tie/shared/domain/youtube';
@@ -110,6 +111,9 @@ const arr = <T,>(v: unknown): T[] => (Array.isArray(v) ? (v as T[]) : []);
 const str = (v: unknown): string => (typeof v === 'string' ? v : '');
 
 /** The draft's YouTube scene, only once it is a valid video id (the field may hold a half-typed link). */
+/** The captions students get: complete lines, made for this video. */
+const captionsOf = (d: Any): CaptionLine[] =>
+  captionsMatch(d.sceneCaptionsVideo as string | null, ytId(d.sceneYoutube)) ? cleanCaptions(d.sceneCaptions) : [];
 const ytId = (v: unknown): string | null => (typeof v === 'string' && YOUTUBE_ID_RE.test(v) ? v : null);
 
 function MediaById({ id, label }: { id: string | null; label: string }) {
@@ -426,8 +430,8 @@ function Body({ d, tab }: { d: Any; tab: TabId }) {
           {ytId(d.sceneYoutube) ? (
             <div class="stack" style={{ '--gap': '6px' }}>
               <span class="lbl">{d.lookMedia ? '2º Cena' : 'Cena'}</span>
-              <div class="ad-pyt">
-                <YoutubeFrame id={ytId(d.sceneYoutube) as string} title="Cena (YouTube)" />
+              <div class={`ad-pyt${captionsOf(d).length ? ' cc' : ''}`}>
+                <YoutubeFrame id={ytId(d.sceneYoutube) as string} title="Cena (YouTube)" captions={captionsOf(d)} />
               </div>
             </div>
           ) : (

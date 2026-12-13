@@ -9,6 +9,7 @@
 import type { z } from 'zod';
 import { EPISODE_EXTRAS } from '../constants';
 import { mediaUrl } from '../contracts/content';
+import { captionsMatch } from '../domain/captions';
 import { episodeTestPassScore, pickEpisodeTest } from '../domain/episodeTest';
 import { micSpeaker, type SpeakerLine } from '../domain/micSpeaker';
 import { YOUTUBE_ID_RE } from '../domain/youtube';
@@ -97,6 +98,9 @@ export interface EpisodeRowDb {
   scene_media: Text;
   /** 0020: the scene video as a YouTube video id (wins over scene_media). */
   scene_youtube?: Text;
+  /** 0026: JSON CaptionLine[] of the YouTube scene, and the video id they were made for. */
+  scene_captions?: Text;
+  scene_captions_video?: Text;
   /** 0014: Take a Look's context audio. */
   look_media?: Text;
   /** 0016: the lesson's ElevenLabs voices (EpisodeVoices JSON). */
@@ -776,6 +780,9 @@ export async function compileContent(rows: ContentRows, opts: CompileOptions): P
     const youtube = e.scene_youtube || null;
     if (youtube && !YOUTUBE_ID_RE.test(youtube))
       issues.push({ file, path: 'sceneYoutube', message: `invalid YouTube video id "${youtube}"` });
+    const captions = captionsMatch(e.scene_captions_video, youtube)
+      ? J<{ t: number }[]>(e.scene_captions ?? null, [], w('scene_captions')).sort((a, b) => a.t - b.t)
+      : [];
     const draft = {
       num: e.num,
       title: e.title,
@@ -789,6 +796,7 @@ export async function compileContent(rows: ContentRows, opts: CompileOptions): P
       sceneVideo: youtube ? null : url(e.scene_media, w('scene_media')),
       // Only when set, so the snapshots of episodes with an uploaded scene stay byte-identical.
       ...(youtube ? { sceneYoutube: youtube } : {}),
+      ...(captions.length ? { sceneCaptions: captions } : {}),
       lookAudio: url(e.look_media, w('look_media')),
       testCount: mat && mat.test_enabled !== 0 ? (questionsByMaterials.get(mat.num)?.length ?? 0) : 0,
       sceneImage: url(scenes.episodes[String(e.num)] ?? scenes.default, 'content_blobs.scene_images'),

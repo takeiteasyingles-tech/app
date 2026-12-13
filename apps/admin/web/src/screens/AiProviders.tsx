@@ -26,10 +26,23 @@ import { Async, Button, Card, Field, Pill, Sel, TextIn } from '../ui/kit';
 import { confirmAction } from '../ui/modal';
 import { toast } from '../ui/toast';
 
-const NAME: Record<AiProviderName, string> = { anthropic: 'Anthropic (Claude)', openai: 'OpenAI' };
+const NAME: Record<AiProviderName, string> = {
+  anthropic: 'Anthropic (Claude)',
+  openai: 'OpenAI',
+  google: 'Google (Gemini)',
+};
 const KEY_HINT: Record<AiProviderName, string> = {
   anthropic: 'console.anthropic.com → API Keys. A chave fica cifrada e nunca é mostrada de novo.',
   openai: 'platform.openai.com → API keys. A chave fica cifrada e nunca é mostrada de novo.',
+  google: 'aistudio.google.com → Get API key. A chave fica cifrada e nunca é mostrada de novo.',
+};
+/** What stops when a key goes away. */
+const WITHOUT_KEY: Record<AiProviderName, string> = {
+  anthropic:
+    'Os modelos deste provedor deixam de responder; a conversa passa para o modelo reserva e, sem ele, para o modo demo.',
+  openai:
+    'Os modelos deste provedor deixam de responder; a conversa passa para o modelo reserva e, sem ele, para o modo demo.',
+  google: 'Não dá mais para gerar legendas dos vídeos. As que já foram salvas continuam aparecendo para os alunos.',
 };
 type Tag = 'quality' | 'value';
 const TAG_TEXT: Record<Tag, string> = {
@@ -135,7 +148,7 @@ function ProviderRow({
   const remove = () =>
     void confirmAction({
       title: `Remover a chave da ${NAME[p.provider]}?`,
-      body: 'Os modelos deste provedor deixam de responder; a conversa passa para o modelo reserva e, sem ele, para o modo demo.',
+      body: WITHOUT_KEY[p.provider],
       confirm: 'Remover chave',
       danger: true,
       run: () => call(adminAiProvidersApi.put, { body: { [p.provider]: null } }).then((r) => onSaved(r.providers)),
@@ -169,7 +182,7 @@ function ProviderRow({
             spellcheck={false}
             value={key}
             onValue={setKey}
-            placeholder={p.provider === 'anthropic' ? 'sk-ant-…' : 'sk-…'}
+            placeholder={{ anthropic: 'sk-ant-…', openai: 'sk-…', google: 'AIza…' }[p.provider]}
             maxLength={300}
           />
         </Field>
@@ -384,13 +397,14 @@ export function AiProviders({
   return (
     <Card
       title="Provedores de IA"
-      sub="O app usa o Workers AI da Cloudflare (grátis) por padrão. Com a chave da Anthropic ou da OpenAI, a conversa e a transcrição podem rodar nos modelos pagos delas. A voz pode ser a da ElevenLabs (chave em Vozes). A checagem de segurança continua no Workers AI."
+      sub="O app usa o Workers AI da Cloudflare (grátis) por padrão. Com a chave da Anthropic ou da OpenAI, a conversa e a transcrição podem rodar nos modelos pagos delas. A chave do Google serve para gerar as legendas dos vídeos do YouTube. A voz pode ser a da ElevenLabs (chave em Vozes). A checagem de segurança continua no Workers AI."
     >
       <Async load={load}>
         {(d) => {
           const keys = {
             anthropic: !!d.providers.find((p) => p.provider === 'anthropic')?.keySet,
             openai: !!d.providers.find((p) => p.provider === 'openai')?.keySet,
+            google: !!d.providers.find((p) => p.provider === 'google')?.keySet,
           };
           return (
             <div class="stack" style={{ '--gap': '18px' }}>

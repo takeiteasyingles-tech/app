@@ -53,6 +53,7 @@ describe('youtubeId (0020, spec 05 "Scene video from YouTube")', () => {
       `${YOUTUBE_EMBED_ORIGIN}/embed/${ID}?rel=0&playsinline=1&modestbranding=1&enablejsapi=1`,
     );
     expect(youtubeEmbedUrl(ID, 'https://app.example')).toContain('&origin=https%3A%2F%2Fapp.example');
+    expect(youtubeEmbedUrl(ID, undefined, { fullscreen: false })).toContain('&fs=0');
     expect(youtubeWatchUrl(ID)).toBe(`https://www.youtube.com/watch?v=${ID}`);
   });
 

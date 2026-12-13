@@ -988,6 +988,32 @@ textarea.input.ad-area {
 .app[data-layout="desktop"] .ad-irow .ad-item-n {
   margin-top: 9px;
 }
+/* Two-line rows (scene captions): start over end, English over Portuguese. */
+.ad-irow.paired {
+  grid-template-columns: 26px 92px minmax(0, 1fr);
+}
+.app[data-layout="desktop"] .ad-irow.paired,
+.app[data-layout="desktop"] .ad-inline-head.paired {
+  grid-template-columns: 26px 92px minmax(0, 1fr) 140px;
+}
+.app[data-layout="desktop"] .ad-inline-head.paired {
+  letter-spacing: 0.03em;
+}
+.app[data-layout] .ad-irow.paired > .ad-icell:nth-child(2) {
+  grid-area: 1 / 2;
+}
+.app[data-layout] .ad-irow.paired > .ad-icell:nth-child(3) {
+  grid-area: 2 / 2;
+}
+.app[data-layout] .ad-irow.paired > .ad-icell:nth-child(4) {
+  grid-area: 1 / 3;
+}
+.app[data-layout] .ad-irow.paired > .ad-icell:nth-child(5) {
+  grid-area: 2 / 3;
+}
+.app[data-layout="desktop"] .ad-irow.paired > .ad-item-a {
+  grid-area: 1 / 4;
+}
 .ad-icell {
   display: flex;
   flex-direction: column;
@@ -1594,6 +1620,10 @@ img.ad-mprev {
   border-radius: 12px;
   overflow: hidden;
   background: var(--navyD);
+}
+/* With captions the box grows by the band under the picture. */
+.ad-pyt.cc {
+  aspect-ratio: auto;
 }
 .ad-pyt iframe {
   position: absolute;

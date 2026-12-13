@@ -192,6 +192,8 @@ export const SETTINGS = {
   aiKeyAnthropic: 'ai.key.anthropic',
   /** OpenAI API key, sealed. */
   aiKeyOpenai: 'ai.key.openai',
+  /** Google (Gemini) API key, sealed: the captions of the YouTube scenes (spec 05 "Scene captions"). */
+  aiKeyGoogle: 'ai.key.google',
 } as const;
 
 /**
@@ -210,6 +212,8 @@ export const CLAUDE_MODELS = ['claude-opus-5-5', 'claude-sonnet-5-5', 'claude-ha
 export const OPENAI_MODELS = ['gpt-6-astra', 'gpt-6.1-sol', 'gpt-6-luna'] as const;
 /** OpenAI speech-to-text offered without a key test. */
 export const OPENAI_ASR_MODELS = ['gpt-transcribe'] as const;
+/** Gemini models that watch a YouTube link, tried in this order (the next when one is gone or busy). */
+export const GEMINI_VIDEO_MODELS = ['gemini-4-hydrogen', 'gemini-3.6-flash'] as const;
 /**
  * ai.model.tts value: every app audio speaks through ElevenLabs (a line without a voice of its own uses
  * the default lesson voice of Configurações → Vozes); Workers AI only when ElevenLabs fails.

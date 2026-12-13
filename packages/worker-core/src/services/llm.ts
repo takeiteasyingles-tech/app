@@ -16,6 +16,8 @@ import OpenAI, { toFile } from 'openai';
 import { all } from '../db';
 import type { Env } from '../env';
 import { openSecret } from '../secrets';
+import { listGeminiModels } from './gemini';
+import { ProviderError } from './providerError';
 
 export interface AiRunner {
   run(model: string, inputs: Record<string, unknown>, options?: Record<string, unknown>): Promise<unknown>;
@@ -24,11 +26,13 @@ export interface AiRunner {
 export interface ProviderKeys {
   anthropic: string | null;
   openai: string | null;
+  /** Gemini: only the captions of the YouTube scenes (services/gemini.ts), never a chat model. */
+  google: string | null;
   /** Where each key came from, for the admin (never the key itself). */
-  source: { anthropic: 'settings' | 'env' | null; openai: 'settings' | 'env' | null };
+  source: Record<'anthropic' | 'openai' | 'google', 'settings' | 'env' | null>;
 }
 
-type KeyEnv = Pick<Env, 'DB' | 'MEDIA_TOKEN_KEY' | 'ANTHROPIC_API_KEY' | 'OPENAI_API_KEY'>;
+type KeyEnv = Pick<Env, 'DB' | 'MEDIA_TOKEN_KEY' | 'ANTHROPIC_API_KEY' | 'OPENAI_API_KEY' | 'GEMINI_API_KEY'>;
 /** What the runner reads: the Workers AI binding, and D1 plus the sealing key for the provider keys. */
 export type AiEnv = { AI?: unknown } & Partial<KeyEnv>;
 
@@ -36,33 +40,28 @@ export type AiEnv = { AI?: unknown } & Partial<KeyEnv>;
 export async function readProviderKeys(env: KeyEnv): Promise<ProviderKeys> {
   const rows = await all<{ key: string; value: string }>(
     env.DB,
-    'SELECT key, value FROM app_settings WHERE key IN (?, ?)',
+    'SELECT key, value FROM app_settings WHERE key IN (?, ?, ?)',
     SETTINGS.aiKeyAnthropic,
     SETTINGS.aiKeyOpenai,
+    SETTINGS.aiKeyGoogle,
   );
   const sealed = (k: string) => rows.find((r) => r.key === k)?.value ?? null;
   const anthropic = await openSecret(env.MEDIA_TOKEN_KEY, SETTINGS.aiKeyAnthropic, sealed(SETTINGS.aiKeyAnthropic));
   const openai = await openSecret(env.MEDIA_TOKEN_KEY, SETTINGS.aiKeyOpenai, sealed(SETTINGS.aiKeyOpenai));
+  const google = await openSecret(env.MEDIA_TOKEN_KEY, SETTINGS.aiKeyGoogle, sealed(SETTINGS.aiKeyGoogle));
   return {
     anthropic: anthropic ?? env.ANTHROPIC_API_KEY ?? null,
     openai: openai ?? env.OPENAI_API_KEY ?? null,
+    google: google ?? env.GEMINI_API_KEY ?? null,
     source: {
       anthropic: anthropic ? 'settings' : env.ANTHROPIC_API_KEY ? 'env' : null,
       openai: openai ? 'settings' : env.OPENAI_API_KEY ? 'env' : null,
+      google: google ? 'settings' : env.GEMINI_API_KEY ? 'env' : null,
     },
   };
 }
 
-export class ProviderError extends Error {
-  constructor(
-    message: string,
-    readonly provider: string,
-    readonly status?: number,
-  ) {
-    super(message);
-    this.name = 'ProviderError';
-  }
-}
+export { ProviderError };
 
 interface ChatMessage {
   role: string;
@@ -229,7 +228,8 @@ export function aiRunner(env: AiEnv): AiRunner {
 }
 
 /** The models a key can use (admin: test a key and fill the pickers). */
-export async function listProviderModels(provider: 'anthropic' | 'openai', key: string): Promise<string[]> {
+export async function listProviderModels(provider: 'anthropic' | 'openai' | 'google', key: string): Promise<string[]> {
+  if (provider === 'google') return listGeminiModels(key);
   try {
     if (provider === 'anthropic') {
       const client = new Anthropic({ apiKey: key, maxRetries: 0, timeout: 20_000 });
