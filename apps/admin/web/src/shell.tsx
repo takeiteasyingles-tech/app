@@ -6,7 +6,7 @@ import { Component, type ComponentChildren, type FunctionComponent } from 'preac
 import { useEffect, useLayoutEffect, useState } from 'preact/hooks';
 import { NAV_GROUPS, type NavItem } from './nav';
 import { replace, route, withQuery } from './router';
-import { Login } from './screens/Login';
+import { Login } from './screens/entrada/Login';
 import { SCREENS, type ScreenProps } from './screens/registry';
 import { auth, authStatus, can, loadSession, logout, pendingModeration, ROLE_LABEL } from './session';
 import { Icon } from './ui/icons';

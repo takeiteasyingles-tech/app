@@ -1,0 +1,13 @@
+{
+  "label": "Cards",
+  "api": [
+    "srs"
+  ],
+  "contracts": [
+    "srs"
+  ],
+  "tests": [
+    "srs-extras/srs"
+  ],
+  "e2e": "U4-hoje"
+}

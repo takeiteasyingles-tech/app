@@ -5,7 +5,7 @@
 //      remote migration (CLAUDE.md "Git" rules; migrations go first, by hand, see DEPLOY.md).
 //   2. Gates, in parallel: typecheck, unit tests, build, Workers AI model check, e2e (slot 7, --force-seed)
 //      and the cross-worker smoke (slot 8). The two slots use their own ports and persist dirs.
-//   3. Deploy tie-app and tie-admin, in parallel, only when every gate passed.
+//   3. Deploy selected Workers (--since=<deployed SHA> or both by default), only when every gate passed.
 //
 // Logs go to tools/e2e/out/ship/<step>.log (git-ignored). Nothing here weakens a gate: it only stops
 // waiting for one step to finish before it starts the next.
@@ -14,6 +14,9 @@ import { createWriteStream, existsSync, mkdirSync, readdirSync, readFileSync } f
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
+import { releaseOptions, releaseScope } from './ship-scope.mjs';
+
+const { since, plan } = releaseOptions(process.argv.slice(2));
 const ROOT = fileURLToPath(new URL('../', import.meta.url));
 const LOGS = join(ROOT, 'tools', 'e2e', 'out', 'ship');
 const args = new Set(process.argv.slice(2));
@@ -48,11 +51,26 @@ function fail(msg) {
   process.exit(1);
 }
 
+function git(...cmdArgs) {
+  const result = spawnSync(GIT, cmdArgs, { cwd: ROOT, encoding: 'utf8' });
+  if (result.status !== 0) fail(result.stderr || `Falha no Git: ${cmdArgs[0]}`);
+  return result.stdout;
+}
+
+function targets() {
+  if (!since && !plan) return ['app', 'admin'];
+  const base = git('rev-parse', '--verify', `${since ?? 'HEAD'}^{commit}`).trim();
+  git('merge-base', '--is-ancestor', base, 'HEAD');
+  const files = git('diff', '--no-renames', '--name-only', '-z', base, ...(plan ? [] : ['HEAD']), '--').split('\0');
+  if (plan) files.push(...git('ls-files', '--others', '--exclude-standard', '-z').split('\0'));
+  return releaseScope(files.filter(Boolean));
+}
+
 function guard() {
   console.log('Verificando o git e as migrações…');
   const branch = sh(GIT, ['rev-parse', '--abbrev-ref', 'HEAD']).out;
   if (branch !== 'main') fail(`Publique só a partir da main (você está em "${branch}").`);
-  sh(GIT, ['fetch', '--all', '--prune']);
+  git('fetch', '--all', '--prune');
   const dirty = sh(GIT, ['status', '--porcelain']).out;
   if (dirty) fail(`Há alterações sem commit:\n${dirty}`);
   const ahead = sh(GIT, ['rev-list', '--left-right', '--count', 'origin/main...main']).out.split(/\s+/);
@@ -104,13 +122,19 @@ function tail(name) {
 
 async function main() {
   const t0 = Date.now();
-  guard();
+  if (!plan) guard();
+  const revision = git('rev-parse', 'HEAD').trim();
+  const workers = targets();
+  console.log('Workers:', workers.map((w) => `tie-${w}`).join(', ') || 'nenhum');
+  if (plan || !workers.length) return;
 
   console.log('\nRodando as verificações em paralelo…');
   const gates = await Promise.all([
     step('typecheck', 'npm', ['run', 'typecheck']),
     step('test', 'npm', ['test']),
-    step('build', 'npm', ['run', 'build']),
+    step('modules', 'node', ['scripts/modules.mjs', '--check']),
+    step('scope', 'node', ['--test', 'scripts/ship-scope.test.mjs']),
+    step('build', 'npm', ['run', 'build', ...workers.flatMap((w) => ['-w', `@tie/${w}`])]),
     step('check-models', 'npm', ['run', 'check:models', '-w', '@tie/app']),
     // The two browser gates run one after the other: two Chromiums plus the unit tests at once
     // exhausted memory and crashed the smoke's browser ("Target crashed").
@@ -132,12 +156,12 @@ async function main() {
     return;
   }
 
-  console.log('\nPublicando os dois Workers em paralelo…');
-  // `wrangler deploy` direto: o check:models já rodou acima (npm run deploy -w @tie/app o repetiria).
-  const deploys = await Promise.all([
-    step('deploy-app', 'npx', ['wrangler', 'deploy'], join(ROOT, 'apps', 'app')),
-    step('deploy-admin', 'npx', ['wrangler', 'deploy'], join(ROOT, 'apps', 'admin')),
-  ]);
+  if (git('rev-parse', 'HEAD').trim() !== revision || git('status', '--porcelain').trim())
+    fail('O código mudou durante a validação. Rode novamente.');
+  console.log('Publicando', revision);
+  const deploys = await Promise.all(
+    workers.map((w) => step(`deploy-${w}`, 'npx', ['wrangler', 'deploy'], join(ROOT, 'apps', w))),
+  );
   const badDeploy = deploys.filter((d) => !d.ok);
   if (badDeploy.length) {
     for (const d of badDeploy) console.error(`\n--- ${d.name} ---\n${tail(d.name)}`);

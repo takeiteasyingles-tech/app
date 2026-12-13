@@ -1,0 +1,12 @@
+{
+  "label": "Publicações",
+  "api": [
+    "publish"
+  ],
+  "contracts": [
+    "admin"
+  ],
+  "tests": [
+    "publish"
+  ]
+}

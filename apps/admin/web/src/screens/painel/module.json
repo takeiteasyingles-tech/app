@@ -1,0 +1,14 @@
+{
+  "label": "Painel",
+  "api": [
+    "ops",
+    "publish"
+  ],
+  "contracts": [
+    "admin"
+  ],
+  "tests": [
+    "ops",
+    "publish"
+  ]
+}

@@ -1,0 +1,12 @@
+{
+  "label": "Backup",
+  "api": [
+    "backups"
+  ],
+  "contracts": [
+    "backups"
+  ],
+  "tests": [
+    "backups"
+  ]
+}

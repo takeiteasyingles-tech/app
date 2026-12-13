@@ -1,0 +1,20 @@
+{
+  "label": "Episódio",
+  "api": [
+    "progress",
+    "feedback",
+    "content"
+  ],
+  "contracts": [
+    "progress",
+    "feedback",
+    "content"
+  ],
+  "tests": [
+    "playerSteps",
+    "stepFeedback",
+    "learning/test/progress",
+    "integration/feedback"
+  ],
+  "e2e": "U2-player"
+}

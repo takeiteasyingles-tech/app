@@ -1,0 +1,12 @@
+{
+  "label": "Auditoria",
+  "api": [
+    "ops"
+  ],
+  "contracts": [
+    "admin"
+  ],
+  "tests": [
+    "ops"
+  ]
+}

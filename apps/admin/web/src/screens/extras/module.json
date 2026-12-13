@@ -1,0 +1,16 @@
+{
+  "label": "Extras",
+  "api": [
+    "content"
+  ],
+  "contracts": [
+    "admin",
+    "extras"
+  ],
+  "tests": [
+    "content"
+  ],
+  "shared": [
+    "content"
+  ]
+}

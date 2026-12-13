@@ -1,0 +1,7 @@
+{
+  "label": "Usuários",
+  "api": ["users", "plans"],
+  "contracts": ["admin"],
+  "tests": ["users", "authz"],
+  "shared": ["pessoas"]
+}

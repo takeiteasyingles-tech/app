@@ -1,0 +1,28 @@
+{
+  "label": "Temporadas e episódios",
+  "api": [
+    "content",
+    "seasonTest",
+    "sceneCaptions",
+    "songLyrics",
+    "voices"
+  ],
+  "contracts": [
+    "admin",
+    "materials",
+    "seasonTest",
+    "sceneCaptions",
+    "songLyrics",
+    "voices"
+  ],
+  "tests": [
+    "content",
+    "seasonTest",
+    "sceneCaptions",
+    "songLyrics"
+  ],
+  "shared": [
+    "content",
+    "extras"
+  ]
+}

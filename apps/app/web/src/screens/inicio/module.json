@@ -1,0 +1,16 @@
+{
+  "label": "Hoje",
+  "api": [
+    "home",
+    "game"
+  ],
+  "contracts": [
+    "game",
+    "me"
+  ],
+  "tests": [
+    "game/test/route",
+    "integration/app"
+  ],
+  "e2e": "U4-hoje"
+}

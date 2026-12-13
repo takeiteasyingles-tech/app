@@ -1,0 +1,17 @@
+{
+  "label": "Assistentes",
+  "api": [
+    "content",
+    "ai"
+  ],
+  "contracts": [
+    "admin"
+  ],
+  "tests": [
+    "content",
+    "ops"
+  ],
+  "shared": [
+    "content"
+  ]
+}

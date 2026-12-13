@@ -1,0 +1,12 @@
+{
+  "label": "Feedbacks",
+  "api": [
+    "feedback"
+  ],
+  "contracts": [
+    "feedback"
+  ],
+  "tests": [
+    "feedback"
+  ]
+}

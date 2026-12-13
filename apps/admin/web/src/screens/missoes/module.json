@@ -1,0 +1,15 @@
+{
+  "label": "Missões do Mic",
+  "api": [
+    "content"
+  ],
+  "contracts": [
+    "admin"
+  ],
+  "tests": [
+    "content"
+  ],
+  "shared": [
+    "content"
+  ]
+}

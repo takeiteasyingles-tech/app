@@ -275,6 +275,18 @@ Admin → **Operação → Backup** (admins, permission `backups.manage`). It ne
 
 ## Updating later
 
+### Scoped release
+
+Use `npm run modulo` to list menu IDs and `npm run modulo -- admin/fundadores --test` to inspect and run the related Vitest subset. Browser paths are references. The module index is checked during ship.
+
+Run `npm run ship -- --plan` for local changes against HEAD, including untracked files. For a release, identify the last Git commit known to be live across **both** Workers. Use the Git SHA, never a Cloudflare version ID or an assumed previous commit. If in doubt, use the full release below.
+
+1. Preview with `npm run ship -- --plan --since=<SHA>`. Replace the placeholder with the common baseline. Preview includes pending edits and makes no network calls.
+2. After commit and push, run `npm run ship -- --since=<SHA>`. This compares the entire range through HEAD. Each Web tree and Worker routes directory targets its own Worker. Shared services (including mail), packages, migrations and unclassified files select both. Documentation alone selects neither.
+3. Keep the printed revision as the next baseline only after every selected deploy succeeds. After a partial failure, keep the previous baseline.
+
+All release checks still run for code changes, including browser tests in isolated slots. Only production builds and uploads are scoped. The release unit is a Worker, not an individual screen.
+
 - **Fast path (code only): `npm run ship`.** One command that runs the whole checklist of step 0 and deploys both Workers, with the independent steps in parallel: typecheck, unit tests, build, `check:models`, e2e (slot 7, `--force-seed`) and `smoke:full` (slot 8) run at the same time, then tie-app and tie-admin deploy at the same time, only if every gate passed. It first checks that you are on a clean `main` in sync with origin, that no branch holds unmerged work (`--ack-unmerged` to go on knowingly) and that no remote migration is pending (apply those by hand first, see below). `npm run ship -- --gates-only` runs the checks and deploys nothing. Logs: `tools/e2e/out/ship/<step>.log`. It does not apply migrations, publish content or seed.
 - Code only, by hand: `npm run typecheck; npm test; npm run build`, then `npm run deploy -w @tie/app` and `npm run deploy -w @tie/admin`.
 - New migration in `packages/db/migrations/`: `cd apps/app; npx wrangler d1 migrations apply tie-db --remote` **before** you deploy code that depends on it.

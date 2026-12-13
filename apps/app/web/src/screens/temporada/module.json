@@ -1,0 +1,13 @@
+{
+  "label": "Teste de temporada",
+  "api": [
+    "seasons"
+  ],
+  "contracts": [
+    "seasonTest"
+  ],
+  "tests": [
+    "integration/seasonTest"
+  ],
+  "e2e": "U3-trilha"
+}

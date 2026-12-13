@@ -1,0 +1,15 @@
+{
+  "label": "Minha conta",
+  "api": [
+    "auth"
+  ],
+  "contracts": [
+    "admin"
+  ],
+  "tests": [
+    "auth"
+  ],
+  "shared": [
+    "entrada"
+  ]
+}

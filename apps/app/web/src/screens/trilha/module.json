@@ -1,0 +1,18 @@
+{
+  "label": "Trilha",
+  "api": [
+    "progress",
+    "content",
+    "seasons"
+  ],
+  "contracts": [
+    "progress",
+    "content",
+    "seasonTest"
+  ],
+  "tests": [
+    "learning/test/progress",
+    "integration/seasonTest"
+  ],
+  "e2e": "U3-trilha"
+}

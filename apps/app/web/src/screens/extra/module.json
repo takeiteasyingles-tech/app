@@ -1,0 +1,13 @@
+{
+  "label": "FLIX",
+  "api": [
+    "extras"
+  ],
+  "contracts": [
+    "extras"
+  ],
+  "tests": [
+    "srs-extras/extras"
+  ],
+  "e2e": "U5-extras"
+}

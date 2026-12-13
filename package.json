@@ -29,6 +29,7 @@
     "e2e": "npm run e2e -w @tie/e2e --",
     "smoke:full": "npm run smoke:full -w @tie/e2e --",
     "ship": "node scripts/ship.mjs",
+    "modulo": "node scripts/modules.mjs",
     "icons": "npm run icons -w @tie/icons"
   },
   "devDependencies": {

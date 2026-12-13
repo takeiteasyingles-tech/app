@@ -1,0 +1,16 @@
+{
+  "dependencies": ["apps/app/worker/src/mail/resend.ts", "apps/admin/web/src/screens/config/MailSettings.tsx"],
+  "label": "Alunos Fundadores",
+  "api": [
+    "founders",
+    "mail"
+  ],
+  "contracts": [
+    "founders",
+    "mail"
+  ],
+  "tests": [
+    "founders",
+    "mail"
+  ]
+}

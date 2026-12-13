@@ -1,0 +1,25 @@
+{
+  "label": "Configurações",
+  "api": [
+    "ops",
+    "ai",
+    "aiProviders",
+    "voices",
+    "mail",
+    "apiTokens"
+  ],
+  "contracts": [
+    "admin",
+    "aiProviders",
+    "voices",
+    "mail",
+    "apiTokens"
+  ],
+  "tests": [
+    "ops",
+    "aiProviders",
+    "voices",
+    "mail",
+    "mcp"
+  ]
+}

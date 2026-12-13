@@ -1,0 +1,19 @@
+{
+  "label": "Mic e relatórios",
+  "api": [
+    "mic",
+    "ai",
+    "reports"
+  ],
+  "contracts": [
+    "mic",
+    "ai",
+    "reports"
+  ],
+  "tests": [
+    "avatarOrb",
+    "elevenAgent",
+    "lipsync"
+  ],
+  "e2e": "U6-mic"
+}

@@ -1,0 +1,12 @@
+{
+  "label": "Moderação",
+  "api": [
+    "moderation"
+  ],
+  "contracts": [
+    "admin"
+  ],
+  "tests": [
+    "moderation"
+  ]
+}

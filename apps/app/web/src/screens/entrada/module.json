@@ -1,0 +1,14 @@
+{
+  "label": "Entrar",
+  "api": [
+    "auth"
+  ],
+  "contracts": [
+    "auth"
+  ],
+  "tests": [
+    "account/test/auth",
+    "account/test/resetRequest"
+  ],
+  "e2e": "U1-auth"
+}

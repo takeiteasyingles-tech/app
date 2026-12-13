@@ -1,0 +1,12 @@
+{
+  "label": "Mídia",
+  "api": [
+    "media"
+  ],
+  "contracts": [
+    "admin"
+  ],
+  "tests": [
+    "media"
+  ]
+}

@@ -1,0 +1,16 @@
+{
+  "label": "Conclusão",
+  "api": [
+    "feedback",
+    "progress"
+  ],
+  "contracts": [
+    "feedback",
+    "progress"
+  ],
+  "tests": [
+    "doneCta",
+    "integration/feedback"
+  ],
+  "e2e": "U2-player"
+}

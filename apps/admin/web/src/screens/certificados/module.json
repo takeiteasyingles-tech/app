@@ -1,0 +1,12 @@
+{
+  "label": "Certificados",
+  "api": [
+    "seasonTest"
+  ],
+  "contracts": [
+    "certificates"
+  ],
+  "tests": [
+    "seasonTest"
+  ]
+}

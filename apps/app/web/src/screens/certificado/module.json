@@ -1,0 +1,13 @@
+{
+  "label": "Certificado",
+  "api": [
+    "certificates"
+  ],
+  "contracts": [
+    "certificates"
+  ],
+  "tests": [
+    "integration/seasonTest"
+  ],
+  "e2e": "U3-trilha"
+}

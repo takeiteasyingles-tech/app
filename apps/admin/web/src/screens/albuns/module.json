@@ -1,0 +1,15 @@
+{
+  "label": "Álbuns",
+  "api": [
+    "content"
+  ],
+  "contracts": [
+    "admin"
+  ],
+  "tests": [
+    "content"
+  ],
+  "shared": [
+    "content"
+  ]
+}

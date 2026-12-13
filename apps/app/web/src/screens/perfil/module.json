@@ -1,0 +1,16 @@
+{
+  "label": "Você",
+  "api": [
+    "me",
+    "uploads",
+    "certificates"
+  ],
+  "contracts": [
+    "me",
+    "certificates"
+  ],
+  "tests": [
+    "account/test/me"
+  ],
+  "e2e": "U1-auth"
+}

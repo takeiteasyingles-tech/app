@@ -1,0 +1,13 @@
+{
+  "label": "Planos",
+  "api": [
+    "plans"
+  ],
+  "contracts": [
+    "admin"
+  ],
+  "tests": [
+    "users",
+    "csrf"
+  ]
+}

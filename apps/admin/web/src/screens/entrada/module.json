@@ -1,0 +1,12 @@
+{
+  "label": "Login e convite",
+  "api": [
+    "auth"
+  ],
+  "contracts": [
+    "admin"
+  ],
+  "tests": [
+    "auth"
+  ]
+}

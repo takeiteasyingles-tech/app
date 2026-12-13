@@ -1,0 +1,7 @@
+{
+  "label": "Alunos",
+  "api": ["users", "plans"],
+  "contracts": ["admin", "stats"],
+  "tests": ["users"],
+  "shared": ["pessoas"]
+}

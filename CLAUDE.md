@@ -1,5 +1,7 @@
 # CLAUDE.md
 
+For menu changes, start with the short lookup in AGENTS.md. Use `npm run modulo -- admin/alunos` or `npm run modulo -- aluno/trilha` with the requested ID. Read only the relevant entry and follow its dependencies as needed.
+
 This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
 
 ## What this is

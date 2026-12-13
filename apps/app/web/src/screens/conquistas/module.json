@@ -1,0 +1,14 @@
+{
+  "label": "Conquistas",
+  "api": [
+    "game"
+  ],
+  "contracts": [
+    "game"
+  ],
+  "tests": [
+    "award",
+    "game/test/engine"
+  ],
+  "e2e": "U4-hoje"
+}
