@@ -1,0 +1,145 @@
+// `npm run ship [-- --gates-only] [--ack-unmerged]`: the whole pre-deploy checklist of docs/DEPLOY.md and
+// the deploy of both Workers, with the independent steps running at the same time.
+//
+//   1. Git guard: on main, clean, in sync with origin, no branch holding unmerged work, no pending
+//      remote migration (CLAUDE.md "Git" rules; migrations go first, by hand, see DEPLOY.md).
+//   2. Gates, in parallel: typecheck, unit tests, build, Workers AI model check, e2e (slot 7, --force-seed)
+//      and the cross-worker smoke (slot 8). The two slots use their own ports and persist dirs.
+//   3. Deploy tie-app and tie-admin, in parallel, only when every gate passed.
+//
+// Logs go to tools/e2e/out/ship/<step>.log (git-ignored). Nothing here weakens a gate: it only stops
+// waiting for one step to finish before it starts the next.
+import { spawn, spawnSync } from 'node:child_process';
+import { createWriteStream, existsSync, mkdirSync, readdirSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const ROOT = fileURLToPath(new URL('../', import.meta.url));
+const LOGS = join(ROOT, 'tools', 'e2e', 'out', 'ship');
+const args = new Set(process.argv.slice(2));
+const gatesOnly = args.has('--gates-only');
+const ackUnmerged = args.has('--ack-unmerged');
+const isWin = process.platform === 'win32';
+
+mkdirSync(LOGS, { recursive: true });
+
+function findGit() {
+  const probe = spawnSync('git', ['--version'], { shell: isWin });
+  if (probe.status === 0) return 'git';
+  const base = join(process.env.LOCALAPPDATA ?? '', 'GitHubDesktop');
+  if (existsSync(base)) {
+    const dirs = readdirSync(base)
+      .filter((d) => d.startsWith('app-'))
+      .sort((a, b) => a.localeCompare(b, undefined, { numeric: true }));
+    const last = dirs.at(-1);
+    if (last) return join(base, last, 'resources', 'app', 'git', 'cmd', 'git.exe');
+  }
+  return 'git';
+}
+const GIT = findGit();
+
+function sh(cmd, cmdArgs, cwd = ROOT) {
+  const r = spawnSync(cmd, cmdArgs, { cwd, encoding: 'utf8', shell: isWin && cmd === 'npx' });
+  return { ok: r.status === 0, out: `${r.stdout ?? ''}${r.stderr ?? ''}`.trim() };
+}
+
+function fail(msg) {
+  console.error(`\n✖ ${msg}`);
+  process.exit(1);
+}
+
+function guard() {
+  console.log('Verificando o git e as migrações…');
+  const branch = sh(GIT, ['rev-parse', '--abbrev-ref', 'HEAD']).out;
+  if (branch !== 'main') fail(`Publique só a partir da main (você está em "${branch}").`);
+  sh(GIT, ['fetch', '--all', '--prune']);
+  const dirty = sh(GIT, ['status', '--porcelain']).out;
+  if (dirty) fail(`Há alterações sem commit:\n${dirty}`);
+  const ahead = sh(GIT, ['rev-list', '--left-right', '--count', 'origin/main...main']).out.split(/\s+/);
+  if (ahead[0] !== '0' || ahead[1] !== '0')
+    fail(`main e origin/main diferem (atrás ${ahead[0]}, à frente ${ahead[1]}). Faça pull/push antes.`);
+  const unmerged = sh(GIT, ['branch', '-a', '--no-merged', 'main']).out;
+  if (unmerged && !ackUnmerged) {
+    fail(
+      `Ramos com trabalho que não está na main:\n${unmerged}\nIncorpore-os na main ou, se já foram superados, rode de novo com --ack-unmerged.`,
+    );
+  }
+  const mig = sh('npx', ['wrangler', 'd1', 'migrations', 'list', 'tie-db', '--remote'], join(ROOT, 'apps', 'app'));
+  if (!mig.ok) fail(`Não consegui listar as migrações remotas:\n${mig.out.slice(-1500)}`);
+  if (!/No migrations to apply/i.test(mig.out)) {
+    fail(
+      `Há migrações pendentes no banco de produção. Aplique antes (DEPLOY.md, "Updating later"):\n  cd apps/app; npx wrangler d1 migrations apply tie-db --remote\n\n${mig.out.slice(-1500)}`,
+    );
+  }
+}
+
+/** Runs one step, logging to its own file. Resolves with {name, ok, ms}. */
+function step(name, cmd, cmdArgs, cwd = ROOT) {
+  return new Promise((resolve) => {
+    const t0 = Date.now();
+    const log = createWriteStream(join(LOGS, `${name}.log`));
+    const child = spawn(cmd, cmdArgs, { cwd, shell: isWin, windowsHide: true });
+    child.stdout.pipe(log, { end: false });
+    child.stderr.pipe(log, { end: false });
+    child.on('error', (e) => log.write(`\nspawn error: ${e.message}\n`));
+    child.on('close', (code) => {
+      log.end();
+      const ms = Date.now() - t0;
+      console.log(`${code === 0 ? '✔' : '✖'} ${name} (${(ms / 1000).toFixed(0)}s)`);
+      resolve({ name, ok: code === 0, ms });
+    });
+  });
+}
+
+function tail(name) {
+  try {
+    return readFileSync(join(LOGS, `${name}.log`), 'utf8')
+      .split('\n')
+      .slice(-40)
+      .join('\n');
+  } catch {
+    return '(sem log)';
+  }
+}
+
+async function main() {
+  const t0 = Date.now();
+  guard();
+
+  console.log('\nRodando as verificações em paralelo…');
+  const gates = await Promise.all([
+    step('typecheck', 'npm', ['run', 'typecheck']),
+    step('test', 'npm', ['test']),
+    step('build', 'npm', ['run', 'build']),
+    step('check-models', 'npm', ['run', 'check:models', '-w', '@tie/app']),
+    step('e2e', 'npm', ['run', 'e2e', '--', '--force-seed']),
+    step('smoke', 'npm', ['run', 'smoke:full']),
+  ]);
+  const bad = gates.filter((g) => !g.ok);
+  if (bad.length) {
+    for (const g of bad)
+      console.error(`\n--- ${g.name}: últimas linhas (${join(LOGS, `${g.name}.log`)}) ---\n${tail(g.name)}`);
+    fail(`Verificação falhou: ${bad.map((g) => g.name).join(', ')}. Nada foi publicado.`);
+  }
+  if (gatesOnly) {
+    console.log(
+      `\n✔ Todas as verificações passaram em ${((Date.now() - t0) / 1000).toFixed(0)}s. (--gates-only: nada publicado)`,
+    );
+    return;
+  }
+
+  console.log('\nPublicando os dois Workers em paralelo…');
+  // `wrangler deploy` direto: o check:models já rodou acima (npm run deploy -w @tie/app o repetiria).
+  const deploys = await Promise.all([
+    step('deploy-app', 'npx', ['wrangler', 'deploy'], join(ROOT, 'apps', 'app')),
+    step('deploy-admin', 'npx', ['wrangler', 'deploy'], join(ROOT, 'apps', 'admin')),
+  ]);
+  const badDeploy = deploys.filter((d) => !d.ok);
+  if (badDeploy.length) {
+    for (const d of badDeploy) console.error(`\n--- ${d.name} ---\n${tail(d.name)}`);
+    fail(`Publicação falhou: ${badDeploy.map((d) => d.name).join(', ')}. Se só um subiu, publique o outro de novo.`);
+  }
+  console.log(`\n✔ Publicado em ${((Date.now() - t0) / 1000).toFixed(0)}s. Logs em ${LOGS}`);
+}
+
+main();

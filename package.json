@@ -28,6 +28,7 @@
     "parity:reveal": "npm run parity:reveal -w @tie/parity --",
     "e2e": "npm run e2e -w @tie/e2e --",
     "smoke:full": "npm run smoke:full -w @tie/e2e --",
+    "ship": "node scripts/ship.mjs",
     "icons": "npm run icons -w @tie/icons"
   },
   "devDependencies": {
