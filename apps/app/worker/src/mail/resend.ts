@@ -62,6 +62,9 @@ export function cloudflareMailErrorPt(code: string | null): string {
     case 'E_SENDER_NOT_VERIFIED':
     case 'E_SENDER_DOMAIN_NOT_AVAILABLE':
       return 'O domínio do remetente não está ativo no envio de e-mail da Cloudflare.';
+    case 'E_RECIPIENT_PLAN_RESTRICTED':
+    case 'E_RECIPIENT_NOT_ALLOWED':
+      return 'O plano da conta Cloudflare só envia para endereços verificados. Para enviar a qualquer aluno, a conta precisa do plano pago de Workers (Workers Paid).';
     case 'E_RECIPIENT_SUPPRESSED':
       return 'Este endereço já devolveu e-mails ou marcou como spam; a Cloudflare não envia mais para ele.';
     case 'E_RATE_LIMIT_EXCEEDED':
@@ -71,7 +74,7 @@ export function cloudflareMailErrorPt(code: string | null): string {
     case 'E_FIELD_MISSING':
       return 'A Cloudflare recusou o e-mail: confira o endereço do destinatário.';
     default:
-      return 'O envio de e-mail da Cloudflare falhou. Tente de novo em alguns minutos.';
+      return `O envio de e-mail da Cloudflare falhou${code ? ` (${code})` : ''}. Tente de novo em alguns minutos.`;
   }
 }
 

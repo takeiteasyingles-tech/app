@@ -181,10 +181,10 @@ function MailForm({ d, onSaved }: { d: MailSettingsData; onSaved: (d: MailSettin
           </Field>
           <Field
             id="mail-pass"
-            label={d.passwordSet ? 'Trocar a senha' : 'Senha'}
+            label="Senha"
             hint={
               d.passwordSet && !needsPassword
-                ? 'Já há uma senha salva. Deixe vazio para manter.'
+                ? 'Senha salva e mantida ao salvar. Digite outra só se quiser trocar.'
                 : 'Fica cifrada e nunca é mostrada de novo.'
             }
           >
@@ -193,6 +193,8 @@ function MailForm({ d, onSaved }: { d: MailSettingsData; onSaved: (d: MailSettin
               type="password"
               value={password}
               onValue={setPassword}
+              // The stored password never comes back (write-only): the dots only say there is one.
+              placeholder={d.passwordSet && !needsPassword ? '••••••••••••' : undefined}
               autocomplete="new-password"
               spellcheck={false}
               maxLength={256}
