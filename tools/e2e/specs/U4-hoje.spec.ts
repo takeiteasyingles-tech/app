@@ -10,6 +10,7 @@ import { KNOWN_AT, notKnownDays } from '@tie/shared/domain/srs';
 import { APP_DIRS, slot as slotOf } from '../../parity/src/config';
 import { FIXTURE_PASSWORD, fixtureUsers, storageOf } from '../../parity/src/fixture/state';
 import { type StaticServer, servePrototype } from '../../parity/src/servePrototype';
+import { openInvite } from '../src/invite';
 import { SLOT } from '../src/slotEnv';
 import { stubTurnstile } from '../src/turnstile';
 
@@ -142,13 +143,12 @@ async function apiState(page: Page): Promise<Record<string, unknown> & { game: {
 }
 
 async function signupFresh(page: Page, name = 'Carla') {
-  const id = randomBytes(4).toString('hex');
-  await page.goto('/#/entrar');
-  await page.getByText('Crie sua conta e garanta 4 episódios grátis').first().click();
+  const email = `u4-${randomBytes(4).toString('hex')}@e2e.test`;
+  await openInvite(page, email);
   await page.locator('#onb-fullname').fill(`${name} Teste`);
   await page.locator('#onb-name').fill(name);
   await page.locator('#onb-birth').fill('1996-03-21');
-  await page.locator('#onb-email').fill(`u4-${id}@e2e.test`);
+  await page.locator('#onb-email').fill(email);
   await page.locator('#onb-pass').fill(`pw-${randomBytes(6).toString('hex')}`);
   const btn = (re: RegExp) => page.getByRole('button', { name: re }).first();
   await btn(/^Continuar/).click();

@@ -7,6 +7,7 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { expect, type Page, type Response, test } from '@playwright/test';
 import { slot as slotOf } from '../../parity/src/config';
+import { openInvite } from '../src/invite';
 import { SLOT } from '../src/slotEnv';
 import { stubTurnstile } from '../src/turnstile';
 
@@ -135,19 +136,7 @@ const button = (page: Page, name: RegExp) => page.getByRole('button', { name }).
 async function signup(page: Page, w?: Watch): Promise<string> {
   const id = randomBytes(4).toString('hex');
   const email = `u5x-${id}@e2e.test`;
-  await page.goto('/#/entrar');
-  await page.getByText('Crie sua conta e garanta 4 episódios grátis').first().click();
-  // Known (U1-auth, not this slice): right after "Sair" in the same tab the first click on
-  // The sign-up button's first click is swallowed; a second click works. Recorded, then retried once.
-  const moved = await expect(page)
-    .toHaveURL(/#\/cadastro\/1$/, { timeout: 3000 })
-    .then(() => true)
-    .catch(() => false);
-  if (!moved) {
-    test.info().annotations.push({ type: 'u1-first-click-lost', description: 'sign-up button needed 2 clicks' });
-    await page.getByText('Crie sua conta e garanta 4 episódios grátis').first().click();
-  }
-  await expect(page).toHaveURL(/#\/cadastro\/1$/);
+  await openInvite(page, email);
   await page.locator('#onb-fullname').fill('Bia Extra');
   await page.locator('#onb-name').fill('Bia');
   await page.locator('#onb-birth').fill('1995-05-10');

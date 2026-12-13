@@ -1012,9 +1012,15 @@ test('teste: answer saves go out one at a time, in order; a reset lands after th
   await v.getByRole('button', { name: 'Entregar o teste' }).click();
   expect((await sub).status()).toBe(200);
   await v.getByRole('button', { name: 'Refazer o teste' }).click();
+  // The queue ends with this save: wait for its answer, not for a fixed time (the saves before it are slow).
+  const lastSave = page.waitForResponse(
+    (r) => r.url().includes('/api/materials/1/test/answers') && (r.request().postData() ?? '').includes('nice'),
+    { timeout: 20_000 },
+  );
   await page.locator('#tq10').fill('nice');
   await page.locator('#tq10').blur();
-  await page.waitForTimeout(2500);
+  expect((await lastSave).status()).toBe(200);
+  await page.waitForTimeout(300);
   await page.unroute('**/api/materials/1/test/answers');
   await page.reload();
   await expect(page.locator('#tq10')).toHaveValue('nice', { timeout: 20_000 });

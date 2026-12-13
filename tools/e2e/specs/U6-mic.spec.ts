@@ -11,6 +11,7 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { type BrowserContext, expect, type Page, test } from '@playwright/test';
 import { slot as slotOf } from '../../parity/src/config';
+import { openInvite } from '../src/invite';
 import { SLOT } from '../src/slotEnv';
 import { stubTurnstile } from '../src/turnstile';
 
@@ -170,9 +171,7 @@ async function expectToast(page: Page, re: RegExp, timeout = 8000) {
 async function signup(page: Page, name = 'Bia'): Promise<string> {
   const id = randomBytes(4).toString('hex');
   const email = `u6-${id}@e2e.test`;
-  await page.goto('/#/entrar');
-  await page.getByText('Crie sua conta e garanta 4 episódios grátis').first().click();
-  await expect(page).toHaveURL(/#\/cadastro\/1$/);
+  await openInvite(page, email);
   await page.locator('#onb-fullname').fill(`${name} Mic`);
   await page.locator('#onb-name').fill(name);
   await page.locator('#onb-birth').fill('1995-05-10');
@@ -496,7 +495,10 @@ test.describe('mobile', () => {
     await dock.getByRole('button', { name: /Mostrar PT/ }).click();
     await expect(page.locator('#mg-tr .bub.her .pt').first()).toBeVisible();
 
-    // Mãos livres toggle → toast.
+    // Mãos livres toggle → toast. Wait for the repeated line to end first: a line that ends while it is on
+    // starts the microphone, and turning it off does not stop that (as in the prototype), so the stub's
+    // recognized sentence would be sent on top of the typed one below.
+    await expect.poll(() => page.evaluate(() => window.speechSynthesis.speaking)).toBe(false);
     await clearToasts(page);
     await dock.getByRole('button', { name: /Mãos livres: não/ }).click();
     await expectToast(page, /Mãos livres: depois de cada fala da Maggie o microfone liga sozinho\./);

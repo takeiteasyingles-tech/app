@@ -1,8 +1,9 @@
 // Course home: `/` serves the landing page (web/home.html) to every page load, signed in or not, and the
 // app lives at /app (worker/src/routes/home.ts); app hash links hop to /app (public/site/hop.js); the
-// landing's sign-up form hands its fields to the app's #/cadastro/1 (core/signupHandoff.ts).
+// landing's form puts the visitor on the founder waitlist (POST /api/founders) and opens no account.
 import { randomBytes } from 'node:crypto';
 import { expect, type Page, test } from '@playwright/test';
+import { openInvite } from '../src/invite';
 import { stubTurnstile } from '../src/turnstile';
 
 test.beforeEach(async ({ context }) => {
@@ -30,7 +31,9 @@ test('a visitor at / gets the course home, with no console or CSP errors', async
   await expect(page).toHaveTitle(/Inglês para quem fala português/);
   await expect(page.getByRole('heading', { level: 1, name: /Inglês para quem fala português/i })).toBeVisible();
   await expect(page.locator('#stage')).toHaveCount(0);
-  await expect(page.locator('.nav-entrar')).toHaveAttribute('href', '/app#/entrar');
+  // Launch decision (spec 05 "Founder waitlist"): the header offers the waitlist, not the login.
+  await expect(page.locator('.nav .btn-fundador')).toHaveAttribute('href', '#fundadores');
+  await expect(page.locator('.nav a[href*="entrar"]')).toHaveCount(0);
   // The demo conversation runs to its result.
   await page.locator('[data-personagem="robert"]').click();
   for (let i = 0; i < 7; i++) await page.locator('#chat-opcoes .opcao').first().click();
@@ -80,7 +83,7 @@ test('app hash links on / open the app at /app', async ({ page }) => {
   await expect(page.locator('#forgot-email')).toBeVisible();
 });
 
-test('the landing form hands its fields to #/cadastro/1, which creates the account', async ({ page, context }) => {
+test('the landing form joins the founder waitlist, without creating an account', async ({ page, context }) => {
   const id = randomBytes(4).toString('hex');
   const email = `e2e-home-${id}@e2e.test`;
   await page.goto('/');
@@ -95,17 +98,31 @@ test('the landing form hands its fields to #/cadastro/1, which creates the accou
   await expect(page.locator('#f-nasc')).toHaveValue('21/03/1996');
   await page.locator('#f-email').fill(email);
   await page.locator('#f-termos').check();
-  await form.getByRole('button').click();
+  const [res] = await Promise.all([
+    page.waitForResponse((r) => r.url().endsWith('/api/founders')),
+    form.getByRole('button').click(),
+  ]);
+  expect(res.status()).toBe(200);
+  expect(res.request().postDataJSON()).toMatchObject({
+    fullName: 'Bruna Landing',
+    name: 'Bru',
+    birth: '1996-03-21',
+    email,
+    acceptTerms: true,
+  });
+  await expect(page.locator('#sucesso')).toContainText('Pronto, Bru!');
+  await expect(form).toBeHidden();
+  await expect(page).toHaveURL(/\/$/);
+  expect((await context.cookies()).some((c) => /tie_s$/.test(c.name))).toBe(false);
+});
 
-  await expect(page).toHaveURL(/\/app#\/cadastro\/1$/);
-  await expect(page.locator('#onb-fullname')).toHaveValue('Bruna Landing');
-  await expect(page.locator('#onb-name')).toHaveValue('Bru');
-  await expect(page.locator('#onb-birth')).toHaveValue('1996-03-21');
-  await expect(page.locator('#onb-email')).toHaveValue(email);
-  await expect(page.locator('#onb-pass')).toBeFocused();
-  // Read once: nothing personal stays behind.
-  expect(await page.evaluate(() => sessionStorage.length)).toBe(0);
-
+test('signed in through an invitation, / is still the course home', async ({ page, context }) => {
+  const email = `e2e-home-${randomBytes(4).toString('hex')}@e2e.test`;
+  await openInvite(page, email);
+  await page.locator('#onb-fullname').fill('Bruna Landing');
+  await page.locator('#onb-name').fill('Bru');
+  await page.locator('#onb-birth').fill('1996-03-21');
+  await page.locator('#onb-email').fill(email);
   await page.locator('#onb-pass').fill(`e2e-${randomBytes(6).toString('hex')}`);
   await page
     .getByRole('button', { name: /^Continuar/ })
@@ -113,12 +130,12 @@ test('the landing form hands its fields to #/cadastro/1, which creates the accou
     .click();
   await expect(page).toHaveURL(/#\/cadastro\/2$/, { timeout: 20_000 });
 
-  // Signed in, / is still the course home; the app goes on at /app, and so does its Entrar link.
+  // Signed in, / is still the course home; the app goes on at /app.
   expect((await context.cookies()).some((c) => /tie_s$/.test(c.name))).toBe(true);
   await page.goto('/');
   await expect(page.locator('#form-cadastro')).toBeVisible();
   await expect(page.locator('#stage')).toHaveCount(0);
-  await page.locator('.nav-entrar').click();
+  await page.goto('/app');
   await expect(page.locator('#stage')).toHaveCount(1);
   await expect(page).toHaveURL(/\/app#\/cadastro\/\d$/, { timeout: 20_000 });
 });
@@ -126,7 +143,6 @@ test('the landing form hands its fields to #/cadastro/1, which creates the accou
 test('phone: the header fits at 360px and the page never scrolls sideways', async ({ page }) => {
   await page.setViewportSize({ width: 360, height: 740 });
   await page.goto('/');
-  await expect(page.locator('.nav-entrar')).toBeVisible();
   await expect(page.locator('.nav .btn-cta')).toBeVisible();
   // Against the 360 px viewport, not innerWidth: with isMobile the layout viewport grows to fit wider
   // content, so scrollWidth - innerWidth stays 0 even when the page scrolls sideways.
@@ -137,11 +153,11 @@ test('phone: the header fits at 360px and the page never scrolls sideways', asyn
     return {
       cta: r('.nav .btn-cta')?.right ?? 0,
       logo: r('.logo img')?.right ?? 0,
-      entrar: r('.nav-entrar')?.left ?? 0,
+      ctaLeft: r('.nav .btn-cta')?.left ?? 0,
     };
   });
   expect(header.cta).toBeLessThanOrEqual(360);
-  expect(header.entrar).toBeGreaterThan(header.logo);
+  expect(header.ctaLeft).toBeGreaterThan(header.logo);
 });
 
 test('the phone mockups show the app screenshots', async ({ page }) => {

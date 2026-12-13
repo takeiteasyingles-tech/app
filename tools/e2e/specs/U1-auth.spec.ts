@@ -25,6 +25,7 @@ import {
 } from '../../parity/src/fixture/state';
 import { applyFixtures } from '../../parity/src/seedSlot';
 import { type StaticServer, servePrototype } from '../../parity/src/servePrototype';
+import { openInvite } from '../src/invite';
 import { sl } from '../src/slotEnv';
 import { stubTurnstile } from '../src/turnstile';
 
@@ -443,7 +444,7 @@ for (const vp of VPS) {
       const w = watch(page, [...SIGNED_OUT, /speech|recogn/i]);
       const email = `u1-${vp}-${id8()}@e2e.test`;
       const pass = `pw-${id8()}`;
-      await page.goto('/#/cadastro/1');
+      await openInvite(page, email);
       const v = view(page);
       await expect(v.locator('h1.h1')).toHaveText('Primeiro, a sua conta.', { timeout: 20_000 });
       await expect(v.locator('.wiz-head .steps i')).toHaveCount(7);
@@ -692,9 +693,10 @@ for (const vp of VPS) {
         /http 401 GET .*\/api\/me\/state/,
         /401 \(Unauthorized\)/,
       ]);
-      await page.goto('/#/cadastro/1');
+      // The invitation is for the second address; a taken one is refused before the invite is checked.
+      const email = `u1-skip-${vp}-${id8()}@e2e.test`;
+      await openInvite(page, email);
       const v = view(page);
-      await expect(v.locator('#onb-fullname')).toBeVisible({ timeout: 20_000 });
       await fillAccount(page, {
         full: 'Ana Repetida',
         name: 'Ana',
@@ -708,9 +710,8 @@ for (const vp of VPS) {
       ]);
       expect(r.status()).toBe(409);
       await expect(v.locator('.err')).toHaveCount(1);
-      await expect(page).toHaveURL(/#\/cadastro\/1$/);
+      await expect(page).toHaveURL(/#\/cadastro\/1(\?|$)/);
       // new account, Pular on 2–5
-      const email = `u1-skip-${vp}-${id8()}@e2e.test`;
       await page.locator('#onb-email').fill(email);
       await btn(page, /^Continuar/).click();
       await expect(page).toHaveURL(/#\/cadastro\/2$/, { timeout: 20_000 });
@@ -754,13 +755,13 @@ for (const vp of VPS) {
         });
       });
       const w = watch(page, [...SIGNED_OUT, /speech|recogn/i]);
-      await page.goto('/#/cadastro/1');
-      await expect(page.locator('#onb-fullname')).toBeVisible({ timeout: 20_000 });
+      const email = `u1-voz-${vp}-${id8()}@e2e.test`;
+      await openInvite(page, email);
       await fillAccount(page, {
         full: 'Carla Voz',
         name: 'Carla',
         birth: '2001-02-03',
-        email: `u1-voz-${vp}-${id8()}@e2e.test`,
+        email,
         pass: `pw-${id8()}`,
       });
       await btn(page, /^Continuar/).click();
@@ -1320,9 +1321,9 @@ for (const vp of VPS) {
       page.on('request', (r) => {
         if (r.url().endsWith('/api/auth/signup')) signups++;
       });
-      await page.goto('/#/cadastro/1');
+      const email = `u1-dbl-${vp}-${id8()}@e2e.test`;
+      await openInvite(page, email);
       const v = view(page);
-      await expect(v.locator('#onb-fullname')).toBeVisible({ timeout: 20_000 });
       await expect(page.locator('.tabbar')).toHaveCount(0);
       await expect(page.locator('aside.side')).toHaveCount(0);
       // a 3-year-old: the prototype's 5–110 age rule
@@ -1348,7 +1349,6 @@ for (const vp of VPS) {
       await expect(v.locator('#onb-fullname')).toHaveValue('Pequeno Teste');
       // a valid adult account, Continuar tapped twice quickly: one account, one request
       await page.locator('#onb-birth').fill('1988-08-08');
-      const email = `u1-dbl-${vp}-${id8()}@e2e.test`;
       await page.locator('#onb-email').fill(email);
       const cont = btn(page, /^Continuar/);
       await cont.dblclick();

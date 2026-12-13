@@ -1,9 +1,10 @@
-// Smoke: a new person signs up (Turnstile test key, stubbed offline), goes through the 7 onboarding
+// Smoke: an invited founder signs up (Turnstile test key, stubbed offline), goes through the 7 onboarding
 // steps and lands on Hoje; the fixture user signs in with email + password and lands on Hoje too.
 // Selectors follow the prototype screens the app ports (ids like #onb-email, button labels in pt-BR).
 import { randomBytes } from 'node:crypto';
 import { expect, type Page, test } from '@playwright/test';
 import { FIXTURE_PASSWORD } from '../../parity/src/fixture/state';
+import { openInvite } from '../src/invite';
 import { stubTurnstile } from '../src/turnstile';
 
 test.beforeEach(async ({ context }) => {
@@ -26,9 +27,7 @@ test('signup → onboarding → Hoje', async ({ page }) => {
   const email = `e2e-${id}@e2e.test`;
   const pass = `e2e-${randomBytes(6).toString('hex')}`;
 
-  await page.goto('/#/entrar');
-  await page.getByText('Crie sua conta e garanta 4 episódios grátis').first().click();
-  await expect(page).toHaveURL(/#\/cadastro\/1$/);
+  await openInvite(page, email);
 
   // 1 · Sua conta (Turnstile renders here or on submit; the stub answers either way)
   await page.locator('#onb-fullname').fill('Carla Teste');
@@ -54,6 +53,25 @@ test('signup → onboarding → Hoje', async ({ page }) => {
   await button(page, /Pular por enquanto|Começar o curso/).click();
 
   await expectHoje(page, 'Carla');
+});
+
+test('signup without an invitation is refused', async ({ page, context }) => {
+  await page.goto('/#/entrar');
+  await page.getByText('Crie sua conta e garanta 4 episódios grátis').first().click();
+  await expect(page).toHaveURL(/#\/cadastro\/1$/);
+  await page.locator('#onb-fullname').fill('Sem Convite');
+  await page.locator('#onb-name').fill('Sem');
+  await page.locator('#onb-birth').fill('1996-03-21');
+  await page.locator('#onb-email').fill(`e2e-${randomBytes(4).toString('hex')}@e2e.test`);
+  await page.locator('#onb-pass').fill(`e2e-${randomBytes(6).toString('hex')}`);
+  const [res] = await Promise.all([
+    page.waitForResponse((r) => r.url().endsWith('/api/auth/signup')),
+    button(page, /^Continuar/).click(),
+  ]);
+  expect(res.status()).toBe(400);
+  await expect(page.locator('#fxroot .toast')).toBeVisible();
+  await expect(page).toHaveURL(/#\/cadastro\/1$/);
+  expect((await context.cookies()).some((c) => /tie_s$/.test(c.name))).toBe(false);
 });
 
 test('fixture user signs in → Hoje', async ({ page }) => {
