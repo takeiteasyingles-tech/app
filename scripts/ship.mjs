@@ -112,9 +112,13 @@ async function main() {
     step('test', 'npm', ['test']),
     step('build', 'npm', ['run', 'build']),
     step('check-models', 'npm', ['run', 'check:models', '-w', '@tie/app']),
-    step('e2e', 'npm', ['run', 'e2e', '--', '--force-seed']),
-    step('smoke', 'npm', ['run', 'smoke:full']),
-  ]);
+    // The two browser gates run one after the other: two Chromiums plus the unit tests at once
+    // exhausted memory and crashed the smoke's browser ("Target crashed").
+    (async () => {
+      const e2e = await step('e2e', 'npm', ['run', 'e2e', '--', '--force-seed']);
+      return [e2e, await step('smoke', 'npm', ['run', 'smoke:full'])];
+    })(),
+  ]).then((r) => r.flat());
   const bad = gates.filter((g) => !g.ok);
   if (bad.length) {
     for (const g of bad)
