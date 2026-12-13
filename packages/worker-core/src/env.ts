@@ -26,8 +26,14 @@ export interface Env {
   // (Configurações → E-mail, services/smtpSettings.ts).
   /** Secret. Unset → the e-mail is logged to the console instead of sent (local dev, tests). */
   RESEND_API_KEY?: string;
-  /** Var. Sender, e.g. 'Take It Easy <no-reply@example.com>' (a domain verified in Resend). */
+  /** Var. Sender, e.g. 'Take It Easy <no-reply@example.com>' (a domain onboarded to Email Sending). */
   MAIL_FROM?: string;
+  /**
+   * Cloudflare Email Sending (`send_email` binding, production only: absent from env.local). Sends while
+   * no own server is on, and when the own server cannot be reached; before Resend. MAIL_FROM must be on
+   * a domain onboarded to Email Sending (`wrangler email sending list`).
+   */
+  EMAIL?: SendEmail;
   // ElevenLabs TTS for assistants with a cloned voice (tie-app only).
   /** Secret. Unset → every assistant uses the Workers AI voice. */
   ELEVENLABS_API_KEY?: string;

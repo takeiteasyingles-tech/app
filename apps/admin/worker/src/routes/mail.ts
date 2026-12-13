@@ -5,6 +5,7 @@ import { adminApi, SETTINGS } from '@tie/shared';
 import {
   type AppEnv,
   batchRun,
+  isLocalOrigin,
   type Query,
   q,
   readSmtpSettings,
@@ -15,6 +16,7 @@ import {
   smtpServerOf,
 } from '@tie/worker-core';
 import { Hono } from 'hono';
+import { sendMail } from '../../../../app/worker/src/mail/resend';
 import { actor, auditStmt, bodyOf, type Ctx, invalid, route } from '../lib/http';
 
 const routes = new Hono<AppEnv>();
@@ -26,6 +28,7 @@ async function view(c: Ctx) {
     smtp: s?.config ?? null,
     passwordSet: !!s?.password,
     resend: !!c.env.RESEND_API_KEY?.trim(),
+    cloudflare: !!c.env.EMAIL && !isLocalOrigin(c.env.APP_ORIGIN),
     updatedAt: s?.updatedAt ?? null,
     updatedBy: s?.updatedBy ?? null,
   };
@@ -94,10 +97,35 @@ route(routes, api.remove, async (c) => {
   return c.json(await view(c));
 });
 
+/** Same text as the real fallback: the test proves the route invitations take. */
+async function testViaCloudflare(c: Ctx, to: string, why: string | null) {
+  const r = await sendMail(
+    c.env,
+    {
+      to,
+      subject: 'E-mail de teste do Take It Easy',
+      text: 'Funcionou! O Take It Easy já consegue enviar e-mails pelo envio da Cloudflare.',
+      html: '<p>Funcionou!</p><p>O Take It Easy já consegue enviar e-mails pelo envio da Cloudflare.</p>',
+      tag: 'mail.test',
+    },
+    { skipSmtp: true },
+  );
+  if (!r.sent)
+    return c.json({ ok: false, error: [why, r.error].filter(Boolean).join(' ') || 'O teste não funcionou.' });
+  const note = why
+    ? `${why} Por isso o teste saiu pelo envio da Cloudflare, que também leva os convites e a recuperação de senha enquanto o seu servidor não responder.`
+    : 'O teste saiu pelo envio da Cloudflare, que leva os convites e a recuperação de senha enquanto não houver servidor próprio ligado.';
+  return c.json({ ok: true, error: null, note });
+}
+
 route(routes, api.test, async (c) => {
   const { to } = await bodyOf(c, api.test.body);
   const s = await readSmtpSettings(c.env);
-  if (!s?.password) return c.json({ ok: false, error: 'Salve o servidor e a senha antes de testar.' });
+  const cloudflare = !!c.env.EMAIL && !isLocalOrigin(c.env.APP_ORIGIN);
+  if (!s?.password) {
+    if (cloudflare) return testViaCloudflare(c, to, null);
+    return c.json({ ok: false, error: 'Salve o servidor e a senha antes de testar.' });
+  }
   try {
     await sendSmtp(smtpServerOf(s.config, s.password), {
       to,
@@ -109,6 +137,9 @@ route(routes, api.test, async (c) => {
   } catch (err) {
     const stage = err instanceof SmtpError ? err.stage : 'unknown';
     console.warn(JSON.stringify({ level: 'warn', msg: 'smtp test failed', stage }));
+    // Nothing reached the own server: show that the fallback the invitations use works.
+    if (cloudflare && (stage === 'connect' || stage === 'tls' || stage === 'auth'))
+      return testViaCloudflare(c, to, smtpErrorPt(err));
     return c.json({ ok: false, error: smtpErrorPt(err) });
   }
 });

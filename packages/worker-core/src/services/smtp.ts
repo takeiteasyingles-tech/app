@@ -267,6 +267,9 @@ export function smtpErrorPt(err: unknown): string {
   const answer = err.reply ? ` Resposta do servidor: ${err.code ? `${err.code} ` : ''}${err.reply}` : '';
   switch (err.stage) {
     case 'connect':
+      if (!err.code && err.reply?.includes('proxy request failed, cannot connect to the specified address')) {
+        return 'A Cloudflare bloqueou a conexão com o servidor SMTP antes do login. Peça ao provedor um endereço SMTP público sem proxy, com certificado TLS válido. Verifique o DNS do servidor SMTP, não o do site.';
+      }
       return `Não foi possível conectar ao servidor. Confira o endereço e a porta.${answer}`;
     case 'tls':
       return `A conexão segura falhou. Tente a porta 465 e confira se o endereço é o que o provedor indica.${answer}`;

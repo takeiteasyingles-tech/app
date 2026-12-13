@@ -42,6 +42,8 @@ export const MailSettings = z.object({
   passwordSet: z.boolean(),
   /** tie-admin has a RESEND_API_KEY: what sends while the own server is off. */
   resend: z.boolean(),
+  /** tie-admin has Cloudflare Email Sending: what sends while the own server is off or unreachable. */
+  cloudflare: z.boolean().optional(),
   updatedAt: Timestamp.nullable(),
   updatedBy: z.string().nullable(),
 });
@@ -58,6 +60,8 @@ export const MailTestRes = z.object({
   ok: z.boolean(),
   /** Why it did not work (pt-BR), when it did not. */
   error: z.string().nullable(),
+  /** pt-BR, with ok: the own server failed before taking the message, so Cloudflare sent the test. */
+  note: z.string().nullable().optional(),
 });
 
 export const adminMailApi = {

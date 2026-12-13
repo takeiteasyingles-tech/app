@@ -26,6 +26,9 @@
   ],
   "r2_buckets": [{ "binding": "MEDIA", "bucket_name": "tie-media" }],
   "ai": { "binding": "AI" },
+  // Cloudflare Email Sending (worker/src/mail/resend.ts): production only, so local dev and the e2e
+  // slots keep logging mail. MAIL_FROM must be on a domain onboarded to Email Sending.
+  "send_email": [{ "name": "EMAIL", "allowed_sender_addresses": ["invite@takeiteasyingles.com.br"] }],
   // Namespaces differ from tie-app's (1001-1004) so staff traffic has its own counters.
   "ratelimits": [
     { "name": "RL_AUTH", "namespace_id": "2001", "simple": { "limit": 5, "period": 60 } },
@@ -45,7 +48,7 @@
     "TURNSTILE_SITEKEY": "0x4AAAAAAFUuLoTnJ7uVo25K",
     "APP_ORIGIN": "https://admin.takeiteasyingles.com.br",
     "STUDENT_APP_ORIGIN": "https://takeiteasyingles.com.br",
-    "MAIL_FROM": "Take It Easy <onboarding@resend.dev>"
+    "MAIL_FROM": "Take It Easy <invite@takeiteasyingles.com.br>"
   },
   "env": {
     // `npm run dev` (wrangler dev --env local): the same bindings WITHOUT the remote-only `ai`, so
@@ -74,7 +77,7 @@
         "TURNSTILE_SITEKEY": "0x4AAAAAAFUuLoTnJ7uVo25K",
         "APP_ORIGIN": "https://admin.takeiteasyingles.com.br",
         "STUDENT_APP_ORIGIN": "https://takeiteasyingles.com.br",
-        "MAIL_FROM": "Take It Easy <onboarding@resend.dev>"
+        "MAIL_FROM": "Take It Easy <invite@takeiteasyingles.com.br>"
       }
     }
   }

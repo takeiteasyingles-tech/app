@@ -37,6 +37,7 @@ function MailForm({ d, onSaved }: { d: MailSettingsData; onSaved: (d: MailSettin
   const [busy, setBusy] = useState<'' | 'save' | 'test'>('');
   const [result, setResult] = useState<{ ok: boolean; text: string } | null>(null);
   useEffect(() => {
+    setResult(null);
     setEnabled(s?.enabled ?? true);
     setHost(s?.host ?? '');
     setPort(s?.port ?? 465);
@@ -69,7 +70,11 @@ function MailForm({ d, onSaved }: { d: MailSettingsData; onSaved: (d: MailSettin
         body: { enabled, host, port, user, fromName, fromEmail, ...(password ? { password } : {}) },
       });
       onSaved(r);
-      toast(r.smtp?.enabled ? 'Servidor salvo. Os e-mails já saem por ele.' : 'Servidor salvo, mas desligado.');
+      toast(
+        r.smtp?.enabled
+          ? 'SMTP salvo. Envie um e-mail de teste para verificar a conexão.'
+          : 'Servidor salvo, mas desligado.',
+      );
     } catch (e) {
       toast(errorMessage(e), 'err');
     } finally {
@@ -83,7 +88,10 @@ function MailForm({ d, onSaved }: { d: MailSettingsData; onSaved: (d: MailSettin
       const r = await call(adminMailApi.test, { body: { to } });
       setResult(
         r.ok
-          ? { ok: true, text: `E-mail de teste enviado para ${to.trim()}. Se não chegar, olhe a caixa de spam.` }
+          ? {
+              ok: true,
+              text: `E-mail de teste enviado para ${to.trim()}. Se não chegar, olhe a caixa de spam.${r.note ? ` ${r.note}` : ''}`,
+            }
           : { ok: false, text: r.error ?? 'O teste não funcionou.' },
       );
     } catch (e) {
@@ -105,7 +113,7 @@ function MailForm({ d, onSaved }: { d: MailSettingsData; onSaved: (d: MailSettin
     <div class="stack" style={{ '--gap': '18px' }}>
       <div class="row wrapx" style={{ '--gap': '8px' }}>
         {s?.enabled && d.passwordSet ? (
-          <Pill label="Enviando pelo seu servidor" tone="gr" icon="check" />
+          <Pill label="SMTP configurado" tone="bl" />
         ) : s && !d.passwordSet ? (
           <Pill label="Digite a senha de novo" tone="gold" />
         ) : s ? (
@@ -113,7 +121,20 @@ function MailForm({ d, onSaved }: { d: MailSettingsData; onSaved: (d: MailSettin
         ) : (
           <Pill label="Sem servidor próprio" tone="gold" />
         )}
-        {!s?.enabled && d.resend ? <Pill label="Enviando pelo Resend" tone="bl" /> : null}
+        {d.cloudflare ? (
+          <Pill label={s?.enabled ? 'Reserva: envio da Cloudflare' : 'Enviando pela Cloudflare'} tone="bl" />
+        ) : !s?.enabled && d.resend ? (
+          <Pill label="Resend configurado" tone="bl" />
+        ) : null}
+        {busy === 'test' ? (
+          <Pill label="Testando envio…" tone="bl" />
+        ) : !changed && result ? (
+          result.ok ? (
+            <Pill label="Teste aceito pelo servidor" tone="gr" icon="check" />
+          ) : (
+            <Pill label="Falha no teste SMTP" tone="gold" />
+          )
+        ) : null}
         {d.updatedAt ? <span class="xs">Alterado {fmtAgo(d.updatedAt)}</span> : null}
       </div>
       <form
@@ -237,7 +258,9 @@ function MailForm({ d, onSaved }: { d: MailSettingsData; onSaved: (d: MailSettin
           />
         </div>
       </form>
-      <div role="status">{result ? <div class={result.ok ? 'ad-note bl' : 'ad-note'}>{result.text}</div> : null}</div>
+      <div role="status">
+        {!changed && result ? <div class={result.ok ? 'ad-note bl' : 'ad-note'}>{result.text}</div> : null}
+      </div>
     </div>
   );
 }

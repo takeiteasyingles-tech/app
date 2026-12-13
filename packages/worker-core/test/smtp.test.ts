@@ -189,6 +189,10 @@ describe('sendSmtp', () => {
       }),
     );
     expect(down).toMatchObject({ stage: 'connect', reply: 'proxy request failed' });
+    const blocked = new SmtpError('connect', null, 'proxy request failed, cannot connect to the specified address');
+    expect(smtpErrorPt(blocked)).toContain('antes do login');
+    expect(smtpErrorPt(blocked)).not.toContain('Resposta do servidor');
+    expect(smtpErrorPt(down)).not.toContain('bloqueou');
   });
 
   it('refuses addresses that carry line breaks before connecting', async () => {

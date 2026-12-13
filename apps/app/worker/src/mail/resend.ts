@@ -1,7 +1,9 @@
 // Transactional e-mail of both Workers. PROD (spec 05 "Own SMTP server"): with a server on in the admin
-// (Configurações → E-mail) every message goes through it, and only through it: a failure there is
-// reported, not retried elsewhere, so nobody gets the same message twice. Otherwise it goes through
-// Resend's HTTP API (spec 07, feature A). No SDK: one POST per message.
+// (Configurações → E-mail) every message goes through it. A failure after the server took the message
+// is reported, not retried elsewhere, so nobody gets the same message twice. A failure before that
+// (cannot connect, TLS, sign-in, no password: nothing was handed over) falls back to Cloudflare Email
+// Sending, the `EMAIL` binding, when the Worker has it. With no own server on, the binding sends; without
+// the binding, Resend's HTTP API does (spec 07, feature A). No SDK: one POST per message.
 // Without RESEND_API_KEY nothing is sent: local dev and tests log the message (with its link) to the
 // console; a deployed Worker logs a warning without the link, so a missing key shows in the logs
 // without writing a live reset token into them.
@@ -40,12 +42,64 @@ export interface MailEnv extends Pick<Env, 'DB' | 'MEDIA_TOKEN_KEY'> {
   APP_ORIGIN: string;
   RESEND_API_KEY?: string;
   MAIL_FROM?: string;
+  EMAIL?: SendEmail;
+}
+
+/** SMTP failures before the server took the message: safe to send it another way. */
+const NOTHING_HANDED_OVER = new Set(['smtp_connect', 'smtp_tls', 'smtp_auth', 'smtp_password']);
+
+/** 'Name <addr@x>' or 'addr@x' → the binding's sender; null when there is no address. */
+export function parseMailFrom(from: string | undefined): EmailAddress | null {
+  const s = (from ?? '').trim();
+  const m = /^(.*?)\s*<\s*([^<>\s]+@[^<>\s]+)\s*>$/.exec(s);
+  if (m) return { name: (m[1] ?? '').replace(/^"|"$/g, '').trim() || 'Take It Easy', email: m[2] as string };
+  return /^[^<>\s]+@[^<>\s]+$/.test(s) ? { name: 'Take It Easy', email: s } : null;
+}
+
+/** pt-BR reason for staff, from the binding's E_* error code. */
+export function cloudflareMailErrorPt(code: string | null): string {
+  switch (code) {
+    case 'E_SENDER_NOT_VERIFIED':
+    case 'E_SENDER_DOMAIN_NOT_AVAILABLE':
+      return 'O domínio do remetente não está ativo no envio de e-mail da Cloudflare.';
+    case 'E_RECIPIENT_SUPPRESSED':
+      return 'Este endereço já devolveu e-mails ou marcou como spam; a Cloudflare não envia mais para ele.';
+    case 'E_RATE_LIMIT_EXCEEDED':
+    case 'E_DAILY_LIMIT_EXCEEDED':
+      return 'O limite de envios da Cloudflare foi atingido. Tente mais tarde.';
+    case 'E_VALIDATION_ERROR':
+    case 'E_FIELD_MISSING':
+      return 'A Cloudflare recusou o e-mail: confira o endereço do destinatário.';
+    default:
+      return 'O envio de e-mail da Cloudflare falhou. Tente de novo em alguns minutos.';
+  }
+}
+
+/** Sends through Cloudflare Email Sending; null when the Worker has no binding (local dev, tests). */
+async function viaCloudflare(env: MailEnv, msg: MailMessage): Promise<MailResult | null> {
+  if (!env.EMAIL || isLocalOrigin(env.APP_ORIGIN)) return null;
+  const from = parseMailFrom(env.MAIL_FROM);
+  if (!from) {
+    console.error(JSON.stringify({ level: 'error', msg: 'mail send failed: MAIL_FROM has no address', tag: msg.tag }));
+    return { sent: false, reason: 'cf_from', error: 'Falta o remetente (MAIL_FROM) do envio pela Cloudflare.' };
+  }
+  try {
+    const r = await env.EMAIL.send({ to: msg.to, from, subject: msg.subject, html: msg.html, text: msg.text });
+    return { sent: true, id: r?.messageId ?? null };
+  } catch (err) {
+    const raw = (err as { code?: unknown } | null)?.code;
+    const code = typeof raw === 'string' ? raw : null;
+    console.error(JSON.stringify({ level: 'error', msg: 'mail send failed', tag: msg.tag, via: 'cloudflare', code }));
+    return { sent: false, reason: `cf_${code ?? 'error'}`, error: cloudflareMailErrorPt(code) };
+  }
 }
 
 export interface MailOptions {
   /** Override for tests. */
   fetcher?: typeof fetch;
   connect?: SmtpConnect;
+  /** The admin's test, after the own server already failed: go straight to Cloudflare / Resend. */
+  skipSmtp?: boolean;
 }
 
 /** Sends through the own server; null when there is none on (then Resend sends). */
@@ -68,13 +122,32 @@ async function viaSmtp(env: MailEnv, msg: MailMessage, connect?: SmtpConnect): P
 
 /** Sends one message. Never throws: a failure is logged and returned, so callers can ignore it. */
 export async function sendMail(env: MailEnv, msg: MailMessage, opts: MailOptions = {}): Promise<MailResult> {
+  let own: MailResult | null = null;
   try {
-    const own = await viaSmtp(env, msg, opts.connect);
-    if (own) return own;
+    if (!opts.skipSmtp) own = await viaSmtp(env, msg, opts.connect);
   } catch (err) {
     console.error(JSON.stringify({ level: 'error', msg: 'smtp settings not read', tag: msg.tag, error: String(err) }));
-    return { sent: false, reason: 'smtp_settings' };
+    own = { sent: false, reason: 'smtp_settings' };
   }
+  if (own && (own.sent || !NOTHING_HANDED_OVER.has(own.reason))) return own;
+  const cf = await viaCloudflare(env, msg);
+  if (own) {
+    // The own server never took the message: Cloudflare sends it, or both reasons are reported.
+    if (!cf) return own;
+    if (cf.sent) {
+      console.warn(
+        JSON.stringify({
+          level: 'warn',
+          msg: 'own mail server failed, sent via cloudflare',
+          tag: msg.tag,
+          smtp: own.reason,
+        }),
+      );
+      return cf;
+    }
+    return { sent: false, reason: cf.reason, error: `${own.error ?? ''} ${cf.error ?? ''}`.trim() };
+  }
+  if (cf) return cf;
   const key = env.RESEND_API_KEY?.trim();
   if (!key) {
     if (isLocalOrigin(env.APP_ORIGIN)) {
