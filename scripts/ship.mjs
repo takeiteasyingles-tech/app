@@ -1,10 +1,10 @@
-// `npm run ship [-- --gates-only] [--ack-unmerged]`: the whole pre-deploy checklist of docs/DEPLOY.md and
+// `npm run ship [-- --full] [--gates-only] [--ack-unmerged]`: the pre-deploy checks of docs/DEPLOY.md and
 // the deploy of both Workers, with the independent steps running at the same time.
 //
 //   1. Git guard: on main, clean, in sync with origin, no branch holding unmerged work, no pending
 //      remote migration (CLAUDE.md "Git" rules; migrations go first, by hand, see DEPLOY.md).
-//   2. Gates, in parallel: typecheck, unit tests, build, Workers AI model check, e2e (slot 7, --force-seed)
-//      and the cross-worker smoke (slot 8). The two slots use their own ports and persist dirs.
+//   2. Gates, in parallel: typecheck, module map, build, Workers AI model check. With --full also the
+//      unit tests, e2e (slot 7, --force-seed) and the cross-worker smoke (slot 8).
 //   3. Deploy selected Workers (--since=<deployed SHA> or both by default), only when every gate passed.
 //
 // Logs go to tools/e2e/out/ship/<step>.log (git-ignored). Nothing here weakens a gate: it only stops
@@ -21,6 +21,7 @@ const ROOT = fileURLToPath(new URL('../', import.meta.url));
 const LOGS = join(ROOT, 'tools', 'e2e', 'out', 'ship');
 const args = new Set(process.argv.slice(2));
 const gatesOnly = args.has('--gates-only');
+const full = args.has('--full');
 const ackUnmerged = args.has('--ack-unmerged');
 const isWin = process.platform === 'win32';
 
@@ -128,20 +129,27 @@ async function main() {
   console.log('Workers:', workers.map((w) => `tie-${w}`).join(', ') || 'nenhum');
   if (plan || !workers.length) return;
 
-  console.log('\nRodando as verificações em paralelo…');
+  // Default (owner's call, 2026-12-13): a deploy only builds and checks what breaks a deploy (types, the
+  // module map, the AI model ids). The test battery (unit tests, the 212 e2e specs, the cross-worker
+  // smoke: ~35 min) runs only with --full.
+  console.log(full ? '\nRodando as verificações e a bateria de testes…' : '\nRodando as verificações rápidas…');
   const gates = await Promise.all([
     step('typecheck', 'npm', ['run', 'typecheck']),
-    step('test', 'npm', ['test']),
     step('modules', 'node', ['scripts/modules.mjs', '--check']),
     step('scope', 'node', ['--test', 'scripts/ship-scope.test.mjs']),
     step('build', 'npm', ['run', 'build', ...workers.flatMap((w) => ['-w', `@tie/${w}`])]),
     step('check-models', 'npm', ['run', 'check:models', '-w', '@tie/app']),
-    // The two browser gates run one after the other: two Chromiums plus the unit tests at once
-    // exhausted memory and crashed the smoke's browser ("Target crashed").
-    (async () => {
-      const e2e = await step('e2e', 'npm', ['run', 'e2e', '--', '--force-seed']);
-      return [e2e, await step('smoke', 'npm', ['run', 'smoke:full'])];
-    })(),
+    ...(full
+      ? [
+          step('test', 'npm', ['test']),
+          // The two browser gates run one after the other: two Chromiums plus the unit tests at once
+          // exhausted memory and crashed the smoke's browser ("Target crashed").
+          (async () => {
+            const e2e = await step('e2e', 'npm', ['run', 'e2e', '--', '--force-seed']);
+            return [e2e, await step('smoke', 'npm', ['run', 'smoke:full'])];
+          })(),
+        ]
+      : []),
   ]).then((r) => r.flat());
   const bad = gates.filter((g) => !g.ok);
   if (bad.length) {

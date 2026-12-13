@@ -93,7 +93,7 @@ Run everything from the repo root (PowerShell 5.1: chain with `;`, not `&&`). Re
 | Bundle budgets / AI model check | `npm run budgets -w @tie/app` · `npm run check:models -w @tie/app` |
 | Deploy | see `docs/DEPLOY.md` (`npm run deploy -w @tie/app`, `npm run deploy -w @tie/admin`) |
 
-Before a deploy, `npm run e2e -- --force-seed` and `npm run smoke:full` must pass. `npm run seed -- --remote` only inserts missing content rows and publishes only if nothing is published yet, so production admin edits survive; `--remote --force` overwrites them from the prototype and republishes.
+Deploy with `npm run ship` (typecheck, module map, build, AI model check, then both Workers; about 2 min). The test battery (unit tests, e2e, smoke) is **not** part of a deploy (owner's decision, 2026-12-13): run it only when asked, with `npm run ship -- --full` or the commands above. `npm run seed -- --remote` only inserts missing content rows and publishes only if nothing is published yet, so production admin edits survive; `--remote --force` overwrites them from the prototype and republishes.
 
 Notes:
 - `npm run dev:*` uses `wrangler dev --env local`, which has every binding except the remote-only `AI`. Local dev therefore needs no Cloudflare token and runs the AI in demo mode (`/api/health` → `{ai:false}`).

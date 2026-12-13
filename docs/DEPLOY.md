@@ -23,9 +23,11 @@ All commands run from the repo root in PowerShell unless a step says `cd`. `npx 
   $env:CLOUDFLARE_ACCOUNT_ID = '<account id>'
   ```
   `npm run deploy -w @tie/app` runs `check:models` (`wrangler ai models list`) first, so it needs the same authentication.
-- Run every check locally first. All of these must pass:
+- Checks before a deploy: `npm run ship` runs typecheck, build and the AI model check (see "Updating later").
+  The test battery is optional (owner's decision, 2026-12-13); run it when you want, with
+  `npm run ship -- --full`, or by hand:
   ```powershell
-  npm run typecheck; npm test; npm run build
+  npm test
   npm run e2e -- --force-seed
   npm run smoke:full
   ```
@@ -285,9 +287,9 @@ Run `npm run ship -- --plan` for local changes against HEAD, including untracked
 2. After commit and push, run `npm run ship -- --since=<SHA>`. This compares the entire range through HEAD. Each Web tree and Worker routes directory targets its own Worker. Shared services (including mail), packages, migrations and unclassified files select both. Documentation alone selects neither.
 3. Keep the printed revision as the next baseline only after every selected deploy succeeds. After a partial failure, keep the previous baseline.
 
-All release checks still run for code changes, including browser tests in isolated slots. Only production builds and uploads are scoped. The release unit is a Worker, not an individual screen.
+The quick checks (typecheck, module map, build, AI models) run for every release; the test battery only with `--full`. Only production builds and uploads are scoped. The release unit is a Worker, not an individual screen.
 
-- **Fast path (code only): `npm run ship`.** One command that runs the whole checklist of step 0 and deploys both Workers, with the independent steps in parallel: typecheck, unit tests, build, `check:models`, e2e (slot 7, `--force-seed`) and `smoke:full` (slot 8) run at the same time, then tie-app and tie-admin deploy at the same time, only if every gate passed. It first checks that you are on a clean `main` in sync with origin, that no branch holds unmerged work (`--ack-unmerged` to go on knowingly) and that no remote migration is pending (apply those by hand first, see below). `npm run ship -- --gates-only` runs the checks and deploys nothing. Logs: `tools/e2e/out/ship/<step>.log`. It does not apply migrations, publish content or seed.
+- **Fast path (code only): `npm run ship`.** One command, about 2 minutes: typecheck, module map, build and `check:models` run at the same time, then tie-app and tie-admin deploy at the same time, only if every check passed. `--full` adds the test battery (unit tests, e2e on slot 7 with `--force-seed`, `smoke:full` on slot 8; about 35 minutes). It first checks that you are on a clean `main` in sync with origin, that no branch holds unmerged work (`--ack-unmerged` to go on knowingly) and that no remote migration is pending (apply those by hand first, see below). `npm run ship -- --gates-only` runs the checks and deploys nothing. Logs: `tools/e2e/out/ship/<step>.log`. It does not apply migrations, publish content or seed.
 - Code only, by hand: `npm run typecheck; npm test; npm run build`, then `npm run deploy -w @tie/app` and `npm run deploy -w @tie/admin`.
 - New migration in `packages/db/migrations/`: `cd apps/app; npx wrangler d1 migrations apply tie-db --remote` **before** you deploy code that depends on it.
   - `0010_backups` (the Backup screen and its cron): apply it before deploying tie-admin, or the Backup screen and the cron answer errors.
