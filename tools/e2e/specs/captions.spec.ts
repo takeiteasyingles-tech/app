@@ -1,5 +1,5 @@
 // Captions of a YouTube scene (PROD, spec 05 "Scene captions"): Take a Look shows the line of the moment
-// in English and Portuguese in a band under the video, never over it, and fullscreen takes both. The
+// in English and Portuguese over the video, and fullscreen takes both. The
 // published episode gets its video and lines by routing its JSON, and YouTube is a stand-in page that
 // speaks the player's postMessage protocol (CAPTIONS_REAL_YT=1 plays the real one, for a look by eye;
 // screenshots go to out/captions/).
@@ -8,6 +8,7 @@ import { fileURLToPath } from 'node:url';
 import { type BrowserContext, expect, type Page, test } from '@playwright/test';
 import { fixtureStatements } from '@tie/seed/fixtureToSql';
 import { COOKIES } from '@tie/shared/constants';
+import { defaultCaptionStyle } from '@tie/shared/domain/captions';
 import { namespaceCards, passHash } from '../../parity/src/fixture/sql';
 import {
   FIXTURE_PASSWORD,
@@ -76,7 +77,14 @@ async function openScene(ctx: BrowserContext, page: Page, sceneCaptions: typeof 
     const res = await route.fetch();
     await route.fulfill({
       response: res,
-      json: { ...(await res.json()), sceneVideo: null, lookAudio: null, sceneYoutube: VIDEO, sceneCaptions },
+      json: {
+        ...(await res.json()),
+        sceneVideo: null,
+        lookAudio: null,
+        sceneYoutube: VIDEO,
+        sceneCaptions,
+        sceneCaptionStyle: { ...defaultCaptionStyle, en: { ...defaultCaptionStyle.en, color: '#33ccff' } },
+      },
     });
   });
   if (!REAL) {
@@ -100,7 +108,7 @@ for (const [name, viewport] of [
   ['desktop', { width: 1366, height: 768 }],
   ['mobile', { width: 390, height: 844 }],
 ] as const) {
-  test(`captions follow the video under the picture (${name})`, async ({ browser }) => {
+  test(`captions follow the video over the picture (${name})`, async ({ browser }) => {
     const ctx = await browser.newContext({
       viewport,
       // At the project's emulated 2x, Chromium sends fullscreen clicks to a cross-site frame at half
@@ -113,8 +121,8 @@ for (const [name, viewport] of [
     const page = await ctx.newPage();
     await openScene(ctx, page, LINES);
     const band = page.locator('.yt-cc-b');
-    await expect(band).toContainText('Legendas em inglês e português');
-    const idle = await band.boundingBox();
+    await expect(band).toHaveCount(0);
+    const idle = await page.locator('.pl-yt').boundingBox();
     await page.screenshot({ path: `${OUT}${name}-antes.png` });
 
     await page.locator('.pl-yt-poster').click();
@@ -126,6 +134,9 @@ for (const [name, viewport] of [
       await tell(page, { currentTime: 1.5, playerState: 1 });
       await expect(band).toContainText("I'm Emma");
       await expect(band).toContainText('Prazer em te conhecer');
+      await expect(band.locator('[lang="en"]')).toHaveCSS('color', 'rgb(51, 204, 255)');
+      await expect(band).toHaveCSS('pointer-events', 'none');
+      await expect(band).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
       // Between two reports of the player the band goes on by itself.
       await tell(page, { currentTime: 3.6, playerState: 1 });
       await expect(band).toContainText('are you from here');
@@ -138,17 +149,18 @@ for (const [name, viewport] of [
     await page.locator('.pl-yt').scrollIntoViewIfNeeded();
     await page.screenshot({ path: `${OUT}${name}-tocando.png` });
 
-    // The band sits under the picture, never on it, and does not move the page when a line changes.
     const pic = await page.locator('.pl-yt iframe').boundingBox();
-    const now = await band.boundingBox();
-    expect(now?.y).toBeGreaterThanOrEqual((pic?.y ?? 0) + (pic?.height ?? 0) - 1);
     expect((pic?.width ?? 0) / (pic?.height ?? 1)).toBeCloseTo(16 / 9, 1);
-    expect(Math.round(now?.height ?? 0)).toBe(Math.round(idle?.height ?? 0));
+    expect(Math.round(pic?.height ?? 0)).toBe(Math.round(idle?.height ?? 0));
 
     if (!REAL) {
       // Paused: the line stays.
       await tell(page, { currentTime: 2, playerState: 2 });
       await page.waitForTimeout(2500);
+      const now = await band.locator('.yt-cc-t').boundingBox();
+      if (!now || !pic) throw new Error('Missing picture or captions');
+      expect(now.y).toBeGreaterThanOrEqual(pic.y);
+      expect(now.y + now.height).toBeLessThanOrEqual(pic.y + pic.height);
       await expect(band).toContainText("I'm Emma");
     }
     await ctx.close();

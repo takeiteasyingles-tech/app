@@ -864,7 +864,10 @@ const ItemView = memo(function ItemView({ spec, value, path, n, ek, ops, initial
 const InlineRow = memo(function InlineRow({ spec, value, path, n, ek, ops }: ItemProps) {
   const i = path[path.length - 1] as number;
   return (
-    <div class={`ad-irow${spec.paired ? ' paired' : ''}${ek ? ' bad' : ''}`}>
+    <div
+      data-pair-index={spec.paired ? i : undefined}
+      class={`ad-irow${spec.paired ? ' paired' : ''}${ek ? ' bad' : ''}`}
+    >
       <span class="ad-item-n">{i + 1}</span>
       {spec.of.map((s) => (
         <InlineCell key={s.k} spec={s} parent={value} path={[...path, s.k]} listLabel={spec.label} i={i} />
@@ -928,6 +931,20 @@ function InlineCell({
           const nn = Number(s);
           if (Number.isFinite(nn)) set(nn);
         }}
+      />
+    );
+  } else if (spec.t === 'text' && spec.rows) {
+    input = (
+      <textarea
+        id={id}
+        class="input ad-in"
+        aria-label={label}
+        aria-invalid={!!err}
+        placeholder={spec.label}
+        readOnly={spec.ro}
+        rows={spec.rows}
+        value={v == null ? '' : String(v)}
+        onInput={(e) => set(e.currentTarget.value || emptyAs(spec.opt))}
       />
     );
   } else {

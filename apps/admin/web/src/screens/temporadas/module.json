@@ -1,5 +1,13 @@
 {
   "label": "Temporadas e episódios",
+  "dependencies": [
+    "packages/ui/src/components/YoutubeFrame.tsx",
+    "packages/ui/css/tie-ext.css",
+    "packages/shared/src/domain/captions.ts",
+    "tools/e2e/specs/captions.spec.ts",
+    "packages/shared/src/content/compile.ts",
+    "packages/db/migrations/0027_scene_caption_style.sql"
+  ],
   "api": [
     "content",
     "seasonTest",

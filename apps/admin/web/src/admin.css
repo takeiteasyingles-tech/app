@@ -988,7 +988,67 @@ textarea.input.ad-area {
 .app[data-layout="desktop"] .ad-irow .ad-item-n {
   margin-top: 9px;
 }
-/* Two-line rows (scene captions): start over end, English over Portuguese. */
+/* Episode caption typography and row editor. */
+.ad-caption-style {
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  padding: 14px;
+}
+.ad-caption-sample {
+  max-width: 400px;
+  margin: 14px auto 0;
+  border-radius: 10px;
+  background: linear-gradient(125deg, #243349, #79888b 55%, #373331);
+}
+.ad-caption-style summary {
+  font-weight: 800;
+  cursor: pointer;
+}
+.ad-caption-style .row {
+  margin-top: 14px;
+  gap: 6px;
+}
+.ad-caption-style button[aria-pressed] {
+  padding: 8px 14px;
+  border-radius: 20px;
+  border: 1px solid var(--line);
+  background: transparent;
+  color: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+.ad-caption-style button[aria-pressed="true"] {
+  background: var(--navyD);
+  color: white;
+}
+.ad-caption-fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(135px, 100%), 1fr));
+  gap: 14px;
+  margin: 16px 0;
+}
+.ad-caption-fields label {
+  display: grid;
+  gap: 6px;
+  font-size: 13px;
+  font-weight: 700;
+  min-width: 0;
+}
+.ad-caption-fields label:last-child { grid-column: 1 / -1; }
+.ad-caption-fields input {
+  width: 100%;
+  min-width: 0;
+  cursor: pointer;
+  accent-color: var(--navyD);
+}
+.ad-caption-fields input[type="color"] {
+  height: 40px;
+  background: transparent;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+}
+.ad-irow.paired:focus-within { background: #eff6ff; }
+.ad-irow.paired textarea.input { height: auto; resize: vertical; field-sizing: content; }
 .ad-irow.paired {
   grid-template-columns: 26px 92px minmax(0, 1fr);
 }
@@ -1620,10 +1680,6 @@ img.ad-mprev {
   border-radius: 12px;
   overflow: hidden;
   background: var(--navyD);
-}
-/* With captions the box grows by the band under the picture. */
-.ad-pyt.cc {
-  aspect-ratio: auto;
 }
 .ad-pyt iframe {
   position: absolute;

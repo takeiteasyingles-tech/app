@@ -1,5 +1,33 @@
 import { describe, expect, it } from 'vitest';
-import { captionAt, captionSeconds, captionsMatch, cleanCaptions, shiftCaptions } from '../src/domain/captions';
+import { EpisodeEdit } from '../src/contracts/admin';
+import {
+  captionAt,
+  captionSeconds,
+  captionsMatch,
+  cleanCaptions,
+  defaultCaptionStyle,
+  shiftCaptions,
+} from '../src/domain/captions';
+
+describe('manual caption edits', () => {
+  const schema = EpisodeEdit.update;
+  it('keeps corrected lines and independent styles, including reset', () => {
+    const sceneCaptions = [{ t: 0, end: 2, en: 'Hello!', pt: 'Olá!' }];
+    const sceneCaptionStyle = {
+      ...defaultCaptionStyle,
+      pt: { ...defaultCaptionStyle.pt, color: '#224499', strength: 0 },
+    };
+    expect(schema.parse({ sceneCaptions, sceneCaptionStyle })).toEqual({ sceneCaptions, sceneCaptionStyle });
+    expect(schema.parse({ sceneCaptionStyle: null })).toEqual({ sceneCaptionStyle: null });
+    expect(schema.parse({ sceneCaptions })).not.toHaveProperty('sceneCaptionStyle');
+  });
+  it('rejects invalid colors, fonts and size', () => {
+    for (const patch of [{ color: 'red;' }, { font: 'url(x)' }, { size: 999 }]) {
+      const sceneCaptionStyle = { ...defaultCaptionStyle, en: { ...defaultCaptionStyle.en, ...patch } };
+      expect(schema.safeParse({ sceneCaptionStyle }).success).toBe(false);
+    }
+  });
+});
 
 describe('captionSeconds', () => {
   it('reads seconds and clock times', () => {

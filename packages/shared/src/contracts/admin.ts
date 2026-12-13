@@ -7,6 +7,7 @@ import {
   Bilingual,
   Block,
   CaptionLine,
+  CaptionStyle,
   ChatTurn,
   ClipState,
   ContentManifest,
@@ -300,6 +301,7 @@ export const EpisodeRow = z.object({
   sceneYoutube: YoutubeVideo.nullable().default(null),
   /** PROD (0026): bilingual captions of the YouTube scene. */
   sceneCaptions: z.array(CaptionLine).max(CAPTIONS_MAX).default([]),
+  sceneCaptionStyle: CaptionStyle.nullable().default(null),
   /** The YouTube id the captions were made for; they ship only while it is the scene's. null = typed by hand. */
   sceneCaptionsVideo: z.string().regex(YOUTUBE_ID_RE).nullable().default(null),
   /** PROD (0014): Take a Look's context audio. */

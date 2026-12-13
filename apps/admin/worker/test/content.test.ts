@@ -1,6 +1,7 @@
 // Content CRUD: strict bodies, media/parent/reference checks, cross-field rules, in_use deletes,
 // blobs and option lists, and the audit diff of every mutation.
 import { adminApi, buildPath } from '@tie/shared';
+import { defaultCaptionStyle } from '@tie/shared/domain/captions';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { type Account, auditRows, ins, learner, one, resetDb, seedContent, staff } from './helpers';
 
@@ -78,12 +79,18 @@ describe('content CRUD', () => {
     const sceneCaptions = [{ t: 1, end: 2.5, en: 'Hi!', pt: 'Oi!' }];
     const set = await editor.client.json(path, {
       method: 'PUT',
-      json: { sceneCaptions, sceneCaptionsVideo: 'dQw4w9WgXcQ' },
+      json: { sceneCaptionStyle: defaultCaptionStyle, sceneCaptions, sceneCaptionsVideo: 'dQw4w9WgXcQ' },
     });
     expect(set.status, JSON.stringify(set.body)).toBe(200);
     expect(set.body.item).toMatchObject({ sceneCaptions, sceneCaptionsVideo: 'dQw4w9WgXcQ' });
     const rename = await editor.client.json(path, { method: 'PUT', json: { title: 'Meet the Woods' } });
+    expect(rename.body.item.sceneCaptionStyle).toEqual(defaultCaptionStyle);
     expect(rename.body.item.sceneCaptions).toEqual(sceneCaptions);
+    const revised = [{ t: 1.2, end: 3, en: 'Hello!', pt: 'Olá!' }];
+    const update = await editor.client.json(path, { method: 'PUT', json: { sceneCaptions: revised } });
+    expect(update.body.item).toMatchObject({ sceneCaptions: revised, sceneCaptionStyle: defaultCaptionStyle });
+    const reset = await editor.client.json(path, { method: 'PUT', json: { sceneCaptionStyle: null } });
+    expect(reset.body.item).toMatchObject({ sceneCaptions: revised, sceneCaptionStyle: null });
     const bad = await editor.client.json(path, {
       method: 'PUT',
       json: { sceneCaptions: [{ t: 3, end: 2, en: 'Hi!', pt: '' }] },

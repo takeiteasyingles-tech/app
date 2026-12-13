@@ -173,6 +173,7 @@ export function EpisodeEdit({ params, q }: ScreenProps) {
   const tab = (TABS.some(([t]) => t === q.aba) ? q.aba : 'geral') as TabId;
   const load = useLoad((signal) => loadDoc(num, signal), [num]);
   const [base, setBase] = useState<Doc | null>(null);
+  const [previewIndex, setPreviewIndex] = useState(0);
   const [draft, setDraft] = useState<Doc | null>(null);
   const [errors, setErrors] = useState<Errors>({});
   const [busy, setBusy] = useState(false);
@@ -184,6 +185,7 @@ export function EpisodeEdit({ params, q }: ScreenProps) {
     setInfo(meta(load.data));
     const d = stripMeta(load.data);
     setBase(d);
+    setPreviewIndex(0);
     setDraft(d);
     setErrors({});
   }, [load.data]);
@@ -396,7 +398,14 @@ export function EpisodeEdit({ params, q }: ScreenProps) {
           <ErrorSummary errors={errors} specs={ALL_SPECS} idp="ep" />
           <div class="ad-split with-preview">
             {showEditor ? (
-              <section class="card ad-card" aria-label={TABS.find(([t]) => t === tab)?.[1]}>
+              <section
+                class="card ad-card"
+                onFocusIn={(event) => {
+                  const row = (event.target as HTMLElement).closest<HTMLElement>('[data-pair-index]');
+                  if (row) setPreviewIndex(Number(row.dataset.pairIndex));
+                }}
+                aria-label={TABS.find(([t]) => t === tab)?.[1]}
+              >
                 {tab === 'musica' ? (
                   <SongSync doc={draft} set={(fn) => setDraft((p) => (p ? (fn(p) as Doc) : p))} />
                 ) : null}
@@ -404,7 +413,11 @@ export function EpisodeEdit({ params, q }: ScreenProps) {
                 {specParts(tab).map((specs, i) => (
                   <Fragment key={`${tab}${i}`}>
                     {i > 0 ? (
-                      <SceneCaptions doc={draft} set={(fn) => setDraft((p) => (p ? (fn(p) as Doc) : p))} />
+                      <SceneCaptions
+                        previewIndex={previewIndex}
+                        doc={draft}
+                        set={(fn) => setDraft((p) => (p ? (fn(p) as Doc) : p))}
+                      />
                     ) : null}
                     <Form
                       specs={specs}
@@ -423,7 +436,7 @@ export function EpisodeEdit({ params, q }: ScreenProps) {
                 ) : null}
               </section>
             ) : null}
-            {showPreview ? <EpisodePreview doc={draft} tab={tab} dirty={dirty} /> : null}
+            {showPreview ? <EpisodePreview previewIndex={previewIndex} doc={draft} tab={tab} dirty={dirty} /> : null}
           </div>
           <SaveBar
             dirty={dirty}

@@ -4,7 +4,7 @@
 // in the list below the card: nothing is saved until Salvar.
 import { adminApi } from '@tie/shared/contracts/admin';
 import type { SceneCaptionsProblem } from '@tie/shared/contracts/sceneCaptions';
-import { captionsMatch, shiftCaptions } from '@tie/shared/domain/captions';
+import { type CaptionStyle, captionsMatch, shiftCaptions } from '@tie/shared/domain/captions';
 import { YOUTUBE_ID_RE } from '@tie/shared/domain/youtube';
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { call, errorMessage } from '../../api';
@@ -13,6 +13,7 @@ import { Icon } from '../../ui/icons';
 import { Button, Spinner } from '../../ui/kit';
 import { confirmAction } from '../../ui/modal';
 import { toast } from '../../ui/toast';
+import { CaptionAppearance } from './CaptionAppearance';
 
 const PROBLEM: Record<SceneCaptionsProblem, string> = {
   ai_off: 'A IA está desligada em Configurações (flag ai.enabled).',
@@ -27,13 +28,24 @@ const PROBLEM: Record<SceneCaptionsProblem, string> = {
 const str = (v: unknown) => (typeof v === 'string' ? v.trim() : '');
 const objs = (v: unknown) => (Array.isArray(v) ? v : []) as Obj[];
 
-export function SceneCaptions({ doc, set }: { doc: Obj; set: (fn: (d: Obj) => Obj) => void }) {
+export function SceneCaptions({
+  doc,
+  set,
+  previewIndex,
+}: {
+  previewIndex: number;
+  doc: Obj;
+  set: (fn: (d: Obj) => Obj) => void;
+}) {
   const video = typeof doc.sceneYoutube === 'string' && YOUTUBE_ID_RE.test(doc.sceneYoutube) ? doc.sceneYoutube : null;
   const lines = objs(doc.sceneCaptions);
+  const selected = lines[previewIndex] ?? lines[0];
   const stale = lines.length > 0 && !!video && !captionsMatch(doc.sceneCaptionsVideo as string | null, video);
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState<{ kind: 'ok' | 'warn'; text: string } | null>(null);
   const abort = useRef<AbortController | null>(null);
+  const latest = useRef(doc.sceneCaptions);
+  latest.current = doc.sceneCaptions;
   const current = useRef(video);
   current.current = video;
   useEffect(() => () => abort.current?.abort(), []);
@@ -73,6 +85,10 @@ export function SceneCaptions({ doc, set }: { doc: Obj; set: (fn: (d: Obj) => Ob
       if (res.problem) setNote({ kind: 'warn', text: PROBLEM[res.problem] });
       else if (!res.lines.length) setNote({ kind: 'warn', text: 'A IA não ouviu nenhuma fala neste vídeo.' });
       else {
+        if (JSON.stringify(latest.current) !== JSON.stringify(doc.sceneCaptions)) {
+          setNote({ kind: 'warn', text: 'Você editou as linhas durante a geração. Mantivemos suas alterações.' });
+          return;
+        }
         set((d) => ({ ...d, sceneCaptions: res.lines, sceneCaptionsVideo: res.video }));
         const noPt = res.lines.filter((l) => !l.pt).length;
         setNote({
@@ -103,10 +119,15 @@ export function SceneCaptions({ doc, set }: { doc: Obj; set: (fn: (d: Obj) => Ob
       <div>
         <h2 class="h3">Legendas do vídeo</h2>
         <div class="xs mt4">
-          A IA do Google assiste ao vídeo pelo link e escreve as falas em inglês com a tradução. O aluno vê as duas numa
-          faixa logo abaixo do vídeo.
+          Gere as falas com IA ou adicione uma linha manualmente. Clique no texto em inglês ou português para editar.
+          Confira o trecho na prévia antes de dar play e salve o episódio.
         </div>
       </div>
+      <CaptionAppearance
+        line={selected && !stale ? { en: str(selected.en), pt: str(selected.pt) } : undefined}
+        value={doc.sceneCaptionStyle as CaptionStyle | null}
+        onChange={(sceneCaptionStyle) => set((d) => ({ ...d, sceneCaptionStyle }))}
+      />
       <div class="row wrapx" style={{ '--gap': '8px' }}>
         <Button
           label={lines.length ? 'Gerar de novo' : 'Gerar legendas'}

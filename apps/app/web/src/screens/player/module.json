@@ -1,5 +1,11 @@
 {
   "label": "Episódio",
+  "dependencies": [
+    "packages/ui/src/components/YoutubeFrame.tsx",
+    "packages/ui/css/tie-ext.css",
+    "packages/shared/src/domain/captions.ts",
+    "tools/e2e/specs/captions.spec.ts"
+  ],
   "api": [
     "progress",
     "feedback",

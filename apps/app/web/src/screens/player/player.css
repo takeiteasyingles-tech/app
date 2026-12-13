@@ -357,10 +357,6 @@
   border: 0;
   display: block;
 }
-/* Captions (0026): the box grows by the band under the 16:9 picture. */
-.pl-video.cc {
-  aspect-ratio: auto;
-}
 .pl-video video:fullscreen {
   object-fit: contain;
 }

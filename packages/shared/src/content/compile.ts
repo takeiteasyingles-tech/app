@@ -101,6 +101,7 @@ export interface EpisodeRowDb {
   /** 0026: JSON CaptionLine[] of the YouTube scene, and the video id they were made for. */
   scene_captions?: Text;
   scene_captions_video?: Text;
+  scene_caption_style?: Text;
   /** 0014: Take a Look's context audio. */
   look_media?: Text;
   /** 0016: the lesson's ElevenLabs voices (EpisodeVoices JSON). */
@@ -797,6 +798,9 @@ export async function compileContent(rows: ContentRows, opts: CompileOptions): P
       // Only when set, so the snapshots of episodes with an uploaded scene stay byte-identical.
       ...(youtube ? { sceneYoutube: youtube } : {}),
       ...(captions.length ? { sceneCaptions: captions } : {}),
+      ...(captions.length && e.scene_caption_style
+        ? { sceneCaptionStyle: J(e.scene_caption_style, undefined, w('scene_caption_style')) }
+        : {}),
       lookAudio: url(e.look_media, w('look_media')),
       testCount: mat && mat.test_enabled !== 0 ? (questionsByMaterials.get(mat.num)?.length ?? 0) : 0,
       sceneImage: url(scenes.episodes[String(e.num)] ?? scenes.default, 'content_blobs.scene_images'),

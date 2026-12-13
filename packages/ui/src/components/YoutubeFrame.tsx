@@ -7,14 +7,10 @@
 // old browser, YouTube changed the protocol), onEnd fires after SILENT_MS so a student is never stuck
 // on a step they cannot finish.
 //
-// Captions (PROD, migration 0026, spec 05 "Scene captions"): with `captions` the video sits in a box
-// with a band under it that shows the line of the moment in English and Portuguese. YouTube forbids
-// anything in front of its player, so the band never covers the picture; fullscreen takes the whole box
-// (video + band), which is why YouTube's own fullscreen button, that would leave the band out, is
-// turned off wherever ours works. The time comes from the player's infoDelivery messages.
-import { type CaptionLine, captionAt } from '@tie/shared/domain/captions';
+// Keep the synchronized text and video together in fullscreen.
+import { type CaptionLine, type CaptionStyle, captionAt, defaultCaptionStyle } from '@tie/shared/domain/captions';
 import { YOUTUBE_EMBED_ORIGIN, youtubeEmbedUrl, youtubeThumbnailUrl } from '@tie/shared/domain/youtube';
-import { useEffect, useRef, useState } from 'preact/hooks';
+import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { Icon } from '../icons';
 
 /** From the frame's load to giving up on hearing from the player. */
@@ -39,12 +35,56 @@ interface PlayerMsg {
   info?: unknown;
 }
 
+function lineStyle(s: CaptionStyle['en']) {
+  const blur = [0, 0.09, 0.16, 0.25][s.strength];
+  return {
+    fontFamily: s.font + ', sans-serif',
+    fontWeight: s.weight,
+    fontSize: s.size + '%',
+    color: s.color,
+    textShadow: s.strength ? '0 0.06em ' + blur + 'em ' + s.shadow + ', 0 0 0.08em ' + s.shadow : 'none',
+  };
+}
+
+export function CaptionOverlay({ line, style }: { line: Pick<CaptionLine, 'en' | 'pt'>; style: CaptionStyle }) {
+  const layer = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const area = layer.current;
+    const text = area?.firstElementChild as HTMLElement | null;
+    if (!area || !text) return;
+    const fit = () => {
+      text.style.transform = 'scale(' + Math.min(1, area.clientHeight / Math.max(1, text.offsetHeight)) + ')';
+    };
+    fit();
+    const observer = new ResizeObserver(fit);
+    observer.observe(area);
+    observer.observe(text);
+    return () => observer.disconnect();
+  }, []);
+  return (
+    <div ref={layer} class="yt-cc-b" style={{ bottom: style.bottom + '%' }}>
+      <div class="yt-cc-t">
+        <p lang="en" style={lineStyle(style.en)}>
+          {line.en}
+        </p>
+        {line.pt ? (
+          <p lang="pt-BR" style={lineStyle(style.pt)}>
+            {line.pt}
+          </p>
+        ) : null}
+      </div>
+    </div>
+  );
+}
+
 export function YoutubeFrame({
   id,
   title,
   onEnd,
   locked = false,
   captions,
+  captionStyle,
+  previewLine,
   class: cls,
 }: {
   id: string;
@@ -52,7 +92,8 @@ export function YoutubeFrame({
   onEnd?: () => void;
   /** Prevents the player from starting until the lesson prerequisite is complete. */
   locked?: boolean;
-  /** Bilingual captions shown in a band under the video. */
+  captionStyle?: CaptionStyle | null;
+  previewLine?: CaptionLine;
   captions?: readonly CaptionLine[];
   class?: string;
 }) {
@@ -234,22 +275,14 @@ export function YoutubeFrame({
       ) : null}
     </>
   );
+  const line = started && captions ? captionAt(captions, time) : previewLine;
   if (!captions || !captioned) return player;
-  const line = captionAt(captions, time);
+  const style = captionStyle ?? defaultCaptionStyle;
   return (
     <div class={`yt-cc${full ? ' full' : ''}`} ref={box}>
-      <div class="yt-cc-v">{player}</div>
-      <div class="yt-cc-b">
-        <div class="yt-cc-t">
-          {line ? (
-            <>
-              <p lang="en">{line.en}</p>
-              {line.pt ? <p lang="pt-BR">{line.pt}</p> : null}
-            </>
-          ) : !started ? (
-            <p class="yt-cc-h">Legendas em inglês e português</p>
-          ) : null}
-        </div>
+      <div class="yt-cc-v">
+        {player}
+        {line ? <CaptionOverlay line={line} style={style} /> : null}
         {canFull && started ? (
           <button
             type="button"

@@ -2,6 +2,15 @@
 // admin Worker cleans what the AI wrote with it, the compiler decides whether captions ship, and the
 // player finds the line of the moment.
 
+export const captionFonts = ['Figtree', 'Archivo', 'Arial', 'Verdana', 'Georgia', 'Trebuchet MS'] as const;
+
+export const defaultCaptionStyle = {
+  en: { font: 'Figtree', size: 100, weight: 800, color: '#ffffff', shadow: '#000000', strength: 2 },
+  pt: { font: 'Figtree', size: 85, weight: 700, color: '#ffdf83', shadow: '#000000', strength: 2 },
+  bottom: 16,
+} satisfies CaptionStyle;
+export type CaptionStyle = import('../content/schema').CaptionStyle;
+
 export interface CaptionLine {
   /** Start, seconds. */
   t: number;

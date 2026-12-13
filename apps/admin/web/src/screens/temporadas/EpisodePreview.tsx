@@ -4,7 +4,7 @@
 import { DEFAULT_ASSISTANT, ELEVEN_DEFAULT_KEY, ELEVEN_NARRATOR_KEY, STEP } from '@tie/shared/constants';
 import type { Block, BlockRow, CaptionLine, EpisodeVoices } from '@tie/shared/content/schema';
 import { adminVoicesApi } from '@tie/shared/contracts/voices';
-import { captionsMatch, cleanCaptions } from '@tie/shared/domain/captions';
+import { type CaptionStyle, captionsMatch, cleanCaptions } from '@tie/shared/domain/captions';
 import { micSpeaker, type SpeakerLine } from '@tie/shared/domain/micSpeaker';
 import { lyricLineAt } from '@tie/shared/domain/songSync';
 import { YOUTUBE_ID_RE } from '@tie/shared/domain/youtube';
@@ -372,7 +372,7 @@ function Empty({ what }: { what: string }) {
   return <div class="card dash tc sm">{what}</div>;
 }
 
-function Body({ d, tab }: { d: Any; tab: TabId }) {
+function Body({ d, tab, previewIndex }: { previewIndex: number; d: Any; tab: TabId }) {
   const num = Number(d.num) || 0;
   switch (tab) {
     case 'geral':
@@ -430,8 +430,16 @@ function Body({ d, tab }: { d: Any; tab: TabId }) {
           {ytId(d.sceneYoutube) ? (
             <div class="stack" style={{ '--gap': '6px' }}>
               <span class="lbl">{d.lookMedia ? '2º Cena' : 'Cena'}</span>
-              <div class={`ad-pyt${captionsOf(d).length ? ' cc' : ''}`}>
-                <YoutubeFrame id={ytId(d.sceneYoutube) as string} title="Cena (YouTube)" captions={captionsOf(d)} />
+              <div class="ad-pyt">
+                <YoutubeFrame
+                  id={ytId(d.sceneYoutube) as string}
+                  title="Cena (YouTube)"
+                  captions={captionsOf(d)}
+                  captionStyle={d.sceneCaptionStyle as CaptionStyle | null}
+                  previewLine={
+                    Array.isArray(d.sceneCaptions) ? (d.sceneCaptions[previewIndex] ?? d.sceneCaptions[0]) : undefined
+                  }
+                />
               </div>
             </div>
           ) : (
@@ -679,7 +687,17 @@ function Body({ d, tab }: { d: Any; tab: TabId }) {
   }
 }
 
-export function EpisodePreview({ doc, tab, dirty }: { doc: Any; tab: TabId; dirty?: boolean }) {
+export function EpisodePreview({
+  doc,
+  tab,
+  dirty,
+  previewIndex = 0,
+}: {
+  previewIndex?: number;
+  doc: Any;
+  tab: TabId;
+  dirty?: boolean;
+}) {
   return (
     <aside class="ad-preview" aria-label="Prévia para o aluno">
       <div class="row between wrapx" style={{ '--gap': '6px' }}>
@@ -688,7 +706,7 @@ export function EpisodePreview({ doc, tab, dirty }: { doc: Any; tab: TabId; dirt
       </div>
       <div class="ad-phone">
         <div class="ad-phone-in">
-          <Body d={doc} tab={tab} />
+          <Body previewIndex={previewIndex} d={doc} tab={tab} />
         </div>
       </div>
     </aside>

@@ -162,6 +162,7 @@ const episodes: Entity = {
     // PROD (migration 0020, spec 05 "Scene video from YouTube"): the scene as a YouTube video id.
     f('sceneYoutube', 'scene_youtube'),
     f('sceneCaptions', 'scene_captions', 'json'),
+    f('sceneCaptionStyle', 'scene_caption_style', 'jsonNull'),
     f('sceneCaptionsVideo', 'scene_captions_video'),
     f('lookMedia', 'look_media', 'media', ['audio']),
     f('sceneNote', 'scene_note'),

@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { STEP_COUNT } from '../src/constants';
 import { ContentCompileError, type ContentRows, compileContent, contentKey } from '../src/content/compile';
 import { autoTrackEp, Catalog, Episode, Extra, Materials } from '../src/content/schema';
+import { defaultCaptionStyle } from '../src/domain/captions';
 
 const NOW = 1_760_000_000_000;
 const j = JSON.stringify;
@@ -518,8 +519,15 @@ describe('compileContent', () => {
       return (await compileContent(r, { publishedAt: NOW })).files['ep/1.json'] as string;
     };
     const shipped = Episode.parse(
-      JSON.parse(await ep1({ scene_youtube: 'dQw4w9WgXcQ', scene_captions_video: 'dQw4w9WgXcQ' })),
+      JSON.parse(
+        await ep1({
+          scene_youtube: 'dQw4w9WgXcQ',
+          scene_captions_video: 'dQw4w9WgXcQ',
+          scene_caption_style: JSON.stringify(defaultCaptionStyle),
+        }),
+      ),
     );
+    expect(shipped.sceneCaptionStyle).toEqual(defaultCaptionStyle);
     expect(shipped.sceneCaptions?.map((l) => l.en)).toEqual(['Hi!', 'Nice to meet you.']);
     // Typed by hand: no video id, they go with whatever YouTube scene there is.
     expect(await ep1({ scene_youtube: 'dQw4w9WgXcQ' })).toContain('sceneCaptions');

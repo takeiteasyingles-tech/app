@@ -140,7 +140,7 @@ const OLHAR: Spec[] = [
   {
     t: 'list',
     k: 'sceneCaptions',
-    label: 'Linhas da legenda',
+    label: 'Editar legendas e traduções',
     item: 'linha',
     inline: true,
     paired: true,
@@ -148,8 +148,8 @@ const OLHAR: Spec[] = [
     of: [
       { t: 'num', k: 't', label: 'Início', min: 0, step: 0.1 },
       { t: 'num', k: 'end', label: 'Fim (s)', min: 0, step: 0.1 },
-      { t: 'text', k: 'en', label: 'Inglês' },
-      { t: 'text', k: 'pt', label: 'Tradução' },
+      { t: 'text', k: 'en', label: 'Inglês', rows: 2 },
+      { t: 'text', k: 'pt', label: 'Tradução', rows: 2 },
     ],
   },
   { t: 'text', k: 'sceneNote', label: 'Nota da cena', opt: 'null', rows: 2 },

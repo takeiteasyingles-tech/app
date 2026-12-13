@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { ELEVEN_VOICE_ID_RE, EPISODE_EXTRAS, STEP_COUNT } from '../constants';
+import { captionFonts } from '../domain/captions';
 import { YOUTUBE_ID_RE } from '../domain/youtube';
 
 // Published content snapshots (R2 content/{ver}/*). Field names follow the prototype's js/data/* so the
@@ -414,6 +415,26 @@ export const CaptionLine = z
   .refine((l) => l.end > l.t, { path: ['end'], message: 'O fim precisa vir depois do início.' });
 export type CaptionLine = z.infer<typeof CaptionLine>;
 
+const captionColor = z.string().regex(/^#[0-9a-f]{6}$/i);
+const captionText = z
+  .object({
+    font: z.enum(captionFonts),
+    size: z.number().int().min(70).max(150),
+    weight: z.union([z.literal(400), z.literal(600), z.literal(700), z.literal(800)]),
+    color: captionColor,
+    shadow: captionColor,
+    strength: z.number().int().min(0).max(3),
+  })
+  .strict();
+export const CaptionStyle = z
+  .object({
+    en: captionText,
+    pt: captionText,
+    bottom: z.number().int().min(3).max(40),
+  })
+  .strict();
+export type CaptionStyle = z.infer<typeof CaptionStyle>;
+
 /** Take a Look word with its stable id (`e1-vi0`). */
 export const VisualWord = Bilingual.extend({ id: z.string().optional() });
 export type VisualWord = z.infer<typeof VisualWord>;
@@ -533,8 +554,9 @@ export const Episode = z.object({
    * an uploaded file; when set, sceneVideo is null.
    */
   sceneYoutube: z.string().regex(YOUTUBE_ID_RE).nullable().optional(),
-  /** PROD (0026): captions of the YouTube scene, shown in a band under the video. Absent = none. */
+  /** PROD (0026): captions of the YouTube scene, shown over the picture. Absent = none. */
   sceneCaptions: z.array(CaptionLine).optional(),
+  sceneCaptionStyle: CaptionStyle.optional(),
   /** PROD (0014): Take a Look's context audio, "1º Ouça o contexto e prepare a mente". */
   lookAudio: OptMedia.optional(),
   /** PROD (0014): questions of the episode test (Take the Test, the last step); 0 = no test. */
