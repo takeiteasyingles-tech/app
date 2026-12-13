@@ -194,6 +194,10 @@ export const SETTINGS = {
   aiKeyOpenai: 'ai.key.openai',
   /** Google (Gemini) API key, sealed: the captions of the YouTube scenes (spec 05 "Scene captions"). */
   aiKeyGoogle: 'ai.key.google',
+  /** PROD (spec 05 "Own SMTP server"): JSON SmtpConfig (contracts/mail.ts), without the password. */
+  mailSmtp: 'mail.smtp',
+  /** The SMTP password, sealed: no API returns it, the settings list included. */
+  mailSmtpPassword: 'mail.smtp.password',
 } as const;
 
 /**

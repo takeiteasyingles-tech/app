@@ -244,7 +244,8 @@ const settingOf = (r: SettingDb): AppSetting => ({
 route(routes, api.settings, async (c) => {
   const rows = await all<SettingDb>(
     c.env.DB,
-    'SELECT key, value, updated_by, updated_at FROM app_settings ORDER BY key',
+    'SELECT key, value, updated_by, updated_at FROM app_settings WHERE key <> ? ORDER BY key',
+    SETTINGS.mailSmtpPassword,
   );
   return c.json({ items: rows.map(settingOf) });
 });

@@ -63,6 +63,18 @@ public home no longer links to it. New student signup requires a matching unexpi
 existing accounts can still log in. This is a launch decision requested after the original
 prototype was built (migrations 0022–0024, `foundersApi`).
 
+### Own SMTP server (2026-12-12)
+
+Configurações → E-mail (tie-admin, `settings.manage`, `contracts/mail.ts`) sets the mail server that the
+founder invitations and the password-reset e-mails go through, so they leave from the school's domain.
+- Settings are JSON in `app_settings['mail.smtp']`; the password is sealed in `mail.smtp.password` and is
+  never returned (the generic settings list leaves it out), logged or audited. Changing the host or the
+  user requires typing it again, so a stored password cannot be sent to another server.
+- `worker-core/services/smtp.ts` is the client (`cloudflare:sockets`). It is always encrypted: TLS, or
+  STARTTLS, without which it stops before signing in. The port decides which (`SMTP_PORTS`).
+- Order: own server on → SMTP only (no Resend retry, so nobody gets a message twice); otherwise Resend.
+  When an invitation fails, the panel shows the reason and the one-time link.
+
 Screens that knowingly depart from the prototype's markup (the golden rule's "same DOM/classes"), because the prototype had a placeholder, a layout defect or a weaker behaviour there. Every behaviour in 01-features still works. The DOM-signature diffs against `prototipo/` for these routes are expected.
 
 ### Cross-cutting product changes (2026-10-18, from the client's tests on phones)

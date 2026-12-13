@@ -24,7 +24,11 @@ export function Founders(_props: ScreenProps) {
       const result = await call(foundersApi.invite, { params: { id: r.id }, body: {} });
       if (result.sent) setNotice(`Convite enviado para ${r.email}. Válido por 7 dias.`);
       else {
-        setNotice('O e-mail não foi enviado. Configure o serviço de e-mail e tente novamente.');
+        setNotice(
+          result.error
+            ? `O e-mail não foi enviado. ${result.error}`
+            : 'O e-mail não foi enviado. Confira Configurações → E-mail e tente novamente.',
+        );
         setFallback(result.url ?? '');
       }
       list.reload();

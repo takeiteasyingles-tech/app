@@ -121,7 +121,18 @@ cd ../..
 
 Confirm with `npx wrangler secret list` in each app dir.
 
-## 5a. Password-reset e-mail (Resend)
+## 5a. E-mail (own SMTP server, or Resend)
+
+**Own SMTP server (no deploy needed).** Admin → Configurações → E-mail (`settings.manage`) holds the mail
+server of the school's domain: host, port (465/2465 TLS; 587/2525/2587 STARTTLS; Workers cannot open
+port 25), user, password, sender. While it is on, founder invitations and password-reset e-mails of both
+Workers go through it and only through it; a failed invitation shows the reason and the manual link. Off
+or absent, Resend sends as described below. After saving, use "Enviar e-mail de teste". The domain needs
+the provider's SPF and DKIM records. The password is sealed under `MEDIA_TOKEN_KEY`, which must be the
+same on both Workers; if that key changes, type the password again. A mail host behind Cloudflare's proxy
+(orange cloud) is unreachable from a Worker: set its DNS record to **DNS only**.
+
+### Resend
 
 Founder invitations also use Resend from `tie-admin`. Set its `RESEND_API_KEY` secret with
 `cd apps/admin; npx wrangler secret put RESEND_API_KEY`, and set `MAIL_FROM` on both Workers to

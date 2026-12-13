@@ -131,7 +131,8 @@ route(routes, api.invite, async (c) => {
       console.error('Founder mail status could not be recorded', err);
     }
   }
-  return c.json({ sent: mail.sent, expiresAt, ...(!mail.sent ? { url } : {}) });
+  if (mail.sent) return c.json({ sent: true, expiresAt });
+  return c.json({ sent: false, expiresAt, url, ...(mail.error ? { error: mail.error } : {}) });
 });
 
 export default routes;

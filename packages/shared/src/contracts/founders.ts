@@ -59,6 +59,12 @@ export const foundersApi = {
     perm: 'users.reset_link',
     params: z.object({ id: z.string().min(1) }),
     body: z.strictObject({}),
-    res: z.object({ sent: z.boolean(), expiresAt: z.number(), url: z.string().optional() }),
+    res: z.object({
+      sent: z.boolean(),
+      expiresAt: z.number(),
+      url: z.string().optional(),
+      /** Why the own mail server did not send it (pt-BR), when there is one. */
+      error: z.string().optional(),
+    }),
   }),
 } as const;

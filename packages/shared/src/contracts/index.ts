@@ -29,6 +29,7 @@ export * from './feedback';
 export * from './founders';
 export * from './game';
 export * from './http';
+export * from './mail';
 export * from './materials';
 export * from './mcp';
 export * from './me';

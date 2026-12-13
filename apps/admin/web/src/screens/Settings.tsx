@@ -23,6 +23,7 @@ import { Modal } from '../ui/modal';
 import { toast } from '../ui/toast';
 import { AiProviders } from './AiProviders';
 import { ApiTokens } from './ApiTokens';
+import { MailSettings } from './MailSettings';
 import type { ScreenProps } from './registry';
 import { VoicesSettings } from './Voices';
 
@@ -420,6 +421,7 @@ export function Settings({ q }: ScreenProps) {
     ...(can('flags.manage') ? ([['flags', 'Flags']] as const) : []),
     ...(can('settings.manage') ? ([['app', 'Valores do app']] as const) : []),
     ...(can('settings.manage') ? ([['vozes', 'Vozes']] as const) : []),
+    ...(can('settings.manage') ? ([['email', 'E-mail']] as const) : []),
     ...(can('ai.prompts') ? ([['prompts', 'Prompts da IA']] as const) : []),
     ...(can('api_tokens.manage') ? ([['integracoes', 'Integrações']] as const) : []),
   ];
@@ -455,6 +457,8 @@ export function Settings({ q }: ScreenProps) {
         <AppSettings />
       ) : tab === 'vozes' ? (
         <VoicesSettings />
+      ) : tab === 'email' ? (
+        <MailSettings />
       ) : tab === 'integracoes' ? (
         <ApiTokens />
       ) : (

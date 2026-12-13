@@ -51,6 +51,7 @@ import { adminFeedbackApi } from './feedback';
 import { foundersApi } from './founders';
 import { BadgeRule } from './game';
 import { type EndpointDef, endpoint } from './http';
+import { adminMailApi } from './mail';
 import { adminSceneCaptionsApi } from './sceneCaptions';
 import { adminSeasonTestApi } from './seasonTest';
 import { adminSongLyricsApi } from './songLyrics';
@@ -1321,6 +1322,8 @@ export const adminApi = {
   voices: adminVoicesApi,
   // Configurações → App → Provedores de IA (contracts/aiProviders.ts).
   aiProviders: adminAiProvidersApi,
+  // Configurações → E-mail (contracts/mail.ts).
+  mail: adminMailApi,
   // Episode editor → Música: lyrics and line times from the song (contracts/songLyrics.ts).
   songLyrics: adminSongLyricsApi,
   // Episode editor → Take a Look: captions from the YouTube link (contracts/sceneCaptions.ts).

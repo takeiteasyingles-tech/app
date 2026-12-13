@@ -27,6 +27,8 @@ export { type CaptionContext, geminiCaptions } from './services/gemini';
 export * from './services/llm';
 export * from './services/quota';
 export * from './services/registry';
+export * from './services/smtp';
+export * from './services/smtpSettings';
 export * from './services/srs';
 export * from './time';
 export * from './validate';

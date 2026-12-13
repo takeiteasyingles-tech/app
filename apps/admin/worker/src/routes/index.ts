@@ -10,6 +10,7 @@ import backups from './backups';
 import content from './content';
 import feedback from './feedback';
 import founders from './founders';
+import mail from './mail';
 import mcp from './mcp';
 import media from './media';
 import moderation from './moderation';
@@ -46,6 +47,7 @@ for (const r of [
   backups,
   voices,
   aiProviders,
+  mail,
   sceneCaptions,
   songLyrics,
 ]) {
