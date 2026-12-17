@@ -18,6 +18,8 @@ export interface CaptionLine {
   end: number;
   en: string;
   pt: string;
+  /** Who says it (Extras, migration 0028); the episode captions have none. */
+  who?: string;
 }
 
 export const CAPTIONS_MAX = 400;
@@ -39,7 +41,7 @@ export function captionSeconds(v: unknown): number | null {
 const text = (v: unknown) => (typeof v === 'string' ? v.replace(/\s+/g, ' ').trim().slice(0, 300) : '');
 
 /**
- * Lines as an AI wrote them ({start|t, end, en, pt}) as captions in order: lines without a time or
+ * Lines as an AI wrote them ({start|t, end, en, pt, who?}) as captions in order: lines without a time or
  * English go, ends are repaired, and a line never runs into the next one.
  */
 export function cleanCaptions(raw: unknown): CaptionLine[] {
@@ -51,11 +53,13 @@ export function cleanCaptions(raw: unknown): CaptionLine[] {
     const en = text(r.en);
     if (t === null || !en) continue;
     const end = captionSeconds(r.end);
+    const who = text(r.who).slice(0, 60);
     lines.push({
       t,
       end: end !== null && end > t ? Math.min(end, t + MAX_SECONDS) : t + DEFAULT_SECONDS,
       en,
       pt: text(r.pt),
+      ...(who ? { who } : {}),
     });
   }
   lines.sort((a, b) => a.t - b.t);
@@ -79,7 +83,7 @@ export function cleanCaptions(raw: unknown): CaptionLine[] {
     const t = round(l.t);
     const next = all[i + 1];
     const end = round(next ? Math.min(l.end, next.t) : l.end);
-    return { t, end: end > t ? end : round(t + 0.1), en: l.en, pt: l.pt };
+    return { t, end: end > t ? end : round(t + 0.1), en: l.en, pt: l.pt, ...(l.who ? { who: l.who } : {}) };
   });
 }
 
@@ -101,3 +105,26 @@ export function captionAt(lines: readonly CaptionLine[], time: number): CaptionL
 /** Captions ship only with the video they were made for (null = typed by hand, whatever the video). */
 export const captionsMatch = (captionsVideo: string | null | undefined, video: string | null | undefined): boolean =>
   !!video && (!captionsVideo || captionsVideo === video);
+
+/**
+ * The cast member an AI meant by `who`: the exact name, else one that matches ignoring case and accents,
+ * else a cast name that one of the two contains. The AI's own spelling when nothing matches ('' = unknown).
+ */
+export function castNameOf(who: string | undefined, cast: readonly string[]): string {
+  const key = (s: string) =>
+    s
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, ' ')
+      .trim();
+  const w = key(who ?? '');
+  if (!w) return '';
+  const names = cast.filter((n) => key(n));
+  return (
+    names.find((n) => n === who) ??
+    names.find((n) => key(n) === w) ??
+    names.find((n) => w.split(' ').includes(key(n).split(' ')[0] as string) || key(n).includes(w)) ??
+    (who ?? '').trim()
+  );
+}

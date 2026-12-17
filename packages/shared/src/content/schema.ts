@@ -207,10 +207,22 @@ export const ExtraMeta = z.object({
   premiere: z.boolean(),
   locked: z.boolean(),
   premium: z.boolean(),
+  /**
+   * PROD (0028): the scene as a YouTube video id (youtube-nocookie iframe). The script follows the video
+   * by the lines' times; `scene` stays as the still picture. Absent = the prototype's still scene.
+   */
+  sceneYoutube: z.string().regex(YOUTUBE_ID_RE).optional(),
 });
 export type ExtraMeta = z.infer<typeof ExtraMeta>;
 
-export const ExtraLine = z.object({ who: z.string(), en: z.string(), pt: z.string() });
+export const ExtraLine = z.object({
+  who: z.string(),
+  en: z.string(),
+  pt: z.string(),
+  /** PROD (0028): when the line is heard in the Extra's YouTube video, seconds. Shipped only with that video. */
+  t: z.number().min(0).max(36_000).optional(),
+  end: z.number().min(0).max(36_000).optional(),
+});
 export type ExtraLine = z.infer<typeof ExtraLine>;
 
 /** extra/{id}.json */

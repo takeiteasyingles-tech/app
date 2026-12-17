@@ -206,6 +206,9 @@ export interface ExtraRowDb {
   vocab: string;
   sort: number;
   status: string;
+  /** 0028: the scene as a YouTube video id, and the video the lines' times were made for. */
+  scene_youtube?: Text;
+  lines_video?: Text;
 }
 export interface AlbumRowDb {
   id: string;
@@ -639,6 +642,7 @@ export async function compileContent(rows: ContentRows, opts: CompileOptions): P
     premiere: !!x.premiere,
     locked: !!x.locked,
     premium: !!x.premium,
+    ...(x.scene_youtube && YOUTUBE_ID_RE.test(x.scene_youtube) ? { sceneYoutube: x.scene_youtube } : {}),
   });
 
   const lyricsOf = (e: EpisodeRowDb) =>
@@ -918,9 +922,19 @@ export async function compileContent(rows: ContentRows, opts: CompileOptions): P
       continue;
     }
     const file = CONTENT_FILES.extra(x.id);
+    const youtube = x.scene_youtube || null;
+    if (youtube && !YOUTUBE_ID_RE.test(youtube))
+      issues.push({ file, path: 'sceneYoutube', message: `invalid YouTube video id "${youtube}"` });
+    // 0028: the lines' times ship only with the video they were made for (spec 05 "Extra video from YouTube").
+    const timed = captionsMatch(x.lines_video, youtube);
+    const lines = J<Record<string, unknown>[]>(x.lines, [], `extras.${x.id}.lines`).map((l) => {
+      if (timed && typeof l.t === 'number' && typeof l.end === 'number' && l.end > l.t) return l;
+      const { t: _t, end: _end, ...rest } = l;
+      return rest;
+    });
     const draft = {
       ...extraMeta(x),
-      lines: J(x.lines, [], `extras.${x.id}.lines`),
+      lines,
       vocab: J(x.vocab, [], `extras.${x.id}.vocab`),
     };
     files[file] = JSON.stringify(validate(Extra, draft, file, issues));

@@ -1,19 +1,24 @@
 // Extras: the catalogue of series, novelas, films, animes… (cover, scene, cast, script lines and
-// vocabulary), with premiere / locked / premium flags and draft or published status.
+// vocabulary), with premiere / locked / premium flags and draft or published status. PROD (0028): the
+// scene may be a YouTube video, whose script the AI writes with each line's time (ExtraLines.tsx).
 import { adminContentApi, type ExtraRow, ExtraEdit as ExtraSchema } from '@tie/shared/contracts/admin';
+import { type CaptionLine, captionsMatch } from '@tie/shared/domain/captions';
+import { YoutubeFrame } from '@tie/ui/components';
 import { useMemo, useState } from 'preact/hooks';
 import { call } from '../../api';
 import { go, setQuery } from '../../router';
 import { useLoad } from '../../ui/async';
 import type { Obj, Spec } from '../../ui/form';
-import { Async, Button, Empty, FilterChips, Page, Pill, SearchBox } from '../../ui/kit';
+import { Async, Button, Empty, Field, FilterChips, Page, Pill, SearchBox } from '../../ui/kit';
 import { useMedia } from '../../ui/media';
 import { type Col, Table } from '../../ui/table';
 import { zodErrors } from '../../ui/validate';
+import { YoutubeLinkInput } from '../../ui/videoSource';
 import { CreateModal, type CrudApi, crud, DraftNote, keysOf, PubPill, patchOf, pick, slugify } from '../content/common';
 import { DocEditor, tabFinder } from '../content/DocEditor';
 import { type Options, useOptions } from '../content/options';
 import type { ScreenProps } from '../registry';
+import { ExtraLines, extraVideo } from './ExtraLines';
 
 const C = adminContentApi;
 const KEYS = keysOf(ExtraSchema.create);
@@ -94,6 +99,29 @@ function specsFor(o: Options): Record<string, readonly Spec[]> {
     midia: [
       { t: 'media', k: 'coverMedia', label: 'Capa (2:3)', kind: 'image', opt: 'null' },
       { t: 'media', k: 'sceneMedia', label: 'Imagem da cena (16:9)', kind: 'image', opt: 'null' },
+      {
+        t: 'custom',
+        k: 'sceneYoutube',
+        label: 'Vídeo do YouTube',
+        render: ({ value, set, id, err }) => (
+          <Field
+            id={id}
+            label="Vídeo do YouTube"
+            hint="Opcional. Com o link, o aluno assiste ao vídeo e o roteiro acompanha. A imagem da cena fica de reserva. Gere as falas na aba Roteiro."
+            err={err}
+            opt
+            wide
+          >
+            <YoutubeLinkInput
+              id={id}
+              value={typeof value === 'string' ? value : null}
+              err={err}
+              note="toca no Extra no lugar da imagem."
+              onValue={(v) => set(v)}
+            />
+          </Field>
+        ),
+      },
     ],
     elenco: [
       {
@@ -124,10 +152,28 @@ function specsFor(o: Options): Record<string, readonly Spec[]> {
         label: 'Falas',
         item: 'fala',
         inline: true,
+        when: (d) => !extraVideo(d),
         of: [
           { t: 'text', k: 'who', label: 'Quem' },
           { t: 'text', k: 'en', label: 'Inglês' },
           { t: 'text', k: 'pt', label: 'Tradução' },
+        ],
+      },
+      {
+        // With a YouTube video each line also has when it is heard (migration 0028).
+        t: 'list',
+        k: 'lines',
+        label: 'Falas',
+        item: 'fala',
+        inline: true,
+        paired: true,
+        when: (d) => !!extraVideo(d),
+        of: [
+          { t: 'num', k: 't', label: 'Início', min: 0, step: 0.1, opt: 'undef' },
+          { t: 'num', k: 'end', label: 'Fim (s)', min: 0, step: 0.1, opt: 'undef' },
+          { t: 'text', k: 'who', label: 'Quem' },
+          { t: 'text', k: 'en', label: 'Inglês', rows: 2 },
+          { t: 'text', k: 'pt', label: 'Tradução', rows: 2 },
         ],
       },
     ],
@@ -155,9 +201,19 @@ const TABS = [
   ['vocab', 'Vocabulário'],
 ] as const;
 
+/** The lines as captions over the preview video, when their times belong to it. */
+function captionsOf(d: ExtraRow, video: string): CaptionLine[] {
+  if (!captionsMatch(d.linesVideo, video)) return [];
+  return d.lines
+    .filter((l) => typeof l.t === 'number' && typeof l.end === 'number' && l.end > l.t)
+    .map((l) => ({ t: l.t as number, end: l.end as number, en: l.en, pt: l.pt }))
+    .sort((a, b) => a.t - b.t);
+}
+
 function Preview({ d }: { d: ExtraRow }) {
   const cover = useMedia(d.coverMedia);
   const scene = useMedia(d.sceneMedia);
+  const video = extraVideo(d as unknown as Obj);
   return (
     <aside class="ad-preview" aria-label="Prévia para o aluno">
       <span class="lbl">Prévia no app</span>
@@ -178,7 +234,11 @@ function Preview({ d }: { d: ExtraRow }) {
               <span class="xs">{[d.epLabel, d.dur].filter(Boolean).join(' · ')}</span>
             </div>
           </div>
-          {scene ? (
+          {video ? (
+            <div class="ad-pyt">
+              <YoutubeFrame id={video} title={`${d.title} (YouTube)`} captions={captionsOf(d, video)} />
+            </div>
+          ) : scene ? (
             <div class="scene">
               <div class="img" style={{ backgroundImage: `url("${scene.url}")`, animation: 'none' }} />
             </div>
@@ -227,6 +287,12 @@ export function ExtraEdit({ params, q }: ScreenProps) {
         (d.cast as ExtraRow['cast']).forEach((c, i) => {
           if (!/^#[0-9A-Fa-f]{6}$/.test(c.color)) out[`cast.${i}.color`] = 'Use uma cor #RRGGBB.';
         });
+        (d.lines as ExtraRow['lines']).forEach((l, i) => {
+          if ((l.t == null) !== (l.end == null))
+            out[`lines.${i}.${l.t == null ? 't' : 'end'}`] = 'Preencha início e fim.';
+          else if (l.t != null && l.end != null && l.end <= l.t)
+            out[`lines.${i}.end`] = 'O fim precisa vir depois do início.';
+        });
         return out;
       }}
       persist={async (base, d) => {
@@ -234,6 +300,7 @@ export function ExtraEdit({ params, q }: ScreenProps) {
         if (!Object.keys(patch).length) return d;
         return pick((await crud.update<Obj>(C.extras as CrudApi, id, patch)).item, KEYS);
       }}
+      top={(d, set, tab) => (tab === 'roteiro' ? <ExtraLines doc={d} set={set} /> : null)}
       preview={(d) => <Preview d={d as unknown as ExtraRow} />}
       remove={{
         id,
@@ -366,6 +433,8 @@ export function Extras({ q }: ScreenProps) {
                 premium: false,
                 lines: [],
                 vocab: [],
+                sceneYoutube: null,
+                linesVideo: null,
                 sort: all.reduce((m, e) => Math.max(m, e.sort), 0) + 1,
                 status: 'draft',
               },

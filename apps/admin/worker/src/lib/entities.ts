@@ -394,6 +394,9 @@ const extras: Entity = {
     f('vocab', 'vocab', 'json'),
     f('sort', 'sort', 'int'),
     f('status', 'status'),
+    // PROD (migration 0028, spec 05 "Extra video from YouTube").
+    f('sceneYoutube', 'scene_youtube'),
+    f('linesVideo', 'lines_video'),
   ],
   orderBy: 'sort, id',
   api: C.extras,

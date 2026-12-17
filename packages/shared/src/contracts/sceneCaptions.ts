@@ -39,6 +39,25 @@ export const SceneCaptionsRes = z.object({
 });
 export type SceneCaptionsRes = z.infer<typeof SceneCaptionsRes>;
 
+// Extra editor → Roteiro (PROD, spec 05 "Extra video from YouTube"): the same AI watches the Extra's
+// YouTube video and writes its script: who says each line (one of the cast when it can tell), the
+// line in English and pt-BR, and when it is heard. Nothing is saved: the lines replace the editor's
+// draft for staff to review and save.
+export const ExtraLinesBody = SceneCaptionsBody;
+export type ExtraLinesBody = SceneCaptionsBody;
+
+export const TimedExtraLine = z.object({
+  who: z.string(),
+  en: z.string(),
+  pt: z.string(),
+  t: z.number().min(0),
+  end: z.number().min(0),
+});
+export type TimedExtraLine = z.infer<typeof TimedExtraLine>;
+
+export const ExtraLinesRes = SceneCaptionsRes.extend({ lines: z.array(TimedExtraLine) });
+export type ExtraLinesRes = z.infer<typeof ExtraLinesRes>;
+
 export const adminSceneCaptionsApi = {
   run: endpoint({
     method: 'POST',
@@ -47,6 +66,15 @@ export const adminSceneCaptionsApi = {
     perm: 'content.edit',
     body: SceneCaptionsBody,
     res: SceneCaptionsRes,
+    rateLimit: 'RL_AI',
+  }),
+  extraLines: endpoint({
+    method: 'POST',
+    path: '/admin-api/ai/extra-lines',
+    access: 'staff',
+    perm: 'content.edit',
+    body: ExtraLinesBody,
+    res: ExtraLinesRes,
     rateLimit: 'RL_AI',
   }),
 } as const;

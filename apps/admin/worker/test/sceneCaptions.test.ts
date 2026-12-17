@@ -116,3 +116,59 @@ describe('scene captions', () => {
     expect((await moderator.client.send(PATH, { method: 'POST', json: { video: VIDEO } })).status).toBe(403);
   });
 });
+
+describe('Extra lines from the video (0028)', () => {
+  let admin: Account;
+  const LINES = adminApi.sceneCaptions.extraLines.path;
+
+  beforeEach(async () => {
+    await resetDb();
+    await ins('feature_flags', {
+      key: 'ai.enabled',
+      enabled: 1,
+      rollout_pct: 100,
+      rules: null,
+      updated_by: null,
+      updated_at: 0,
+    });
+    admin = await staff(['admin']);
+    const put = await admin.client.send(adminApi.aiProviders.put.path, { method: 'PUT', json: { google: KEY } });
+    expect(put.status).toBe(200);
+  });
+  afterEach(() => vi.unstubAllGlobals());
+
+  it('asks who speaks and spells them as the cast does', async () => {
+    const sent = stubGemini(() =>
+      says({
+        lines: [
+          { who: 'LUCAS', start: '00:03', end: '00:04.5', en: 'Two lattes and a muffin. Got it.', pt: 'Entendi.' },
+          { who: 'Maggie W.', start: '00:01', end: '00:03', en: 'Lucas, table three!', pt: 'Lucas, mesa três!' },
+        ],
+      }),
+    );
+    const res = await admin.client.json(LINES, {
+      method: 'POST',
+      json: { video: VIDEO, title: 'Woods & Beans', cast: ['Maggie', 'Lucas'] },
+    });
+    expect(res.body).toEqual({
+      source: 'ia',
+      video: VIDEO,
+      problem: null,
+      lines: [
+        { who: 'Maggie', en: 'Lucas, table three!', pt: 'Lucas, mesa três!', t: 1, end: 3 },
+        { who: 'Lucas', en: 'Two lattes and a muffin. Got it.', pt: 'Entendi.', t: 3, end: 4.5 },
+      ],
+    });
+    const body = String(sent[0]?.init?.body);
+    expect(body).toContain('"who"');
+    expect(body).toContain('Maggie, Lucas');
+  });
+
+  it('says why when the AI cannot run', async () => {
+    stubGemini(() => refuses(403, 'The caller does not have permission'));
+    const res = await admin.client.json(LINES, { method: 'POST', json: { video: VIDEO } });
+    expect(res.body).toEqual({ source: 'demo', video: VIDEO, problem: 'video', lines: [] });
+    const moderator = await staff(['moderator']);
+    expect((await moderator.client.send(LINES, { method: 'POST', json: { video: VIDEO } })).status).toBe(403);
+  });
+});

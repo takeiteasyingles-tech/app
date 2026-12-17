@@ -2,6 +2,11 @@
 // character's voice, subtitles EN / EN+PT / off, tappable words (sheet → Revisão card, +word), dub
 // mode (the learner records the dub character's lines → /api/pronounce → /api/extras/:id/dub) and
 // the end card (finishScene → /api/extras/:id/seen, `extra` once). Desktop: scene + controls | script.
+//
+// PROD (migration 0028, spec 05 "Extra video from YouTube"): an Extra with a YouTube video plays it in
+// place of the still scene. The script and the subtitles follow the video by the lines' times, the
+// buttons drive the video, and in dub mode the video pauses before each of the learner's lines (the
+// original voice is heard only through "Ouvir antes" / Repetir) and goes on after that line.
 
 import { DEFAULT_ASSISTANT } from '@tie/shared/constants';
 import type { Extra, ExtraLine } from '@tie/shared/content/schema';
@@ -10,6 +15,7 @@ import { assistantThe, getAssistant } from '@tie/shared/domain/assist';
 import { defaults } from '@tie/shared/domain/personalize';
 import { ApiError } from '@tie/shared/errors';
 import { activator, Btn, Icon, Topbar } from '@tie/ui';
+import { type YoutubeControl, YoutubeFrame } from '@tie/ui/components';
 import { Fragment } from 'preact';
 import { useEffect, useRef } from 'preact/hooks';
 import { pronounce } from '../../core/aiClient';
@@ -51,7 +57,22 @@ interface VState {
   stopper?: (() => Promise<void>) | null;
   /** Releases the microphone without scoring (leaving mid-take). */
   abort?: (() => void) | null;
+  // ----- YouTube video (0028) -----
+  /** The learner's lines the video may play through (recorded or skipped) in dub mode. */
+  passed: Set<number>;
+  /** The line whose original voice is replayed ("Ouvir antes", Repetir): pause at its end. */
+  listen: number | null;
+  /** The video is inside a line: its subtitle shows. */
+  cc: boolean;
 }
+
+/** A line with its time in the video. */
+const timedLine = (l: ExtraLine): l is ExtraLine & { t: number; end: number } =>
+  typeof l.t === 'number' && typeof l.end === 'number';
+/** The video stops this much before a learner's line, so its first syllable is not heard. */
+const DUB_LEAD = 0.25;
+/** A subtitle stays this long after its line ends. */
+const CC_TAIL = 0.4;
 
 const vfresh = (id: string, dub: boolean): VState => {
   const p = state.value.profile;
@@ -67,6 +88,9 @@ const vfresh = (id: string, dub: boolean): VState => {
     end: false,
     fb: null,
     awarded: false,
+    passed: new Set(),
+    listen: null,
+    cc: false,
   };
 };
 
@@ -114,6 +138,8 @@ export default function ExtraPlay({ params, q }: ScreenProps) {
   }
   const V = ref.current;
   const alive = useRef(true);
+  const yt = useRef<YoutubeControl | null>(null);
+  const sceneRef = useRef<HTMLDivElement>(null);
 
   // The word sheet looks the word up in every extra's vocab.
   useEffect(() => {
@@ -193,12 +219,86 @@ export default function ExtraPlay({ params, q }: ScreenProps) {
   const L = (lines[V.line] ?? lines[0]) as ExtraLine;
   const mine = V.dub && L.who === x.dub;
   const desk = isDesktop();
+  /** 0028: the scene is this YouTube video, and the lines that carry its times. */
+  const video = x.sceneYoutube ?? null;
+  const timed = video ? lines.flatMap((l, i) => (timedLine(l) ? [i] : [])) : [];
+
+  // ---------- video (0028) ----------
+  /** The learner's line the video is about to play, which it must stop before. */
+  const dubAhead = (time: number): number => {
+    if (!V.dub || !x.dub) return -1;
+    for (const i of timed) {
+      const l = lines[i] as ExtraLine & { t: number; end: number };
+      if (l.who === x.dub && i !== V.listen && !V.passed.has(i) && time >= l.t - DUB_LEAD && time < l.end) return i;
+    }
+    return -1;
+  };
+  /** The video's report: follow it with the script, the subtitle and the dub pauses. */
+  const onTime = (time: number, playing: boolean) => {
+    if (!alive.current || ref.current !== V || V.end) return;
+    const before = `${V.line}|${V.playing}|${V.cc}|${V.dubState}`;
+    const listened = V.listen === null ? null : (lines[V.listen] as ExtraLine & { end: number });
+    if (listened && playing && time >= listened.end) {
+      yt.current?.pause();
+      V.listen = null;
+      playing = false;
+    }
+    const wait = playing ? dubAhead(time) : -1;
+    if (wait >= 0) {
+      yt.current?.pause();
+      playing = false;
+      V.line = wait;
+      V.dubState = '';
+      V.fb = null;
+      V.cc = true;
+    } else if (
+      V.listen === null &&
+      // Stopped before the learner's line: the script stays on it until the take or a skip.
+      !(!playing && V.dub && (lines[V.line] as ExtraLine).who === x.dub && !V.passed.has(V.line))
+    ) {
+      // The latest line that has started; between lines the subtitle goes, the script stays on it.
+      let at = -1;
+      for (const i of timed) if ((lines[i] as ExtraLine & { t: number }).t <= time + 0.05) at = i;
+      if (at >= 0 && at !== V.line) {
+        V.line = at;
+        V.dubState = '';
+        V.fb = null;
+      }
+      const cur = lines[V.line] as ExtraLine;
+      V.cc = timedLine(cur) && time >= cur.t - 0.05 && time < cur.end + CC_TAIL;
+    }
+    V.playing = playing;
+    if (`${V.line}|${V.playing}|${V.cc}|${V.dubState}` !== before) vre();
+  };
+  /** Plays the video from line i's start; a learner's line in dub mode waits for the take instead. */
+  const seekLine = (i: number, play: boolean) => {
+    const l = lines[i] as ExtraLine;
+    V.end = false;
+    V.line = i;
+    V.dubState = '';
+    V.fb = null;
+    V.listen = null;
+    // Going back: the learner's lines ahead stop the video again.
+    for (const k of [...V.passed]) if (k >= i) V.passed.delete(k);
+    const wait = V.dub && l.who === x.dub;
+    if (timedLine(l)) yt.current?.seek(l.t, play && !wait);
+    if (wait) yt.current?.pause();
+    V.cc = timedLine(l);
+    vre();
+  };
+  /** Hears the original voice of the current line once ("Ouvir antes", Repetir). */
+  const listenLine = () => {
+    if (!timedLine(L)) return;
+    V.listen = V.line;
+    yt.current?.seek(L.t, true);
+  };
 
   // ---------- actions (TIE.act.v*) ----------
   const vstop = () => {
     speech.stop();
     V.playing = false;
     clearTimeout(V.t);
+    if (video) yt.current?.pause();
   };
   const finishScene = () => {
     V.playing = false;
@@ -226,6 +326,25 @@ export default function ExtraPlay({ params, q }: ScreenProps) {
     });
   };
   const vPlay = () => {
+    if (video) {
+      if (V.playing) {
+        vstop();
+        return vre();
+      }
+      if (V.end) {
+        ref.current = vfresh(id, V.dub);
+        yt.current?.seek(0, true);
+        return vre();
+      }
+      // Play on the learner's own line goes past it (a skipped take).
+      if (mine && timedLine(L)) {
+        V.passed.add(V.line);
+        V.dubState = '';
+        V.fb = null;
+        yt.current?.seek(L.end, true);
+      } else yt.current?.play();
+      return;
+    }
     if (V.playing) {
       vstop();
       return vre();
@@ -238,6 +357,7 @@ export default function ExtraPlay({ params, q }: ScreenProps) {
     vplayFrom(V.line);
   };
   const vLine = (i: number) => {
+    if (video) return seekLine(i, true);
     vstop();
     V.end = false;
     V.line = i;
@@ -248,6 +368,22 @@ export default function ExtraPlay({ params, q }: ScreenProps) {
     if (!(V.dub && Li.who === x.dub)) void speech.say(Li.en, { who: Li.who });
   };
   const vNext = () => {
+    if (video) {
+      // After (or instead of) the learner's take the video goes on from the end of that line.
+      if (mine && timedLine(L)) {
+        V.passed.add(V.line);
+        V.dubState = '';
+        V.fb = null;
+        yt.current?.seek(L.end, true);
+        return vre();
+      }
+      const next = timed.find((i) => i > V.line);
+      if (next === undefined) {
+        vstop();
+        return finishScene();
+      }
+      return seekLine(next, true);
+    }
     const was = V.playing || V.dubState === 'done';
     vstop();
     if (V.line >= lines.length - 1) return finishScene();
@@ -260,6 +396,10 @@ export default function ExtraPlay({ params, q }: ScreenProps) {
     } else vre();
   };
   const vPrev = () => {
+    if (video) {
+      const prev = [...timed].reverse().find((i) => i < V.line);
+      return seekLine(prev ?? timed[0] ?? 0, V.playing);
+    }
     vstop();
     V.end = false;
     V.line = Math.max(0, V.line - 1);
@@ -268,6 +408,7 @@ export default function ExtraPlay({ params, q }: ScreenProps) {
     vre();
   };
   const vRepeat = () => {
+    if (video) return listenLine();
     vstop();
     vre();
     void speech.say(L.en, { who: L.who, rate: 0.75 });
@@ -277,6 +418,7 @@ export default function ExtraPlay({ params, q }: ScreenProps) {
     vre();
   };
   const vDubMode = () => {
+    V.passed.clear();
     V.dub = !V.dub;
     V.dubState = '';
     V.fb = null;
@@ -285,8 +427,16 @@ export default function ExtraPlay({ params, q }: ScreenProps) {
   const vRewind = () => {
     vstop();
     ref.current = vfresh(id, V.dub);
+    if (video) yt.current?.seek(0);
     vre();
   };
+  const vFull = () => {
+    const el = sceneRef.current;
+    if (!el) return;
+    if (document.fullscreenElement === el) void document.exitFullscreen().catch(() => {});
+    else void el.requestFullscreen?.().catch(() => {});
+  };
+  const canFull = !!video && typeof document.documentElement.requestFullscreen === 'function';
   const vDub = async () => {
     const lineIdx = V.line;
     const target = (lines[lineIdx] as ExtraLine).en;
@@ -416,7 +566,8 @@ export default function ExtraPlay({ params, q }: ScreenProps) {
   // Phones: the translation sits on a strip under the picture (x-strip), so the subtitles cover less of it.
   const ptBelow = !desk && !V.end && !(mine && V.dubState !== 'done') && V.subs === 'both';
   let subtitle = null;
-  if (!V.end) {
+  // Over a video the subtitle shows while its line is heard (and on the learner's line it waits on).
+  if (!V.end && (!video || V.cc || mine)) {
     if (mine && V.dubState !== 'done') {
       subtitle = (
         <div class="sub">
@@ -439,8 +590,39 @@ export default function ExtraPlay({ params, q }: ScreenProps) {
   }
 
   const scene = (
-    <div class={`scene${ptBelow ? ' x-strip' : ''}`}>
-      <div class={`img${V.playing ? '' : ' paused'}`} style={{ backgroundImage: `url(${x.scene ?? ''})` }} />
+    <div class={`scene${video ? ' x-yt' : ''}${ptBelow ? ' x-strip' : ''}`} ref={sceneRef}>
+      {video ? (
+        <div class="x-ytv">
+          <YoutubeFrame
+            id={video}
+            title={x.title}
+            control={yt}
+            onTime={onTime}
+            onEnd={() => {
+              if (alive.current && ref.current === V && !V.end) finishScene();
+            }}
+            inline
+            bare
+          />
+        </div>
+      ) : (
+        <div class={`img${V.playing ? '' : ' paused'}`} style={{ backgroundImage: `url(${x.scene ?? ''})` }} />
+      )}
+      {canFull ? (
+        <button type="button" class="x-full" aria-label="Tela cheia" title="Tela cheia" onClick={act(vFull)}>
+          <svg
+            viewBox="0 0 24 24"
+            width="20"
+            height="20"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2.2"
+            aria-hidden="true"
+          >
+            <path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5" />
+          </svg>
+        </button>
+      ) : null}
       <span class="tag pill" style={{ background: 'rgba(10,30,63,.7)', color: '#fff' }}>
         {V.dub ? (
           <>
@@ -497,7 +679,12 @@ export default function ExtraPlay({ params, q }: ScreenProps) {
                 icon={V.dubState === 'rec' ? 'stop' : 'mic'}
                 kind="compact"
               />
-              <Btn label="Ouvir antes" onClick={() => say(L.en)} kind="ghost compact" icon="speaker" />
+              <Btn
+                label="Ouvir antes"
+                onClick={() => (video && timedLine(L) ? listenLine() : say(L.en))}
+                kind="ghost compact"
+                icon="speaker"
+              />
               <Btn label="Pular" onClick={vNext} kind="link" />
             </>
           )}
@@ -524,7 +711,7 @@ export default function ExtraPlay({ params, q }: ScreenProps) {
   ) : null;
 
   const script = (
-    <div class="lines">
+    <div class={`lines${video ? ' x-ytlines' : ''}`}>
       {lines.map((l, i) => {
         const dubLine = V.dub && l.who === x.dub;
         return (
@@ -559,8 +746,8 @@ export default function ExtraPlay({ params, q }: ScreenProps) {
         <button
           type="button"
           class="iconbtn"
-          aria-label="Repetir devagar"
-          title="Repetir em 0,75×"
+          aria-label={video ? 'Repetir a fala' : 'Repetir devagar'}
+          title={video ? 'Ouvir a fala de novo' : 'Repetir em 0,75×'}
           onClick={act(vRepeat)}
         >
           <Icon name="repeat" size={20} />
@@ -645,7 +832,7 @@ export default function ExtraPlay({ params, q }: ScreenProps) {
                 {endCard}
                 {vocabCard}
               </div>
-              <div class="stack" style={{ '--gap': '8px' }}>
+              <div class={`stack${video ? ' x-ytscript' : ''}`} style={{ '--gap': '8px' }}>
                 <div class="lbl">Roteiro da cena</div>
                 {script}
               </div>

@@ -508,6 +508,37 @@ describe('compileContent', () => {
     await expect(compileContent(bad, { publishedAt: NOW })).rejects.toThrow(ContentCompileError);
   });
 
+  it("an Extra's YouTube video ships with the lines' times only while they were made for it (0028)", async () => {
+    const lines = [
+      { who: 'Maggie', en: 'Hi', pt: 'Oi', t: 1, end: 2.5 },
+      { who: 'Lucas', en: 'Two lattes.', pt: 'Dois lattes.', t: 3, end: 4 },
+    ];
+    const extra = async (patch: Record<string, unknown>) => {
+      const r = rows();
+      Object.assign(r.extras[0] as object, { lines: JSON.stringify(lines) }, patch);
+      const c = await compileContent(r, { publishedAt: NOW });
+      return Extra.parse(JSON.parse(c.files['extra/woods-and-beans.json'] as string));
+    };
+    const shipped = await extra({ scene_youtube: 'dQw4w9WgXcQ', lines_video: 'dQw4w9WgXcQ' });
+    expect(shipped.sceneYoutube).toBe('dQw4w9WgXcQ');
+    expect(shipped.lines[1]).toEqual(lines[1]);
+    // Timed by hand (no video id): they go with the Extra's video.
+    expect((await extra({ scene_youtube: 'dQw4w9WgXcQ' })).lines[0]?.t).toBe(1);
+    // Made for another video, or no video at all: the script ships without times.
+    const other = await extra({ scene_youtube: 'dQw4w9WgXcQ', lines_video: '40dC6H7FpcQ' });
+    expect(other.lines[0]).toEqual({ who: 'Maggie', en: 'Hi', pt: 'Oi' });
+    const still = await extra({ lines_video: 'dQw4w9WgXcQ' });
+    expect(still.sceneYoutube).toBeUndefined();
+    expect(still.lines[1]).toEqual({ who: 'Lucas', en: 'Two lattes.', pt: 'Dois lattes.' });
+    // The catalog carries the video too, so the title page knows.
+    const r = rows();
+    (r.extras[0] as { scene_youtube?: string }).scene_youtube = 'dQw4w9WgXcQ';
+    const cat = Catalog.parse(
+      JSON.parse((await compileContent(r, { publishedAt: NOW })).files['catalog.json'] as string),
+    );
+    expect(cat.extras.find((e) => e.id === 'woods-and-beans')?.sceneYoutube).toBe('dQw4w9WgXcQ');
+  });
+
   it('captions ship in order, and only with the YouTube video they were made for (0026)', async () => {
     const lines = [
       { t: 4, end: 6, en: 'Nice to meet you.', pt: 'Prazer.' },

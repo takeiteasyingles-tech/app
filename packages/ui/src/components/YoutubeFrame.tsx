@@ -8,6 +8,10 @@
 // on a step they cannot finish.
 //
 // Keep the synchronized text and video together in fullscreen.
+//
+// The Extra player (PROD, migration 0028) drives the video itself: `control` gets play / pause / seek,
+// `onTime` hears the time while it plays, `inline` starts it without going fullscreen and `bare` hides
+// YouTube's control bar (the screen draws its own subtitles and buttons over the picture).
 import { type CaptionLine, type CaptionStyle, captionAt, defaultCaptionStyle } from '@tie/shared/domain/captions';
 import { YOUTUBE_EMBED_ORIGIN, youtubeEmbedUrl, youtubeThumbnailUrl } from '@tie/shared/domain/youtube';
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
@@ -33,6 +37,14 @@ interface PlayerInfo {
 interface PlayerMsg {
   event?: string;
   info?: unknown;
+}
+
+/** What a screen can do with the video (YoutubeFrame's `control`). */
+export interface YoutubeControl {
+  play(): void;
+  pause(): void;
+  /** Jumps to `seconds`; `play` also starts the video there (hiding the poster). */
+  seek(seconds: number, play?: boolean): void;
 }
 
 function lineStyle(s: CaptionStyle['en']) {
@@ -86,6 +98,10 @@ export function YoutubeFrame({
   captionStyle,
   previewLine,
   class: cls,
+  control,
+  onTime,
+  inline = false,
+  bare = false,
 }: {
   id: string;
   title: string;
@@ -96,17 +112,35 @@ export function YoutubeFrame({
   previewLine?: CaptionLine;
   captions?: readonly CaptionLine[];
   class?: string;
+  /** Filled with the video's controls while the frame is mounted. */
+  control?: { current: YoutubeControl | null };
+  /** The video's time (seconds) and whether it plays, as the player reports it and every TICK_MS. */
+  onTime?: (seconds: number, playing: boolean) => void;
+  /** Start in place: no fullscreen when the learner starts the video. */
+  inline?: boolean;
+  /** Hide YouTube's control bar and fullscreen button. */
+  bare?: boolean;
 }) {
   const frame = useRef<HTMLIFrameElement>(null);
   const box = useRef<HTMLDivElement>(null);
   const captioned = !!captions?.length;
+  const timeCb = useRef(onTime);
+  timeCb.current = onTime;
+  /** The time is followed for the captions or for the screen. */
+  const tracked = captioned || !!onTime;
   /** iPhone's Safari only lets a video go fullscreen: there YouTube's own button stays. */
   const canFull =
     captioned && typeof document !== 'undefined' && typeof document.documentElement.requestFullscreen === 'function';
   /** Last time the player reported, and when: the time in between is counted here. */
   const clock = useRef({ at: 0, time: 0, rate: 1, playing: false });
-  const [time, setTime] = useState(0);
+  const [time, setTimeState] = useState(0);
+  const setTime = (t: number) => {
+    setTimeState(t);
+    timeCb.current?.(t, clock.current.playing);
+  };
   const [full, setFull] = useState(false);
+  const bareRef = useRef(bare);
+  bareRef.current = bare;
   const end = useRef(onEnd);
   end.current = onEnd;
   const [started, setStarted] = useState(false);
@@ -115,28 +149,54 @@ export function YoutubeFrame({
   lockedRef.current = locked;
   const ready = useRef(false);
   const pendingStart = useRef(false);
+  /** A seek asked before the player could take it: sent once it answers. */
+  const pendingSeek = useRef<number | null>(null);
+  const seekAt = useRef(0);
   const fallback = useRef<(() => void) | null>(null);
   const origin = typeof location === 'undefined' ? undefined : location.origin;
 
+  const command = (func: string, args: unknown[] = []) =>
+    frame.current?.contentWindow?.postMessage(
+      JSON.stringify({ event: 'command', func, args, id: 'tie', channel: 'widget' }),
+      YOUTUBE_EMBED_ORIGIN,
+    );
   const play = () => {
     const el = frame.current;
     if (!el || locked) return;
     startedRef.current = true;
     const target = captioned ? box.current : el;
-    if (typeof target?.requestFullscreen === 'function') void target.requestFullscreen().catch(() => {});
-    if (ready.current) {
-      el.contentWindow?.postMessage(
-        JSON.stringify({ event: 'command', func: 'playVideo', args: [], id: 'tie', channel: 'widget' }),
-        YOUTUBE_EMBED_ORIGIN,
-      );
-    } else pendingStart.current = true;
+    if (!inline && typeof target?.requestFullscreen === 'function') void target.requestFullscreen().catch(() => {});
+    if (ready.current) command('playVideo');
+    else pendingStart.current = true;
     fallback.current?.();
     setStarted(true);
   };
+  if (control) {
+    control.current = {
+      play,
+      pause: () => command('pauseVideo'),
+      seek: (seconds, andPlay = false) => {
+        const c = clock.current;
+        c.time = Math.max(0, seconds);
+        c.at = performance.now();
+        setTime(c.time);
+        pendingSeek.current = c.time;
+        seekAt.current = c.at;
+        if (ready.current) command('seekTo', [c.time, true]);
+        if (andPlay) play();
+      },
+    };
+  }
+  useEffect(
+    () => () => {
+      if (control) control.current = null;
+    },
+    [control],
+  );
 
   useEffect(() => {
     const el = frame.current;
-    if (!el || (!end.current && !captioned)) return;
+    if (!el || (!end.current && !tracked)) return;
     clock.current = { at: 0, time: 0, rate: 1, playing: false };
     setTime(0);
     setStarted(false);
@@ -193,13 +253,28 @@ export function YoutubeFrame({
         clearTimeout(silent);
         // Subscribe once more now that the player is surely ready.
         post({ event: 'command', func: 'addEventListener', args: ['onStateChange'] });
+        if (pendingSeek.current !== null) post({ event: 'command', func: 'seekTo', args: [pendingSeek.current, true] });
       }
       if (m.event === 'onStateChange') {
+        // Bare: the screen draws its own subtitles, so YouTube's captions (on by the viewer's
+        // preference or the video's) are switched off whenever the video starts.
+        if (bareRef.current && m.info === PLAYING) {
+          post({ event: 'command', func: 'unloadModule', args: ['captions'] });
+          post({ event: 'command', func: 'unloadModule', args: ['cc'] });
+        }
         sync({ playerState: m.info });
         if (m.info === ENDED) finish();
       }
       if (m.event === 'infoDelivery' && m.info && typeof m.info === 'object') {
-        const info = m.info as PlayerInfo;
+        let info = m.info as PlayerInfo;
+        // The player took the seek once it reports a time near it; until then (3 s at most) a report
+        // of the old time would pull the clock back.
+        const target = pendingSeek.current;
+        if (target !== null && typeof info.currentTime === 'number') {
+          if (Math.abs(info.currentTime - target) < 1.5 || performance.now() - seekAt.current > 3000)
+            pendingSeek.current = null;
+          else info = { ...info, currentTime: undefined };
+        }
         sync(info);
         if (info.playerState === ENDED) finish();
       }
@@ -221,10 +296,10 @@ export function YoutubeFrame({
       clearTimeout(silent);
       fallback.current = null;
     };
-  }, [id, captioned]);
+  }, [id, tracked]);
 
   useEffect(() => {
-    if (!captioned) return;
+    if (!tracked) return;
     const tick = setInterval(() => {
       const c = clock.current;
       if (c.playing) setTime(c.time + ((performance.now() - c.at) / 1000) * c.rate);
@@ -235,14 +310,14 @@ export function YoutubeFrame({
       clearInterval(tick);
       document.removeEventListener('fullscreenchange', onFull);
     };
-  }, [captioned]);
+  }, [tracked]);
 
   const player = (
     <>
       <iframe
         ref={frame}
         class={cls}
-        src={youtubeEmbedUrl(id, origin, { fullscreen: !canFull })}
+        src={youtubeEmbedUrl(id, origin, { fullscreen: !canFull && !bare, controls: !bare })}
         title={title}
         allow="autoplay; encrypted-media; fullscreen; picture-in-picture"
         allowFullScreen
@@ -252,10 +327,7 @@ export function YoutubeFrame({
           ready.current = true;
           if (!pendingStart.current) return;
           pendingStart.current = false;
-          frame.current?.contentWindow?.postMessage(
-            JSON.stringify({ event: 'command', func: 'playVideo', args: [], id: 'tie', channel: 'widget' }),
-            YOUTUBE_EMBED_ORIGIN,
-          );
+          command('playVideo');
         }}
         style={{ pointerEvents: locked ? 'none' : undefined }}
       />

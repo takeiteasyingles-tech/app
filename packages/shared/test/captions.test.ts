@@ -4,6 +4,7 @@ import {
   captionAt,
   captionSeconds,
   captionsMatch,
+  castNameOf,
   cleanCaptions,
   defaultCaptionStyle,
   shiftCaptions,
@@ -121,4 +122,31 @@ it('captionsMatch ties captions to their video', () => {
   expect(captionsMatch(null, 'a')).toBe(true);
   expect(captionsMatch('a', 'b')).toBe(false);
   expect(captionsMatch('a', null)).toBe(false);
+});
+
+describe('Extra lines with who speaks (0028)', () => {
+  it('keeps the speaker through cleaning', () => {
+    expect(
+      cleanCaptions([
+        { start: '00:03', end: '00:04', en: 'Got it.', pt: 'Entendi.', who: ' Lucas ' },
+        { start: '00:01', end: '00:02', en: 'Lucas!', pt: 'Lucas!', who: 'Maggie' },
+        { start: '00:05', end: '00:06', en: 'Hmm.', pt: 'Hum.' },
+      ]),
+    ).toEqual([
+      { t: 1, end: 2, en: 'Lucas!', pt: 'Lucas!', who: 'Maggie' },
+      { t: 3, end: 4, en: 'Got it.', pt: 'Entendi.', who: 'Lucas' },
+      { t: 5, end: 6, en: 'Hmm.', pt: 'Hum.' },
+    ]);
+  });
+
+  it('spells the speaker as the cast does', () => {
+    const cast = ['Maggie', 'Dona Barbara', 'Lucas'];
+    expect(castNameOf('Maggie', cast)).toBe('Maggie');
+    expect(castNameOf('MAGGIE', cast)).toBe('Maggie');
+    expect(castNameOf('Bárbara', cast)).toBe('Dona Barbara');
+    expect(castNameOf('Lucas Woods', cast)).toBe('Lucas');
+    expect(castNameOf('Waiter', cast)).toBe('Waiter');
+    expect(castNameOf('', cast)).toBe('');
+    expect(castNameOf(undefined, cast)).toBe('');
+  });
 });

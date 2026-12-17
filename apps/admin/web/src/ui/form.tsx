@@ -58,7 +58,10 @@ export type Spec =
       summary?: (v: Obj, i: number) => string;
       /** One compact line per item instead of a collapsible card. */
       inline?: boolean;
-      /** Inline rows of four cells in two lines: two short ones on the left, two long texts beside them. */
+      /**
+       * Inline rows of four cells in two lines: two short ones on the left, two long texts beside them.
+       * A fifth cell takes a third line beside the short ones' column (Extras: Quem / Inglês / Tradução).
+       */
       paired?: boolean;
       max?: number;
       make?: () => Obj;
@@ -743,13 +746,12 @@ function ListView({ spec, value, path }: { spec: Extract<Spec, { t: 'list' }>; v
           style={{ '--cols': String(spec.of.length) }}
         >
           <span>#</span>
-          {spec.of.map((s, k) =>
-            !spec.paired ? (
-              <span key={s.k}>{s.label}</span>
-            ) : k % 2 === 0 ? (
-              <span key={s.k}>{`${s.label} / ${spec.of[k + 1]?.label ?? ''}`}</span>
-            ) : null,
-          )}
+          {spec.paired
+            ? // Two short cells on the left, the texts beside them (a fifth cell stacks under the texts).
+              [spec.of.slice(0, 2), spec.of.slice(2)].map((g) => (
+                <span key={g[0]?.k ?? ''}>{g.map((s) => s.label).join(' / ')}</span>
+              ))
+            : spec.of.map((s) => <span key={s.k}>{s.label}</span>)}
           <span />
         </div>
       ) : null}

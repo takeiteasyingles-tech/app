@@ -46,6 +46,8 @@ export interface DocEditorProps<D extends Record<string, unknown>> {
   tabOf?: (path: string) => string;
   remove?: { id: string; body: string; run: () => Promise<unknown>; after: string };
   preview?: (d: D, tab: string) => ComponentChildren;
+  /** A tool above the form in the card (Extras → Roteiro: generate the lines from the video). */
+  top?: (d: D, set: (fn: (d: D) => D) => void, tab: string) => ComponentChildren;
   /** Extra panels after the form (persona, usage notes…). */
   after?: (d: D) => ComponentChildren;
   header?: (d: D) => ComponentChildren;
@@ -197,6 +199,7 @@ export function DocEditor<D extends Record<string, unknown>>(p: DocEditorProps<D
           <div class={`ad-split${hasPreview ? ' with-preview' : ''}`}>
             {showEditor ? (
               <section class="card ad-card">
+                {p.top?.(draft, (fn) => setDraft((x) => (x ? fn(x) : x)), tab)}
                 <Form
                   specs={p.specs[tab] ?? p.specs[''] ?? []}
                   value={draft}

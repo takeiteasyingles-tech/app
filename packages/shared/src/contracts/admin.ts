@@ -421,6 +421,10 @@ export const ExtraRow = z.object({
   vocab: z.array(Bilingual),
   sort: z.int(),
   status: z.enum(['draft', 'published']),
+  /** PROD (0028): the scene as a YouTube video id; the still sceneMedia stays as its picture. */
+  sceneYoutube: YoutubeVideo.nullable().default(null),
+  /** The YouTube id the lines' times were made for; they ship only while it is the Extra's. null = by hand. */
+  linesVideo: z.string().regex(YOUTUBE_ID_RE).nullable().default(null),
 });
 export type ExtraRow = z.infer<typeof ExtraRow>;
 

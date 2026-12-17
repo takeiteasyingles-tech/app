@@ -1,16 +1,7 @@
 {
   "label": "Extras",
-  "api": [
-    "content"
-  ],
-  "contracts": [
-    "admin",
-    "extras"
-  ],
-  "tests": [
-    "content"
-  ],
-  "shared": [
-    "content"
-  ]
+  "api": ["content", "sceneCaptions"],
+  "contracts": ["admin", "extras", "sceneCaptions"],
+  "tests": ["content", "sceneCaptions"],
+  "shared": ["content"]
 }
