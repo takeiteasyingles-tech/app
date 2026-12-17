@@ -196,7 +196,8 @@ function Look({ Ep, s, P, a, tap, homeBg }: StepCtx, onVideoEnd: () => void): St
           {ctx ? '2º Assista o vídeo e prepare o coração.' : 'Assista o vídeo e prepare o coração.'}
         </div>
         {Ep.sceneYoutube ? (
-          // The custom poster hides YouTube metadata until playback starts; the video starts fullscreen.
+          // Only the picture (no YouTube title, bar or suggestions) with our own controls; it starts fullscreen,
+          // turned to landscape on a phone (an iPhone gets the picture pinned over the page, sideways).
           <div class="pl-video pl-yt">
             <YoutubeFrame
               id={Ep.sceneYoutube}
@@ -205,6 +206,7 @@ function Look({ Ep, s, P, a, tap, homeBg }: StepCtx, onVideoEnd: () => void): St
               locked={shut}
               captions={Ep.sceneCaptions}
               captionStyle={Ep.sceneCaptionStyle}
+              bare
             />
             {shut ? lock : null}
           </div>

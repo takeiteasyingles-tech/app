@@ -1446,13 +1446,6 @@
 .x-play .scene.x-strip .x-ytv {
   bottom: 54px;
 }
-.x-play .x-ytv iframe {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  border: 0;
-}
 .x-play .scene.x-yt .sub {
   pointer-events: none;
 }
@@ -1460,8 +1453,10 @@
 .x-play .scene.x-yt .sub .mute {
   pointer-events: auto;
 }
-.x-play .scene.x-yt .x-aib {
-  right: 54px;
+/* Only the picture and the subtitle over the video: the episode tag and the AI badge stay off it. */
+.x-play .scene.x-yt > .tag,
+.x-play .scene.x-yt > .x-aib {
+  display: none;
 }
 .x-play .x-full {
   position: absolute;
@@ -1483,30 +1478,31 @@
   outline-offset: -4px;
 }
 /* Fullscreen: the video centred at 16:9 on black, the subtitles larger. */
-.x-play .scene.x-yt:fullscreen {
+.x-play .scene.x-yt:is(:fullscreen, .tie-ffull) {
   aspect-ratio: auto;
   padding-top: 0;
   border-radius: 0;
   background: #000;
+  container-type: size;
 }
-.x-play .scene.x-yt:fullscreen .x-ytv {
+.x-play .scene.x-yt:is(:fullscreen, .tie-ffull) .x-ytv {
   inset: 0;
   margin: auto;
-  width: min(100vw, 177.78dvh);
+  width: min(100cqw, 177.78cqh);
   height: auto;
   aspect-ratio: 16 / 9;
 }
-.x-play .scene.x-yt:fullscreen::after {
+.x-play .scene.x-yt:is(:fullscreen, .tie-ffull)::after {
   display: none;
 }
-.x-play .scene.x-yt:fullscreen .sub {
-  bottom: 6vh;
+.x-play .scene.x-yt:is(:fullscreen, .tie-ffull) .sub {
+  bottom: 6cqh;
 }
-.x-play .scene.x-yt:fullscreen .sub .en {
-  font-size: clamp(1.1rem, 2.6vw, 2rem);
+.x-play .scene.x-yt:is(:fullscreen, .tie-ffull) .sub .en {
+  font-size: clamp(1.1rem, 2.6cqw, 2rem);
 }
-.x-play .scene.x-yt:fullscreen .sub .ptl {
-  font-size: clamp(0.95rem, 2vw, 1.5rem);
+.x-play .scene.x-yt:is(:fullscreen, .tie-ffull) .sub .ptl {
+  font-size: clamp(0.95rem, 2cqw, 1.5rem);
 }
 /* While the script follows the video, the video stays in view: on desktop the script scrolls inside
    its own column (the page does not move), on phones the picture sticks on top of the page. */

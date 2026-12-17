@@ -42,9 +42,128 @@
 }
 .yt-cc.full {
   background: black;
+  container-type: size;
 }
 .yt-cc.full .yt-cc-v {
-  width: min(100vw, 177.77778dvh);
+  width: min(100cqw, 177.77778cqh);
+}
+/* A bare YouTube picture (YoutubeFrame `bare`): the iframe is three times the picture's height and
+   centred, so YouTube letterboxes the video into the visible middle third and its title bar, "more
+   videos" strip and logo, drawn at the iframe's edges, are clipped away. The shield over it takes the
+   taps, so YouTube never shows its interface on hover or touch. */
+.yt-crop {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  border-radius: inherit;
+}
+.yt-crop > iframe.yt-f {
+  position: absolute;
+  left: 0;
+  top: -100%;
+  width: 100%;
+  height: 300%;
+  border: 0;
+  display: block;
+}
+.yt-shield {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+.yt-cc-v .pl-yt-play.yt-paused {
+  z-index: 3;
+  pointer-events: none;
+}
+/* The frame's own controls (Take a Look): shown while paused and for a moment after a tap. */
+.yt-bar {
+  position: absolute;
+  inset: auto 0 0;
+  z-index: 4;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 18px 8px 6px;
+  background: linear-gradient(transparent, rgba(0, 0, 0, 0.6));
+  color: #fff;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.2s;
+}
+.yt-bar.on {
+  opacity: 1;
+  pointer-events: auto;
+}
+.yt-b {
+  flex: none;
+  width: 40px;
+  height: 40px;
+  display: grid;
+  place-items: center;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  filter: drop-shadow(0 1px 2px black);
+  cursor: pointer;
+}
+.yt-b:focus-visible {
+  outline: 3px solid #ffd98a;
+  outline-offset: -4px;
+}
+.yt-seek {
+  flex: 1;
+  min-width: 0;
+  accent-color: #f03;
+  cursor: pointer;
+}
+.yt-time {
+  flex: none;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  text-shadow: 0 1px 2px black;
+}
+/* fullscreen.ts: where real fullscreen is not allowed (iPhone), the element is pinned over the page;
+   on an upright phone the picture is turned sideways, so the learner turns the phone to watch. */
+.tie-ffull {
+  position: fixed !important;
+  inset: 0 !important;
+  z-index: 2147483000 !important;
+  width: auto !important;
+  height: auto !important;
+  max-width: none !important;
+  max-height: none !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  aspect-ratio: auto !important;
+  border-radius: 0 !important;
+  background: #000 !important;
+}
+@media (orientation: portrait) and (max-width: 700px) {
+  .tie-ffull {
+    inset: auto !important;
+    top: 50% !important;
+    left: 50% !important;
+    width: 100dvh !important;
+    height: 100vw !important;
+    transform: translate(-50%, -50%) rotate(90deg);
+  }
+}
+html.tie-ffull-on,
+html.tie-ffull-on body {
+  overflow: hidden;
+}
+/* A transform, filter or containment on an ancestor would hold the pinned element inside that ancestor
+   (the screens' entrance animation leaves a transform on .view and .stack): lifted while pinned. */
+html.tie-ffull-on :has(.tie-ffull) {
+  transform: none !important;
+  filter: none !important;
+  animation: none !important;
+  contain: none !important;
+  container-type: normal !important;
+  will-change: auto !important;
+  z-index: auto !important;
 }
 .yt-cc-b {
   position: absolute;

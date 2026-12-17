@@ -7,7 +7,8 @@
 // old browser, YouTube changed the protocol), onEnd fires after SILENT_MS so a student is never stuck
 // on a step they cannot finish.
 //
-// Keep the synchronized text and video together in fullscreen.
+// Keep the synchronized text and video together in fullscreen (fullscreen.ts: real fullscreen where the
+// browser allows it, else the box pinned over the page, turned sideways on an upright phone).
 //
 // The Extra player (PROD, migration 0028) drives the video itself: `control` gets play / pause / seek,
 // `onTime` hears the time while it plays, `inline` starts it without going fullscreen and `bare` hides
@@ -16,6 +17,7 @@ import { type CaptionLine, type CaptionStyle, captionAt, defaultCaptionStyle } f
 import { YOUTUBE_EMBED_ORIGIN, youtubeEmbedUrl, youtubeThumbnailUrl } from '@tie/shared/domain/youtube';
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { Icon } from '../icons';
+import { FAKE_FULLSCREEN, useFullscreen } from './fullscreen';
 
 /** From the frame's load to giving up on hearing from the player. */
 const SILENT_MS = 15_000;
@@ -32,6 +34,7 @@ interface PlayerInfo {
   currentTime?: unknown;
   playerState?: unknown;
   playbackRate?: unknown;
+  duration?: unknown;
 }
 
 interface PlayerMsg {
@@ -89,6 +92,28 @@ export function CaptionOverlay({ line, style }: { line: Pick<CaptionLine, 'en' |
   );
 }
 
+/** "1:05" */
+const clockText = (s: number) => {
+  const t = Math.max(0, Math.floor(s));
+  return `${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}`;
+};
+
+function FullIcon({ full }: { full: boolean }) {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      width="20"
+      height="20"
+      fill="none"
+      stroke="currentColor"
+      stroke-width="2.2"
+      aria-hidden="true"
+    >
+      <path d={full ? 'M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5' : 'M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5'} />
+    </svg>
+  );
+}
+
 export function YoutubeFrame({
   id,
   title,
@@ -100,6 +125,7 @@ export function YoutubeFrame({
   class: cls,
   control,
   onTime,
+  onTap,
   inline = false,
   bare = false,
 }: {
@@ -112,33 +138,48 @@ export function YoutubeFrame({
   previewLine?: CaptionLine;
   captions?: readonly CaptionLine[];
   class?: string;
-  /** Filled with the video's controls while the frame is mounted. */
+  /** Filled with the video's controls while the frame is mounted: the screen drives the video. */
   control?: { current: YoutubeControl | null };
   /** The video's time (seconds) and whether it plays, as the player reports it and every TICK_MS. */
   onTime?: (seconds: number, playing: boolean) => void;
+  /** A tap on the picture or the poster, for a screen that drives the video (`control`). */
+  onTap?: (ev: MouseEvent) => void;
   /** Start in place: no fullscreen when the learner starts the video. */
   inline?: boolean;
-  /** Hide YouTube's control bar and fullscreen button. */
+  /**
+   * Only the picture: none of YouTube's own interface (title, channel, control bar, logo, "more videos").
+   * The iframe is taller than the picture, so the bars YouTube draws at its top and bottom edges fall
+   * outside the clipped frame, and a layer over it keeps taps away from YouTube. Without `control` the
+   * frame draws its own small controls (play/pause, position, fullscreen).
+   */
   bare?: boolean;
 }) {
   const frame = useRef<HTMLIFrameElement>(null);
   const box = useRef<HTMLDivElement>(null);
   const captioned = !!captions?.length;
+  /** The caption box wraps the player: captions, a bare picture, or both. */
+  const boxed = captioned || bare;
+  /** No screen drives the video: the frame's own controls do. */
+  const own = bare && !control;
   const timeCb = useRef(onTime);
   timeCb.current = onTime;
-  /** The time is followed for the captions or for the screen. */
-  const tracked = captioned || !!onTime;
-  /** iPhone's Safari only lets a video go fullscreen: there YouTube's own button stays. */
-  const canFull =
-    captioned && typeof document !== 'undefined' && typeof document.documentElement.requestFullscreen === 'function';
+  /** The time is followed for the captions, the frame's own controls or the screen. */
+  const tracked = captioned || own || !!onTime;
+  const fs = useFullscreen(box);
+  const fsRef = useRef(fs);
+  fsRef.current = fs;
   /** Last time the player reported, and when: the time in between is counted here. */
   const clock = useRef({ at: 0, time: 0, rate: 1, playing: false });
   const [time, setTimeState] = useState(0);
+  const [playing, setPlaying] = useState(false);
+  const [duration, setDuration] = useState(0);
+  /** The own controls show while paused and for a moment after a tap. */
+  const [awake, setAwake] = useState(false);
+  const awakeT = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const setTime = (t: number) => {
     setTimeState(t);
     timeCb.current?.(t, clock.current.playing);
   };
-  const [full, setFull] = useState(false);
   const bareRef = useRef(bare);
   bareRef.current = bare;
   const end = useRef(onEnd);
@@ -163,33 +204,47 @@ export function YoutubeFrame({
   const play = () => {
     const el = frame.current;
     if (!el || locked) return;
+    // Only the first start goes fullscreen: a resume after leaving it stays where the learner put it.
+    const first = !startedRef.current;
     startedRef.current = true;
-    const target = captioned ? box.current : el;
-    if (!inline && typeof target?.requestFullscreen === 'function') void target.requestFullscreen().catch(() => {});
+    if (!inline && first) {
+      if (boxed) fs.enter();
+      else if (typeof el.requestFullscreen === 'function') void el.requestFullscreen().catch(() => {});
+    }
     if (ready.current) command('playVideo');
     else pendingStart.current = true;
     fallback.current?.();
     setStarted(true);
   };
-  if (control) {
-    control.current = {
-      play,
-      pause: () => command('pauseVideo'),
-      seek: (seconds, andPlay = false) => {
-        const c = clock.current;
-        c.time = Math.max(0, seconds);
-        c.at = performance.now();
-        setTime(c.time);
-        pendingSeek.current = c.time;
-        seekAt.current = c.at;
-        if (ready.current) command('seekTo', [c.time, true]);
-        if (andPlay) play();
-      },
-    };
-  }
+  const pause = () => command('pauseVideo');
+  const seek = (seconds: number, andPlay = false) => {
+    const c = clock.current;
+    c.time = Math.max(0, seconds);
+    c.at = performance.now();
+    setTime(c.time);
+    pendingSeek.current = c.time;
+    seekAt.current = c.at;
+    if (ready.current) command('seekTo', [c.time, true]);
+    if (andPlay) play();
+  };
+  const wake = () => {
+    setAwake(true);
+    clearTimeout(awakeT.current);
+    awakeT.current = setTimeout(() => setAwake(false), 2500);
+  };
+  const tap = (ev: MouseEvent) => {
+    if (locked) return;
+    if (onTap) return onTap(ev);
+    if (!own) return;
+    wake();
+    if (clock.current.playing) pause();
+    else play();
+  };
+  if (control) control.current = { play, pause, seek };
   useEffect(
     () => () => {
       if (control) control.current = null;
+      clearTimeout(awakeT.current);
     },
     [control],
   );
@@ -199,6 +254,7 @@ export function YoutubeFrame({
     if (!el || (!end.current && !tracked)) return;
     clock.current = { at: 0, time: 0, rate: 1, playing: false };
     setTime(0);
+    setPlaying(false);
     setStarted(false);
     startedRef.current = false;
     ready.current = false;
@@ -210,8 +266,14 @@ export function YoutubeFrame({
     const finish = () => {
       if (ended || lockedRef.current || !startedRef.current) return;
       ended = true;
-      const fs = document.fullscreenElement;
-      if (fs && (fs === el || fs === box.current)) void document.exitFullscreen().catch(() => {});
+      if (box.current) fsRef.current.exit();
+      const fsEl = document.fullscreenElement;
+      if (fsEl && fsEl === el) void document.exitFullscreen().catch(() => {});
+      // Bare: the poster covers the end screen of suggested videos YouTube draws over the picture.
+      if (bareRef.current) {
+        startedRef.current = false;
+        setStarted(false);
+      }
       end.current?.();
     };
     const scheduleFallback = () => {
@@ -236,6 +298,8 @@ export function YoutubeFrame({
       if (typeof info.currentTime === 'number') c.time = info.currentTime;
       if (typeof info.playbackRate === 'number' && info.playbackRate > 0) c.rate = info.playbackRate;
       if (typeof info.playerState === 'number') c.playing = info.playerState === PLAYING;
+      if (typeof info.duration === 'number' && info.duration > 0) setDuration(info.duration);
+      setPlaying(c.playing);
       setTime(c.time);
     };
     const onMessage = (e: MessageEvent) => {
@@ -304,40 +368,40 @@ export function YoutubeFrame({
       const c = clock.current;
       if (c.playing) setTime(c.time + ((performance.now() - c.at) / 1000) * c.rate);
     }, TICK_MS);
-    const onFull = () => setFull(document.fullscreenElement === box.current);
-    document.addEventListener('fullscreenchange', onFull);
-    return () => {
-      clearInterval(tick);
-      document.removeEventListener('fullscreenchange', onFull);
-    };
+    return () => clearInterval(tick);
   }, [tracked]);
 
+  const iframe = (
+    <iframe
+      ref={frame}
+      class={bare ? `yt-f${cls ? ` ${cls}` : ''}` : cls}
+      src={youtubeEmbedUrl(id, origin, { fullscreen: !boxed && !bare, controls: !bare })}
+      title={title}
+      allow="autoplay; encrypted-media; fullscreen; picture-in-picture"
+      allowFullScreen={!bare}
+      referrerpolicy="strict-origin-when-cross-origin"
+      loading="lazy"
+      tabIndex={bare ? -1 : undefined}
+      onLoad={() => {
+        ready.current = true;
+        if (!pendingStart.current) return;
+        pendingStart.current = false;
+        command('playVideo');
+      }}
+      style={{ pointerEvents: locked || bare ? 'none' : undefined }}
+    />
+  );
   const player = (
     <>
-      <iframe
-        ref={frame}
-        class={cls}
-        src={youtubeEmbedUrl(id, origin, { fullscreen: !canFull && !bare, controls: !bare })}
-        title={title}
-        allow="autoplay; encrypted-media; fullscreen; picture-in-picture"
-        allowFullScreen
-        referrerpolicy="strict-origin-when-cross-origin"
-        loading="lazy"
-        onLoad={() => {
-          ready.current = true;
-          if (!pendingStart.current) return;
-          pendingStart.current = false;
-          command('playVideo');
-        }}
-        style={{ pointerEvents: locked ? 'none' : undefined }}
-      />
+      {bare ? <div class="yt-crop">{iframe}</div> : iframe}
+      {bare && started ? <div class="yt-shield" aria-hidden="true" onClick={tap} /> : null}
       {!started ? (
         <button
           class="pl-yt-poster"
           type="button"
-          aria-label="Assistir ao vídeo em tela cheia"
+          aria-label={inline ? 'Assistir ao vídeo' : 'Assistir ao vídeo em tela cheia'}
           disabled={locked}
-          onClick={play}
+          onClick={(ev) => (onTap ? onTap(ev) : play())}
         >
           <img src={youtubeThumbnailUrl(id)} alt="" loading="lazy" />
           <span class="pl-yt-play" aria-hidden="true">
@@ -348,35 +412,72 @@ export function YoutubeFrame({
     </>
   );
   const line = started && captions ? captionAt(captions, time) : previewLine;
-  if (!captions || !captioned) return player;
+  if (!boxed) return player;
   const style = captionStyle ?? defaultCaptionStyle;
+  const full = fs.full;
   return (
-    <div class={`yt-cc${full ? ' full' : ''}`} ref={box}>
+    <div class={`yt-cc${full ? ' full' : ''}${fs.pinned ? ` ${FAKE_FULLSCREEN}` : ''}`} ref={box}>
       <div class="yt-cc-v">
         {player}
-        {line ? <CaptionOverlay line={line} style={style} /> : null}
-        {canFull && started ? (
+        {captioned && line ? <CaptionOverlay line={line} style={style} /> : null}
+        {own && started && !playing ? (
+          <span class="pl-yt-play yt-paused" aria-hidden="true">
+            <Icon name="play" size={28} />
+          </span>
+        ) : null}
+        {own && started ? (
+          <div class={`yt-bar${!playing || awake ? ' on' : ''}`}>
+            <button
+              type="button"
+              class="yt-b"
+              aria-label={playing ? 'Pausar' : 'Continuar'}
+              onClick={() => {
+                wake();
+                if (playing) pause();
+                else play();
+              }}
+            >
+              <Icon name={playing ? 'pause' : 'play'} size={20} />
+            </button>
+            <input
+              type="range"
+              class="yt-seek"
+              aria-label="Posição do vídeo"
+              min={0}
+              max={duration || 1}
+              step={0.1}
+              value={Math.min(time, duration || 1)}
+              onInput={(e) => {
+                wake();
+                seek(Number((e.currentTarget as HTMLInputElement).value));
+              }}
+            />
+            <span class="yt-time">
+              {clockText(time)}
+              {duration ? ` / ${clockText(duration)}` : ''}
+            </span>
+            <button
+              type="button"
+              class="yt-b"
+              aria-label={full ? 'Sair da tela cheia' : 'Tela cheia'}
+              onClick={() => {
+                wake();
+                fs.toggle();
+              }}
+            >
+              <FullIcon full={full} />
+            </button>
+          </div>
+        ) : null}
+        {!bare && captioned && started ? (
           <button
             type="button"
             class="yt-cc-f"
             aria-label={full ? 'Sair da tela cheia' : 'Tela cheia'}
             title={full ? 'Sair da tela cheia' : 'Tela cheia'}
-            onClick={() => {
-              if (full) void document.exitFullscreen().catch(() => {});
-              else void box.current?.requestFullscreen().catch(() => {});
-            }}
+            onClick={fs.toggle}
           >
-            <svg
-              viewBox="0 0 24 24"
-              width="20"
-              height="20"
-              fill="none"
-              stroke="currentColor"
-              stroke-width="2.2"
-              aria-hidden="true"
-            >
-              <path d={full ? 'M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5' : 'M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5'} />
-            </svg>
+            <FullIcon full={full} />
           </button>
         ) : null}
       </div>

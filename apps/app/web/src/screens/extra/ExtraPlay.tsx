@@ -15,7 +15,7 @@ import { assistantThe, getAssistant } from '@tie/shared/domain/assist';
 import { defaults } from '@tie/shared/domain/personalize';
 import { ApiError } from '@tie/shared/errors';
 import { activator, Btn, Icon, Topbar } from '@tie/ui';
-import { type YoutubeControl, YoutubeFrame } from '@tie/ui/components';
+import { FAKE_FULLSCREEN, type YoutubeControl, YoutubeFrame, useFullscreen } from '@tie/ui/components';
 import { Fragment } from 'preact';
 import { useEffect, useRef } from 'preact/hooks';
 import { pronounce } from '../../core/aiClient';
@@ -140,6 +140,8 @@ export default function ExtraPlay({ params, q }: ScreenProps) {
   const alive = useRef(true);
   const yt = useRef<YoutubeControl | null>(null);
   const sceneRef = useRef<HTMLDivElement>(null);
+  /** The video scene in fullscreen (on an iPhone pinned over the page, sideways while upright). */
+  const screenFull = useFullscreen(sceneRef);
 
   // The word sheet looks the word up in every extra's vocab.
   useEffect(() => {
@@ -303,6 +305,7 @@ export default function ExtraPlay({ params, q }: ScreenProps) {
   const finishScene = () => {
     V.playing = false;
     V.end = true;
+    screenFull.exit();
     if (!V.awarded) {
       V.awarded = true;
       void markExtraSeen(x.id);
@@ -331,6 +334,8 @@ export default function ExtraPlay({ params, q }: ScreenProps) {
         vstop();
         return vre();
       }
+      // On a phone, watching (not dubbing) goes fullscreen and sideways; the dub needs the buttons below.
+      if (!desk && !V.dub) screenFull.enter();
       if (V.end) {
         ref.current = vfresh(id, V.dub);
         yt.current?.seek(0, true);
@@ -430,13 +435,7 @@ export default function ExtraPlay({ params, q }: ScreenProps) {
     if (video) yt.current?.seek(0);
     vre();
   };
-  const vFull = () => {
-    const el = sceneRef.current;
-    if (!el) return;
-    if (document.fullscreenElement === el) void document.exitFullscreen().catch(() => {});
-    else void el.requestFullscreen?.().catch(() => {});
-  };
-  const canFull = !!video && typeof document.documentElement.requestFullscreen === 'function';
+  const vFull = () => screenFull.toggle();
   const vDub = async () => {
     const lineIdx = V.line;
     const target = (lines[lineIdx] as ExtraLine).en;
@@ -590,7 +589,10 @@ export default function ExtraPlay({ params, q }: ScreenProps) {
   }
 
   const scene = (
-    <div class={`scene${video ? ' x-yt' : ''}${ptBelow ? ' x-strip' : ''}`} ref={sceneRef}>
+    <div
+      class={`scene${video ? ' x-yt' : ''}${ptBelow ? ' x-strip' : ''}${screenFull.pinned ? ` ${FAKE_FULLSCREEN}` : ''}`}
+      ref={sceneRef}
+    >
       {video ? (
         <div class="x-ytv">
           <YoutubeFrame
@@ -601,6 +603,7 @@ export default function ExtraPlay({ params, q }: ScreenProps) {
             onEnd={() => {
               if (alive.current && ref.current === V && !V.end) finishScene();
             }}
+            onTap={act(vPlay)}
             inline
             bare
           />
@@ -608,8 +611,14 @@ export default function ExtraPlay({ params, q }: ScreenProps) {
       ) : (
         <div class={`img${V.playing ? '' : ' paused'}`} style={{ backgroundImage: `url(${x.scene ?? ''})` }} />
       )}
-      {canFull ? (
-        <button type="button" class="x-full" aria-label="Tela cheia" title="Tela cheia" onClick={act(vFull)}>
+      {video ? (
+        <button
+          type="button"
+          class="x-full"
+          aria-label={screenFull.full ? 'Sair da tela cheia' : 'Tela cheia'}
+          title={screenFull.full ? 'Sair da tela cheia' : 'Tela cheia'}
+          onClick={act(vFull)}
+        >
           <svg
             viewBox="0 0 24 24"
             width="20"
@@ -619,7 +628,9 @@ export default function ExtraPlay({ params, q }: ScreenProps) {
             stroke-width="2.2"
             aria-hidden="true"
           >
-            <path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5" />
+            <path
+              d={screenFull.full ? 'M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5' : 'M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5'}
+            />
           </svg>
         </button>
       ) : null}
