@@ -64,7 +64,7 @@ for (const capa of document.querySelectorAll<HTMLAnchorElement>('a[data-youtube]
     if (e.ctrlKey || e.metaKey || e.shiftKey) return;
     e.preventDefault();
     const frame = document.createElement('iframe');
-    frame.title = 'Episódio 1: Meet the Woods';
+    frame.title = 'Episódio 4: A Walk on Main Street';
     frame.allow = 'autoplay; encrypted-media; fullscreen; picture-in-picture';
     frame.allowFullscreen = true;
     frame.referrerPolicy = 'strict-origin-when-cross-origin';

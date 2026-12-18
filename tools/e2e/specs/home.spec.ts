@@ -170,12 +170,12 @@ test('the series video loads nothing from YouTube until its cover is clicked', a
   await page.goto('/');
   const cover = page.locator('#serie a[data-youtube]');
   await cover.scrollIntoViewIfNeeded();
-  await expect(cover).toHaveAttribute('href', 'https://www.youtube.com/watch?v=DnIWaF6eD3U');
+  await expect(cover).toHaveAttribute('href', 'https://www.youtube.com/watch?v=1QmEqdJw9DI');
   expect(asked).toEqual([]);
   await cover.click();
   await expect(page.locator('#serie iframe')).toHaveAttribute(
     'src',
-    /^https:\/\/www\.youtube-nocookie\.com\/embed\/DnIWaF6eD3U\?.*autoplay=1$/,
+    /^https:\/\/www\.youtube-nocookie\.com\/embed\/1QmEqdJw9DI\?.*autoplay=1$/,
   );
   await expect(cover).toHaveCount(0);
   await expect.poll(() => asked.length).toBeGreaterThan(0);

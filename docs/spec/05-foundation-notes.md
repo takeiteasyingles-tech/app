@@ -68,7 +68,7 @@ prototype was built (migrations 0022–0024, `foundersApi`).
 Copy and layout changes from the owner's review spreadsheet ("LP - revisão Ivan"). The landing names the
 eight seasons Seeds of a Dream, Behind the Counter, Under Pressure, Helping Hand, The Deal, Life Is Good,
 Going Big and Full Circle; the app still lists the `seasons` rows of the CMS. The Mic mockup is a real app
-screen with the orb (`MicAvatar` `elevenlabs`). "Assista" plays Episode 1 from YouTube: a local cover that
+screen with the orb (`MicAvatar` `elevenlabs`). "Assista" plays Episode 4 from YouTube: a local cover that
 a click replaces with the youtube-nocookie iframe. The Termos de Uso and the Política de Privacidade
 (`screens/entrada/legal.tsx`) are numbered sections with the reviewed text; `terms.version` was not
 changed.
