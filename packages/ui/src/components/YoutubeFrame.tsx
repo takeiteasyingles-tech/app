@@ -16,8 +16,9 @@
 import { type CaptionLine, type CaptionStyle, captionAt, defaultCaptionStyle } from '@tie/shared/domain/captions';
 import { YOUTUBE_EMBED_ORIGIN, youtubeEmbedUrl, youtubeThumbnailUrl } from '@tie/shared/domain/youtube';
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
+import { isPhone } from '../device';
 import { Icon } from '../icons';
-import { FAKE_FULLSCREEN, isPhone, useFullscreen } from './fullscreen';
+import { FAKE_FULLSCREEN, useFullscreen } from './fullscreen';
 
 /** From the frame's load to giving up on hearing from the player. */
 const SILENT_MS = 15_000;

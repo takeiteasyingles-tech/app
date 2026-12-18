@@ -5,6 +5,7 @@
 // pinned over the whole page instead (class FAKE), and while the phone is upright the picture is
 // turned sideways (tie-ext.css). Either way one tap gives the scene lying down, as in YouTube's app.
 import { useEffect, useRef, useState } from 'preact/hooks';
+import { isPhone } from '../device';
 
 /** The element pinned over the page in place of real fullscreen. */
 export const FAKE_FULLSCREEN = 'tie-ffull';
@@ -42,6 +43,33 @@ export interface Fullscreen {
   toggle(): void;
 }
 
+/**
+ * Puts the pinned element in the browser's top layer, over everything. iPhone keeps a fixed element
+ * inside the touch-scrolling box it is in (`.scroll`), under the lesson's header and footer; nothing
+ * holds the top layer, and the iframe in it does not reload. Without popovers (iOS < 17) the CSS lifts
+ * that box instead (tie-ext.css).
+ */
+function raise(el: HTMLElement): void {
+  if (typeof el.showPopover !== 'function') return;
+  try {
+    el.setAttribute('popover', 'manual');
+    if (!el.matches(':popover-open')) el.showPopover();
+  } catch {
+    // A popover that is not open is not displayed: without the attribute it is a plain fixed element.
+    el.removeAttribute('popover');
+  }
+}
+
+function lower(el: HTMLElement): void {
+  if (!el.hasAttribute('popover')) return;
+  try {
+    el.hidePopover();
+  } catch {
+    // Already closed (the element left the page).
+  }
+  el.removeAttribute('popover');
+}
+
 /** Fullscreen for the element in `ref`. Leaves it when the component goes away. */
 export function useFullscreen(ref: { current: HTMLElement | null }): Fullscreen {
   const [full, setFull] = useState(false);
@@ -49,12 +77,14 @@ export function useFullscreen(ref: { current: HTMLElement | null }): Fullscreen 
   const api = useRef<Fullscreen | null>(null);
 
   const unpin = (el: HTMLElement | null) => {
+    if (el) lower(el);
     el?.classList.remove(FAKE_FULLSCREEN);
     if (!document.querySelector(`.${FAKE_FULLSCREEN}`)) document.documentElement.classList.remove(FAKE_ON);
   };
   const pin = (el: HTMLElement) => {
     el.classList.add(FAKE_FULLSCREEN);
     document.documentElement.classList.add(FAKE_ON);
+    raise(el);
     setPinned(true);
     setFull(true);
   };
@@ -66,7 +96,13 @@ export function useFullscreen(ref: { current: HTMLElement | null }): Fullscreen 
     const layDown = () => {
       if (document.fullscreenElement !== el || !upright()) return;
       pin(el);
-      void document.exitFullscreen().catch(() => {});
+      // An element in fullscreen cannot go to the top layer as a popover: raised once it is out.
+      void document
+        .exitFullscreen()
+        .catch(() => {})
+        .then(() => {
+          if (el.classList.contains(FAKE_FULLSCREEN)) raise(el);
+        });
     };
     el.requestFullscreen({ navigationUI: 'hide' })
       .then(() => {
@@ -115,15 +151,6 @@ export function useFullscreen(ref: { current: HTMLElement | null }): Fullscreen 
   }, []);
 
   return api.current;
-}
-
-function touchScreen(): boolean {
-  return navigator.maxTouchPoints > 0 || matchMedia('(pointer: coarse)').matches;
-}
-
-/** A phone, held either way: its short side is narrow and it is used by touch. */
-export function isPhone(): boolean {
-  return typeof window !== 'undefined' && Math.min(innerWidth, innerHeight) <= 600 && touchScreen();
 }
 
 /** A phone whose page is upright. */

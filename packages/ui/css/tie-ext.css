@@ -162,6 +162,10 @@
 }
 /* fullscreen.ts: where real fullscreen is not allowed (iPhone), the element is pinned over the page;
    on an upright phone the picture is turned sideways, so the learner turns the phone to watch. */
+/* The browser gives a popover its own text color; the scene keeps the page's. */
+:where(.tie-ffull) {
+  color: inherit;
+}
 .tie-ffull {
   position: fixed !important;
   inset: 0 !important;
@@ -173,7 +177,9 @@
   margin: 0 !important;
   padding: 0 !important;
   aspect-ratio: auto !important;
+  border: 0 !important;
   border-radius: 0 !important;
+  overflow: hidden !important;
   background: #000 !important;
 }
 @media (orientation: portrait) and (max-width: 700px) {
@@ -200,6 +206,7 @@ html.tie-ffull-on :has(.tie-ffull) {
   container-type: normal !important;
   will-change: auto !important;
   z-index: auto !important;
+  -webkit-overflow-scrolling: auto !important;
 }
 .yt-cc-b {
   position: absolute;

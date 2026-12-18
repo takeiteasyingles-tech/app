@@ -4,7 +4,7 @@
 // path, so a route change starts fresh at the top, like the prototype's innerHTML swap.
 import { signal } from '@preact/signals';
 import type { TieState } from '@tie/shared/state';
-import { Btn, Side, Tabbar } from '@tie/ui';
+import { Btn, isPhone, Side, Tabbar } from '@tie/ui';
 import { Component, type ComponentChildren } from 'preact';
 import { useLayoutEffect } from 'preact/hooks';
 import { chromeOverride } from './frame';
@@ -15,11 +15,17 @@ import { dueNow, gameView, loadError, retryLoad, state, status } from './store';
 
 const DESKTOP_MIN = 900;
 
+/**
+ * A large phone on its side is wider than 900 px too; it keeps the phone layout, because the other one
+ * builds the screen again and closed the video the learner had just turned the phone to watch.
+ */
+const isWide = (): boolean => window.innerWidth >= DESKTOP_MIN && !isPhone();
+
 /** innerWidth ≥ 900, updated only when it flips (the prototype re-rendered on layout change only). */
-export const wide = signal(typeof window !== 'undefined' && window.innerWidth >= DESKTOP_MIN);
+export const wide = signal(typeof window !== 'undefined' && isWide());
 if (typeof window !== 'undefined') {
   window.addEventListener('resize', () => {
-    const w = window.innerWidth >= DESKTOP_MIN;
+    const w = isWide();
     if (w !== wide.value) wide.value = w;
   });
 }

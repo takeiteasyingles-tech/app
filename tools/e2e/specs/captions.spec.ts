@@ -184,6 +184,36 @@ const asIphone = (ctx: BrowserContext) =>
     Object.defineProperty(Element.prototype, 'requestFullscreen', { value: undefined });
   });
 
+/**
+ * iPhone's Safari keeps a fixed element inside the scrolling box it is in, under the header and the
+ * footer. Chromium does not, so a clip on that box stands in for it.
+ */
+const trapInScroll = (page: Page) =>
+  page.evaluate(() => {
+    const css = new CSSStyleSheet();
+    css.replaceSync('.scroll { clip-path: inset(0); }');
+    document.adoptedStyleSheets = [...document.adoptedStyleSheets, css];
+  });
+
+/** Nothing of the page is over the scene, at the corners and edges of the screen. */
+const expectOnTop = (page: Page, scene: string) =>
+  expect
+    .poll(() =>
+      page.evaluate((sel) => {
+        const [w, h] = [innerWidth, innerHeight];
+        const at = [
+          [6, 6],
+          [w - 6, 6],
+          [w / 2, 20],
+          [w / 2, h - 20],
+          [6, h - 6],
+          [w - 6, h - 6],
+        ];
+        return at.filter(([x, y]) => !document.elementFromPoint(x as number, y as number)?.closest(sel));
+      }, scene),
+    )
+    .toEqual([]);
+
 /** The page is upright and the scene fills it lying down (turned 90 degrees). */
 async function expectLying(page: Page, scene: string): Promise<void> {
   const el = page.locator(`${scene}.tie-ffull`);
@@ -195,6 +225,7 @@ async function expectLying(page: Page, scene: string): Promise<void> {
       return b && [b.x, b.y, b.width, b.height].map(Math.round);
     })
     .toEqual([0, 0, UP.width, UP.height]);
+  await expectOnTop(page, scene);
 }
 
 for (const name of ['android', 'android-sem-giro', 'iphone'] as const) {
@@ -212,6 +243,7 @@ for (const name of ['android', 'android-sem-giro', 'iphone'] as const) {
       });
     }, turns);
     await openScene(ctx, page, LINES);
+    if (!turns) await trapInScroll(page);
     await page.locator('.pl-yt').scrollIntoViewIfNeeded();
     await page.waitForTimeout(500);
     await page.screenshot({ path: `${OUT}${name}-em-pe.png` });
@@ -241,8 +273,21 @@ for (const name of ['android', 'android-sem-giro', 'iphone'] as const) {
     if (!turns) {
       await expectLying(page, '.yt-cc');
       // The learner turns the phone and the page turns with it: the picture is not turned twice.
-      await page.setViewportSize(SIDE);
-      await expect(page.locator('.yt-cc.tie-ffull')).toHaveCSS('transform', 'none');
+      // A large phone on its side is wider than the desktop layout's 900 px: the same player goes on.
+      await page.locator('.yt-cc iframe').evaluate((el) => el.setAttribute('data-same', '1'));
+      for (const size of [SIDE, { width: 932, height: 430 }, { width: 932, height: 330 }]) {
+        await page.setViewportSize(size);
+        await page.waitForTimeout(300);
+        await expect(page.locator('.yt-cc.tie-ffull')).toHaveCSS('transform', 'none');
+        await expect(page.locator('.yt-cc iframe[data-same]')).toHaveCount(1);
+        await expectOnTop(page, '.yt-cc');
+      }
+      await page.screenshot({ path: `${OUT}${name}-girado.png` });
+      await page.setViewportSize(UP);
+      await expectLying(page, '.yt-cc');
+      await page.getByRole('button', { name: 'Sair da tela cheia' }).tap();
+      await expect(page.locator('.yt-cc.full')).toHaveCount(0);
+      await expect(page.locator('.yt-cc[popover]')).toHaveCount(0);
     }
     await ctx.close();
   });
@@ -268,6 +313,7 @@ test('an Extra video opens lying down on a phone, except to dub', async ({ brows
   await page.goto('/app#/extra/woods-and-beans/assistir');
   const poster = page.locator('.pl-yt-poster');
   await expect(poster).toBeVisible({ timeout: 20_000 });
+  await trapInScroll(page);
   await page.waitForTimeout(500);
   await page.screenshot({ path: `${OUT}extra-em-pe.png` });
 
