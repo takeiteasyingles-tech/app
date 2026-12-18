@@ -160,42 +160,6 @@
   font-variant-numeric: tabular-nums;
   text-shadow: 0 1px 2px black;
 }
-/* TurnLock: a phone held upright does not play the scene; the padlock says what to do and why. */
-.yt-turn {
-  position: absolute;
-  inset: 0;
-  z-index: 6;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 5px;
-  padding: 8px 14px;
-  border-radius: inherit;
-  background: rgba(8, 20, 45, 0.88);
-  color: #fff;
-  font-size: 0.8rem;
-  line-height: 1.3;
-  text-align: center;
-  text-wrap: balance;
-}
-.yt-turn b {
-  font-size: 1rem;
-  font-weight: 800;
-}
-.yt-turn small {
-  font-size: 0.72rem;
-  opacity: 0.85;
-}
-.yt-turn-i {
-  width: 40px;
-  height: 40px;
-  display: grid;
-  place-items: center;
-  border-radius: 50%;
-  background: #fff;
-  color: var(--navy);
-}
 /* fullscreen.ts: where real fullscreen is not allowed (iPhone), the element is pinned over the page;
    on an upright phone the picture is turned sideways, so the learner turns the phone to watch. */
 .tie-ffull {

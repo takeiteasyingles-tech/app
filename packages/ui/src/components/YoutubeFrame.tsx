@@ -17,7 +17,7 @@ import { type CaptionLine, type CaptionStyle, captionAt, defaultCaptionStyle } f
 import { YOUTUBE_EMBED_ORIGIN, youtubeEmbedUrl, youtubeThumbnailUrl } from '@tie/shared/domain/youtube';
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { Icon } from '../icons';
-import { FAKE_FULLSCREEN, useFullscreen, useTurnPhone } from './fullscreen';
+import { FAKE_FULLSCREEN, isPhone, useFullscreen } from './fullscreen';
 
 /** From the frame's load to giving up on hearing from the player. */
 const SILENT_MS = 15_000;
@@ -105,20 +105,6 @@ const clockText = (s: number) => {
   return `${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}`;
 };
 
-/** The padlock over a scene while the phone is upright: what to do, and why. */
-export function TurnLock() {
-  return (
-    <div class="yt-turn" role="note">
-      <span class="yt-turn-i" aria-hidden="true">
-        <Icon name="lock" size={20} />
-      </span>
-      <b>Vire o celular para assistir</b>
-      <span>Deitado, o vídeo ocupa a tela toda e fica fácil ler a legenda.</span>
-      <small>Não girou? Desligue a trava de rotação do celular.</small>
-    </div>
-  );
-}
-
 function FullIcon({ full }: { full: boolean }) {
   return (
     <svg
@@ -139,7 +125,7 @@ export function YoutubeFrame({
   id,
   title,
   onEnd,
-  locked: shut = false,
+  locked = false,
   captions,
   captionStyle,
   previewLine,
@@ -149,7 +135,6 @@ export function YoutubeFrame({
   onTap,
   inline = false,
   bare = false,
-  sideways = false,
 }: {
   id: string;
   title: string;
@@ -177,8 +162,6 @@ export function YoutubeFrame({
    * Without `control` the frame draws its own small controls (play/pause, position, fullscreen).
    */
   bare?: boolean;
-  /** On a phone, plays only with it sideways: upright, a padlock asks for the phone to be turned. */
-  sideways?: boolean;
 }) {
   const frame = useRef<HTMLIFrameElement>(null);
   const box = useRef<HTMLDivElement>(null);
@@ -219,8 +202,8 @@ export function YoutubeFrame({
   end.current = onEnd;
   const [started, setStarted] = useState(false);
   const startedRef = useRef(false);
-  const lockedRef = useRef(shut);
-  lockedRef.current = shut;
+  const lockedRef = useRef(locked);
+  lockedRef.current = locked;
   const ready = useRef(false);
   const pendingStart = useRef(false);
   /** A seek asked before the player could take it: sent once it answers. */
@@ -250,35 +233,18 @@ export function YoutubeFrame({
   useEffect(() => {
     if (playing) drawVeil();
   }, [playing]);
-  /** The next play goes fullscreen: the first one, and the one after the phone was turned upright. */
-  const goFull = useRef(true);
-  const turn = useTurnPhone(sideways && !shut, box, fs, () => {
-    goFull.current = true;
-    pendingStart.current = false;
-    if (startedRef.current) pause();
-    if (phase === 'on' || phase === 'idle') return;
-    // Turned before the first picture: back to the poster.
-    clearTimeout(waitT.current);
-    startedRef.current = false;
-    setStarted(false);
-    setPhase('idle');
-  });
-  const locked = shut || turn;
-  // A start still on its way to the player when the phone was turned.
-  useEffect(() => {
-    if (turn && playing) pause();
-  }, [turn, playing]);
   const play = () => {
     const el = frame.current;
     if (!el || locked) return;
-    if (!startedRef.current) {
+    const first = !startedRef.current;
+    if (first) {
       setPhase('wait');
       awaitPicture();
     }
     startedRef.current = true;
-    // A resume after the learner left fullscreen stays where they put it.
-    if (!inline && goFull.current) {
-      goFull.current = false;
+    // On a phone every play is fullscreen and lying down; elsewhere a resume after the learner left
+    // fullscreen stays where they put it.
+    if (!inline && (first || isPhone())) {
       if (boxed) fs.enter();
       else if (typeof el.requestFullscreen === 'function') void el.requestFullscreen().catch(() => {});
     }
@@ -332,7 +298,6 @@ export function YoutubeFrame({
     setPhase('idle');
     setStarted(false);
     startedRef.current = false;
-    goFull.current = true;
     ready.current = false;
     pendingStart.current = false;
     let heard = false;
@@ -348,7 +313,6 @@ export function YoutubeFrame({
       // Bare: the poster covers the end screen of suggested videos YouTube draws over the picture.
       if (bareRef.current) {
         startedRef.current = false;
-        goFull.current = true;
         setStarted(false);
         setPhase('idle');
       }
@@ -509,13 +473,13 @@ export function YoutubeFrame({
     <div class={`yt-cc${full ? ' full' : ''}${fs.pinned ? ` ${FAKE_FULLSCREEN}` : ''}`} ref={box}>
       <div class="yt-cc-v">
         {player}
-        {captioned && line && !turn ? <CaptionOverlay line={line} style={style} /> : null}
-        {own && phase === 'on' && paused && !turn ? (
+        {captioned && line ? <CaptionOverlay line={line} style={style} /> : null}
+        {own && phase === 'on' && paused ? (
           <span class="pl-yt-play yt-paused" aria-hidden="true">
             <Icon name="play" size={28} />
           </span>
         ) : null}
-        {own && phase === 'on' && !turn ? (
+        {own && phase === 'on' ? (
           <div class={`yt-bar${paused || awake ? ' on' : ''}`}>
             <button
               type="button"
@@ -570,7 +534,6 @@ export function YoutubeFrame({
             <FullIcon full={full} />
           </button>
         ) : null}
-        {turn ? <TurnLock /> : null}
       </div>
     </div>
   );

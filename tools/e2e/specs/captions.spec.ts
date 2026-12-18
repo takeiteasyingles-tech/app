@@ -1,6 +1,6 @@
 // Captions of a YouTube scene (PROD, spec 05 "Scene captions"): Take a Look shows the line of the moment
-// in English and Portuguese over the video, and fullscreen takes both. A phone held upright does not play
-// it: a padlock asks for the phone to be turned (spec 05 "Clean YouTube player and phone fullscreen"). The
+// in English and Portuguese over the video, and fullscreen takes both. On a phone the tap on play opens it
+// fullscreen and lying down, as in YouTube's app (spec 05 "Clean YouTube player and phone fullscreen"). The
 // published episode gets its video and lines by routing its JSON, and YouTube is a stand-in page that
 // speaks the player's postMessage protocol (CAPTIONS_REAL_YT=1 plays the real one, for a look by eye;
 // screenshots go to out/captions/).
@@ -141,7 +141,6 @@ test('captions follow the video over the picture (desktop)', async ({ browser })
   await openScene(ctx, page, LINES);
   const band = page.locator('.yt-cc-b');
   await expect(band).toHaveCount(0);
-  await expect(page.locator('.yt-turn')).toHaveCount(0);
 
   await page.locator('.pl-yt-poster').click();
   await expect(page.locator('.yt-cc.full')).toBeVisible();
@@ -169,76 +168,89 @@ test('captions follow the video over the picture (desktop)', async ({ browser })
 
 const UP = { width: 390, height: 844 };
 const SIDE = { width: 844, height: 390 };
-for (const [name, native] of [
-  ['android', true],
-  ['iphone', false],
-] as const) {
-  test(`a phone plays the scene only sideways (${name})`, async ({ browser }) => {
-    const ctx = await browser.newContext({
-      viewport: UP,
-      hasTouch: true,
-      isMobile: true,
-      deviceScaleFactor: 1,
-      locale: 'pt-BR',
-      serviceWorkers: 'block',
-      baseURL: sl.origin,
-    });
-    // iPhone's Safari has no fullscreen for page elements.
-    if (!native)
-      await ctx.addInitScript(() => {
-        Object.defineProperty(Element.prototype, 'requestFullscreen', { value: undefined });
-      });
+const PHONE = {
+  viewport: UP,
+  hasTouch: true,
+  isMobile: true,
+  deviceScaleFactor: 1,
+  locale: 'pt-BR',
+  serviceWorkers: 'block',
+  baseURL: sl.origin,
+} as const;
+
+/** iPhone's Safari has no fullscreen for page elements. */
+const asIphone = (ctx: BrowserContext) =>
+  ctx.addInitScript(() => {
+    Object.defineProperty(Element.prototype, 'requestFullscreen', { value: undefined });
+  });
+
+/** The page is upright and the scene fills it lying down (turned 90 degrees). */
+async function expectLying(page: Page, scene: string): Promise<void> {
+  const el = page.locator(`${scene}.tie-ffull`);
+  await expect(el).toBeVisible();
+  await expect(el).toHaveCSS('transform', /^matrix\((0|[\d.]+e-\d+), 1, -1, /);
+  await expect
+    .poll(async () => {
+      const b = await el.boundingBox();
+      return b && [b.x, b.y, b.width, b.height].map(Math.round);
+    })
+    .toEqual([0, 0, UP.width, UP.height]);
+}
+
+for (const name of ['android', 'android-sem-giro', 'iphone'] as const) {
+  test(`on a phone the tap on play opens the scene lying down (${name})`, async ({ browser }) => {
+    const ctx = await browser.newContext(PHONE);
+    const turns = name === 'android';
+    if (name === 'iphone') await asIphone(ctx);
     const page = await ctx.newPage();
+    // Android turns the page when asked; "sem-giro" is a browser that refuses to.
+    await page.exposeFunction('tieTurn', () => page.setViewportSize(SIDE));
+    await page.addInitScript((ok) => {
+      Object.defineProperty(ScreenOrientation.prototype, 'lock', {
+        value: () =>
+          ok ? (window as unknown as { tieTurn: () => Promise<void> }).tieTurn() : Promise.reject(new Error('no')),
+      });
+    }, turns);
     await openScene(ctx, page, LINES);
-    const lock = page.locator('.yt-turn');
-    await expect(lock).toContainText('Vire o celular para assistir');
-    await expect(page.locator('.pl-yt-poster')).toBeDisabled();
     await page.locator('.pl-yt').scrollIntoViewIfNeeded();
     await page.waitForTimeout(500);
     await page.screenshot({ path: `${OUT}${name}-em-pe.png` });
 
-    // Sideways: the scene covers the screen, ready for the tap.
-    await page.setViewportSize(SIDE);
-    await expect(lock).toHaveCount(0);
-    await expect(page.locator('.yt-cc.tie-ffull')).toBeVisible();
-    await page.waitForTimeout(300);
-    await page.screenshot({ path: `${OUT}${name}-deitado.png` });
     await page.locator('.pl-yt-poster').tap();
     await expect(page.locator('.yt-cc.full')).toBeVisible();
+    if (turns) {
+      await page.waitForTimeout(600);
+      expect(await page.evaluate(() => [innerWidth > innerHeight, !!document.fullscreenElement])).toEqual([true, true]);
+      await expect(page.locator('.tie-ffull')).toHaveCount(0);
+    } else await expectLying(page, '.yt-cc');
     await follow(page, name);
 
-    // Upright again: it stops and the padlock is back; sideways, it goes on from there.
-    if (native) await page.evaluate(() => document.exitFullscreen().catch(() => {}));
-    await page.setViewportSize(UP);
-    await expect(lock).toBeVisible();
-    await expect(page.locator('.yt-cc.full')).toHaveCount(0);
-    if (!REAL) expect(await heard(page)).toContain('pauseVideo');
-    await page.waitForTimeout(500);
-    await page.screenshot({ path: `${OUT}${name}-em-pe-de-novo.png` });
-    await page.setViewportSize(SIDE);
-    await expect(lock).toHaveCount(0);
+    // A tap pauses, another goes on, still lying down.
+    await page.locator('.yt-shield').tap();
     await expect(page.getByRole('button', { name: 'Continuar' })).toBeVisible();
-    await page.waitForTimeout(500);
+    await page.waitForTimeout(800);
     await page.screenshot({ path: `${OUT}${name}-pausado.png` });
-    await page.locator('.yt-shield').tap({ position: { x: 100, y: 100 } });
-    await expect(page.getByRole('button', { name: 'Pausar' })).toBeVisible();
+    await expect(page.locator('.yt-cc.full')).toBeVisible();
+
+    // Out of fullscreen it is the page again; playing once more lies down once more.
+    await page.getByRole('button', { name: 'Sair da tela cheia' }).tap();
+    await expect(page.locator('.yt-cc.full')).toHaveCount(0);
+    if (turns) await page.setViewportSize(UP);
+    await page.locator('.yt-shield').tap({ position: { x: 60, y: 60 } });
+    await expect(page.locator('.yt-cc.full')).toBeVisible();
+    if (!turns) {
+      await expectLying(page, '.yt-cc');
+      // The learner turns the phone and the page turns with it: the picture is not turned twice.
+      await page.setViewportSize(SIDE);
+      await expect(page.locator('.yt-cc.tie-ffull')).toHaveCSS('transform', 'none');
+    }
     await ctx.close();
   });
 }
 
-test('an Extra video waits for the phone sideways, except to dub', async ({ browser }) => {
-  const ctx = await browser.newContext({
-    viewport: UP,
-    hasTouch: true,
-    isMobile: true,
-    deviceScaleFactor: 1,
-    locale: 'pt-BR',
-    serviceWorkers: 'block',
-    baseURL: sl.origin,
-  });
-  await ctx.addInitScript(() => {
-    Object.defineProperty(Element.prototype, 'requestFullscreen', { value: undefined });
-  });
+test('an Extra video opens lying down on a phone, except to dub', async ({ browser }) => {
+  const ctx = await browser.newContext(PHONE);
+  await asIphone(ctx);
   await ctx.addCookies([
     { name: COOKIES.app, value: sessionToken(KEY), url: sl.origin, httpOnly: true, sameSite: 'Lax' },
   ]);
@@ -254,31 +266,26 @@ test('an Extra video waits for the phone sideways, except to dub', async ({ brow
     );
   const page = await ctx.newPage();
   await page.goto('/app#/extra/woods-and-beans/assistir');
-  const lock = page.locator('.yt-turn');
-  await expect(lock).toBeVisible({ timeout: 20_000 });
+  const poster = page.locator('.pl-yt-poster');
+  await expect(poster).toBeVisible({ timeout: 20_000 });
   await page.waitForTimeout(500);
   await page.screenshot({ path: `${OUT}extra-em-pe.png` });
-  await page.getByRole('button', { name: 'Assistir', exact: true }).tap();
-  await expect(page.getByText('Vire o celular para assistir ao vídeo.')).toBeVisible();
-  if (!REAL) expect(await heard(page)).not.toContain('playVideo');
 
-  // The dub needs the buttons below the picture: no padlock there.
-  const dub = page.getByRole('button', { name: /Dublar/ });
-  await dub.tap();
-  await expect(lock).toHaveCount(0);
-  await dub.tap();
-  await expect(lock).toBeVisible();
-
-  await page.setViewportSize(SIDE);
-  await expect(lock).toHaveCount(0);
-  await expect(page.locator('.scene.tie-ffull')).toBeVisible();
-  await page.locator('.pl-yt-poster').tap();
+  await poster.tap();
+  await expectLying(page, '.scene');
   if (REAL) await page.waitForTimeout(5000);
   else await tell(page, { currentTime: 2.5, playerState: 1 });
   await expect(page.locator('.scene .sub')).toBeVisible();
   await page.screenshot({ path: `${OUT}extra-deitado.png` });
-  await page.setViewportSize(UP);
-  await expect(lock).toBeVisible();
+  await page.locator('.x-full').tap();
+  await expect(page.locator('.scene.tie-ffull')).toHaveCount(0);
+
+  // The dub needs the buttons below the picture: it stays on the page.
+  await page.goto('/app#/extras');
+  await page.goto('/app#/extra/woods-and-beans/assistir');
+  await page.getByRole('button', { name: /Dublar/ }).tap();
+  await page.getByRole('button', { name: 'Assistir', exact: true }).tap();
+  if (!REAL) await expect.poll(() => heard(page)).toContain('playVideo');
   await expect(page.locator('.scene.tie-ffull')).toHaveCount(0);
   await ctx.close();
 });

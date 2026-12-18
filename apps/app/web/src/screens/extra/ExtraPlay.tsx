@@ -15,15 +15,7 @@ import { assistantThe, getAssistant } from '@tie/shared/domain/assist';
 import { defaults } from '@tie/shared/domain/personalize';
 import { ApiError } from '@tie/shared/errors';
 import { activator, Btn, Icon, Topbar } from '@tie/ui';
-import {
-  FAKE_FULLSCREEN,
-  isPhone,
-  TurnLock,
-  useFullscreen,
-  useTurnPhone,
-  type YoutubeControl,
-  YoutubeFrame,
-} from '@tie/ui/components';
+import { FAKE_FULLSCREEN, isPhone, useFullscreen, type YoutubeControl, YoutubeFrame } from '@tie/ui/components';
 import { Fragment } from 'preact';
 import { useEffect, useRef } from 'preact/hooks';
 import { pronounce } from '../../core/aiClient';
@@ -150,13 +142,6 @@ export default function ExtraPlay({ params, q }: ScreenProps) {
   const sceneRef = useRef<HTMLDivElement>(null);
   /** The video scene in fullscreen (on an iPhone pinned over the page, sideways while upright). */
   const screenFull = useFullscreen(sceneRef);
-  /** Watching the video on a phone waits for it to be sideways; the dub needs the buttons below it. */
-  const mustTurn = useTurnPhone(!!x?.sceneYoutube && !V.dub, sceneRef, screenFull, () => {
-    if (!V.playing) return;
-    V.playing = false;
-    yt.current?.pause();
-    vre();
-  });
 
   // The word sheet looks the word up in every extra's vocab.
   useEffect(() => {
@@ -253,10 +238,6 @@ export default function ExtraPlay({ params, q }: ScreenProps) {
   /** The video's report: follow it with the script, the subtitle and the dub pauses. */
   const onTime = (time: number, playing: boolean) => {
     if (!alive.current || ref.current !== V || V.end) return;
-    if (mustTurn && playing) {
-      yt.current?.pause();
-      playing = false;
-    }
     const before = `${V.line}|${V.playing}|${V.cc}|${V.dubState}`;
     const listened = V.listen === null ? null : (lines[V.listen] as ExtraLine & { end: number });
     if (listened && playing && time >= listened.end) {
@@ -291,10 +272,8 @@ export default function ExtraPlay({ params, q }: ScreenProps) {
     V.playing = playing;
     if (`${V.line}|${V.playing}|${V.cc}|${V.dubState}` !== before) vre();
   };
-  const askTurn = () => showToast('Vire o celular para assistir ao vídeo.');
   /** Plays the video from line i's start; a learner's line in dub mode waits for the take instead. */
   const seekLine = (i: number, play: boolean) => {
-    if (mustTurn) return askTurn();
     const l = lines[i] as ExtraLine;
     V.end = false;
     V.line = i;
@@ -311,7 +290,6 @@ export default function ExtraPlay({ params, q }: ScreenProps) {
   };
   /** Hears the original voice of the current line once ("Ouvir antes", Repetir). */
   const listenLine = () => {
-    if (mustTurn) return askTurn();
     if (!timedLine(L)) return;
     V.listen = V.line;
     yt.current?.seek(L.t, true);
@@ -352,11 +330,11 @@ export default function ExtraPlay({ params, q }: ScreenProps) {
   };
   const vPlay = () => {
     if (video) {
-      if (mustTurn) return askTurn();
       if (V.playing) {
         vstop();
         return vre();
       }
+      // On a phone, watching (not dubbing) goes fullscreen and sideways; the dub needs the buttons below.
       if (isPhone() && !V.dub) screenFull.enter();
       if (V.end) {
         ref.current = vfresh(id, V.dub);
@@ -396,7 +374,6 @@ export default function ExtraPlay({ params, q }: ScreenProps) {
   };
   const vNext = () => {
     if (video) {
-      if (mustTurn) return askTurn();
       // After (or instead of) the learner's take the video goes on from the end of that line.
       if (mine && timedLine(L)) {
         V.passed.add(V.line);
@@ -627,7 +604,6 @@ export default function ExtraPlay({ params, q }: ScreenProps) {
               if (alive.current && ref.current === V && !V.end) finishScene();
             }}
             onTap={act(vPlay)}
-            locked={mustTurn}
             inline
             bare
           />
@@ -635,7 +611,7 @@ export default function ExtraPlay({ params, q }: ScreenProps) {
       ) : (
         <div class={`img${V.playing ? '' : ' paused'}`} style={{ backgroundImage: `url(${x.scene ?? ''})` }} />
       )}
-      {video && !mustTurn ? (
+      {video ? (
         <button
           type="button"
           class="x-full"
@@ -672,7 +648,6 @@ export default function ExtraPlay({ params, q }: ScreenProps) {
         <AiBadge />
       </span>
       {subtitle}
-      {mustTurn ? <TurnLock /> : null}
     </div>
   );
 

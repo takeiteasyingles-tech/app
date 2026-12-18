@@ -3,16 +3,16 @@
 // phone is asked to turn to landscape. iPhone's Safari only lets a <video> go fullscreen, and a
 // YouTube iframe's own fullscreen is the native player, without our captions: there the element is
 // pinned over the whole page instead (class FAKE), and while the phone is upright the picture is
-// turned sideways (tie-ext.css).
-//
-// useTurnPhone: a phone held upright does not play the scene at all; the screen shows a padlock that
-// asks for the phone to be turned (YoutubeFrame's TurnLock).
+// turned sideways (tie-ext.css). Either way one tap gives the scene lying down, as in YouTube's app.
 import { useEffect, useRef, useState } from 'preact/hooks';
 
 /** The element pinned over the page in place of real fullscreen. */
 export const FAKE_FULLSCREEN = 'tie-ffull';
 /** On <html> while an element is pinned: the page under it does not scroll. */
 const FAKE_ON = 'tie-ffull-on';
+
+/** From the browser saying the page turned to checking that it did. */
+const TURN_MS = 400;
 
 type Orient = ScreenOrientation & { lock?: (o: string) => Promise<void>; unlock?: () => void };
 
@@ -38,8 +38,6 @@ export interface Fullscreen {
   pinned: boolean;
   /** Call from a tap: browsers allow real fullscreen only from a user gesture. */
   enter(): void;
-  /** Pins the element over the page; needs no tap. A later enter() moves on to real fullscreen. */
-  cover(): void;
   exit(): void;
   toggle(): void;
 }
@@ -62,24 +60,23 @@ export function useFullscreen(ref: { current: HTMLElement | null }): Fullscreen 
   };
   const enter = () => {
     const el = ref.current;
-    if (!el || document.fullscreenElement === el) return;
+    if (!el || document.fullscreenElement === el || el.classList.contains(FAKE_FULLSCREEN)) return;
     if (typeof el.requestFullscreen !== 'function') return pin(el);
+    /** Fullscreen but still upright (the browser does not turn the page): the pinned picture lies down. */
+    const layDown = () => {
+      if (document.fullscreenElement !== el || !upright()) return;
+      pin(el);
+      void document.exitFullscreen().catch(() => {});
+    };
     el.requestFullscreen({ navigationUI: 'hide' })
       .then(() => {
-        unpin(el);
-        setPinned(false);
-        // Phones: a scene is wide, so turn to landscape where the browser lets a page ask for it.
-        void orientation()
-          ?.lock?.('landscape')
-          .catch(() => {});
+        const lock = orientation()?.lock?.('landscape');
+        if (!lock) return layDown();
+        lock.then(() => setTimeout(layDown, TURN_MS)).catch(layDown);
       })
       .catch(() => {
         if (ref.current === el) pin(el);
       });
-  };
-  const cover = () => {
-    const el = ref.current;
-    if (el && document.fullscreenElement !== el) pin(el);
   };
   const exit = () => {
     const el = ref.current;
@@ -91,7 +88,7 @@ export function useFullscreen(ref: { current: HTMLElement | null }): Fullscreen 
     setPinned(false);
     setFull(false);
   };
-  api.current = { full, pinned, enter, cover, exit, toggle: () => (full ? exit() : enter()) };
+  api.current = { full, pinned, enter, exit, toggle: () => (full ? exit() : enter()) };
 
   useEffect(() => {
     const el = ref.current;
@@ -120,9 +117,6 @@ export function useFullscreen(ref: { current: HTMLElement | null }): Fullscreen 
   return api.current;
 }
 
-/** A phone held upright. Tablets (wider) and computers with a narrow window are not one. */
-const UPRIGHT = '(orientation: portrait) and (max-width: 600px)';
-
 function touchScreen(): boolean {
   return navigator.maxTouchPoints > 0 || matchMedia('(pointer: coarse)').matches;
 }
@@ -132,45 +126,7 @@ export function isPhone(): boolean {
   return typeof window !== 'undefined' && Math.min(innerWidth, innerHeight) <= 600 && touchScreen();
 }
 
-/**
- * While `need`, the scene in `ref` only plays with the phone sideways. Returns whether the phone must
- * be turned now. Turning it upright calls `onUpright` (pause the video) and leaves fullscreen; turning
- * it sideways with the scene on screen covers the page with it, ready for the tap that starts it.
- */
-export function useTurnPhone(
-  need: boolean,
-  ref: { current: HTMLElement | null },
-  fs: Fullscreen,
-  onUpright: () => void,
-): boolean {
-  const [upright, setUpright] = useState(() => isPhone() && matchMedia(UPRIGHT).matches);
-  const must = need && upright;
-  const now = useRef({ must, fs, onUpright });
-  now.current = { must, fs, onUpright };
-  useEffect(() => {
-    if (!must) return;
-    now.current.onUpright();
-    now.current.fs.exit();
-  }, [must]);
-  useEffect(() => {
-    const mq = matchMedia(UPRIGHT);
-    // The page reflows when the phone turns, so whether the scene was on screen is noted before.
-    let seen = false;
-    const io = typeof IntersectionObserver === 'function' ? new IntersectionObserver(onSeen, { threshold: 0.5 }) : null;
-    function onSeen(entries: IntersectionObserverEntry[]) {
-      if (mq.matches) seen = !!entries[entries.length - 1]?.isIntersecting;
-    }
-    if (ref.current) io?.observe(ref.current);
-    const onTurn = () => {
-      const next = isPhone() && mq.matches;
-      if (!next && now.current.must && seen) now.current.fs.cover();
-      setUpright(next);
-    };
-    mq.addEventListener('change', onTurn);
-    return () => {
-      io?.disconnect();
-      mq.removeEventListener('change', onTurn);
-    };
-  }, [need]);
-  return must;
+/** A phone whose page is upright. */
+function upright(): boolean {
+  return isPhone() && innerHeight > innerWidth;
 }
