@@ -12,25 +12,65 @@ export type LegalDoc = 'termos' | 'privacidade';
 
 export const isLegalDoc = (v: string | undefined): v is LegalDoc => v === 'termos' || v === 'privacidade';
 
-const DOCS: Record<LegalDoc, { title: string; items: string[] }> = {
+interface LegalText {
+  title: string;
+  intro: string;
+  items: { h: string; t: string }[];
+}
+
+const DOCS: Record<LegalDoc, LegalText> = {
   termos: {
     title: 'Termos de Uso',
+    intro:
+      'O Take It Easy é um curso de inglês em episódios, com conversas interativas via microfone com assistentes de IA.',
     items: [
-      'O Take It Easy é um curso de inglês em episódios, com conversas no Mic com assistentes de IA.',
-      'A conta é pessoal. Não compartilhe a sua senha com ninguém.',
-      'O primeiro episódio é grátis para sempre. O seu plano define quantos minutos de conversa no Mic você tem por mês.',
-      'Respeito vale nas conversas e na foto do perfil. O que fere essas regras é revisado pela equipe e pode ser removido.',
-      'A IA pode errar. Use as correções como treino e, na dúvida, confira na aula do episódio.',
+      {
+        h: '1. Sua Conta',
+        t: 'A conta é pessoal e intransferível. Não compartilhe sua senha com ninguém.',
+      },
+      {
+        h: '2. Acesso e Minutos no Mic',
+        t: 'O primeiro episódio é gratuito para sempre. O seu plano de assinatura define quantos minutos de conversa no microfone você tem por mês. Os minutos são renovados a cada ciclo mensal e não são cumulativos.',
+      },
+      {
+        h: '3. Respeito e Convivência',
+        t: 'Respeito vale em todas as conversas e na foto do perfil. Conteúdos ou comportamentos que violem as regras de convivência serão revisados e podem ser removidos, podendo levar à suspensão da conta em casos graves.',
+      },
+      {
+        h: '4. Correções e Aprendizado',
+        t: 'Nossa IA foi treinada para te ajudar a praticar, mas ela pode cometer erros ocasionais. Use as correções como ferramenta de treino e, em caso de dúvida, a aula do episódio é sempre a sua referência oficial.',
+      },
+      {
+        h: '5. Direitos e Uso do Conteúdo',
+        t: 'Todo o conteúdo, áudios, vídeos e personagens são de propriedade exclusiva do Take It Easy e destinados apenas para o seu estudo pessoal.',
+      },
     ],
   },
   privacidade: {
     title: 'Política de Privacidade',
+    intro:
+      'Sua privacidade é levada a sério no Take It Easy. Trancamos seus dados a sete chaves e usamos apenas o necessário para você aprender inglês com segurança.',
     items: [
-      'Guardamos o seu nome, a data de nascimento, o e-mail, as respostas do cadastro e o seu progresso no curso.',
-      'O áudio que você grava serve só para dar a nota da pronúncia. Ele não fica guardado.',
-      'O texto das conversas no Mic fica guardado por um tempo limitado, para o relatório e para a segurança, e depois é apagado.',
-      'A sua foto de perfil é privada: só você e a equipe de revisão a veem.',
-      'No seu perfil você baixa uma cópia dos seus dados ou exclui a sua conta quando quiser, como garante a LGPD.',
+      {
+        h: '1. Quais dados guardamos',
+        t: 'Guardamos o seu nome, data de nascimento, e-mail, respostas do cadastro e o seu progresso nas lições do curso.',
+      },
+      {
+        h: '2. Áudio e Conversas no Microfone',
+        t: 'O áudio que você grava serve exclusivamente para analisar e dar a nota da sua pronúncia no momento do exercício. Ele é processado e NÃO fica guardado. O texto das conversas no microfone é mantido por tempo limitado para gerar seus relatórios de desempenho e garantir a segurança do sistema, sendo apagado em seguida.',
+      },
+      {
+        h: '3. Sua Foto e Seus Dados',
+        t: 'A sua foto de perfil é privada: visível apenas para você e para a nossa equipe de moderação. Não vendemos, alugamos ou compartilhamos seus dados pessoais com anunciantes.',
+      },
+      {
+        h: '4. Controle Total na Sua Mão',
+        t: 'Atendendo à LGPD, você tem autonomia total: diretamente no seu perfil, você pode baixar uma cópia de todos os seus dados ou solicitar a exclusão definitiva da sua conta a qualquer momento.',
+      },
+      {
+        h: '5. Fale Conosco',
+        t: 'Se tiver qualquer dúvida sobre como tratamos seus dados, entre em contato com a nossa equipe pelo e-mail: contato@takeiteasyingles.com.br.',
+      },
     ],
   },
 };
@@ -145,20 +185,12 @@ export function LegalSheet({ path, doc }: { path: string; doc: LegalDoc }) {
             </button>
           </div>
           <div class="stack mt12" style={{ '--gap': '10px' }}>
-            {d.items.map((t) => (
-              <div key={t} class="row top" style={{ '--gap': '10px' }}>
-                <span
-                  style={{
-                    width: '8px',
-                    height: '8px',
-                    borderRadius: '50%',
-                    background: 'var(--orange)',
-                    flex: 'none',
-                    marginTop: '9px',
-                  }}
-                />
-                <span class="p-read">{t}</span>
-              </div>
+            <p class="p-read">{d.intro}</p>
+            {d.items.map(({ h, t }) => (
+              <section key={h}>
+                <h3 class="h3">{h}</h3>
+                <p class="p-read mt4">{t}</p>
+              </section>
             ))}
             {version ? <p class="xs">Versão {version}</p> : null}
           </div>

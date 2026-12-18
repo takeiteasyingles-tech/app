@@ -506,6 +506,14 @@ section {
   flex-direction: column;
   gap: 14px;
 }
+/* Problem and answer are two rows shared by the cards side by side, so the answers start level. */
+@supports (grid-template-rows: subgrid) {
+  .trava {
+    display: grid;
+    grid-row: span 2;
+    grid-template-rows: subgrid;
+  }
+}
 .trava .problema {
   font-weight: 800;
   color: var(--navy);

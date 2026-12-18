@@ -329,7 +329,7 @@ for (const vp of VPS) {
       await expect(page).toHaveURL(/#\/entrar$/);
       await expect(page.getByRole('dialog')).toHaveCount(0);
       await v.getByRole('link', { name: 'Política de Privacidade' }).click();
-      await expect(page.getByRole('dialog', { name: 'Política de Privacidade' })).toContainText('não fica guardado');
+      await expect(page.getByRole('dialog', { name: 'Política de Privacidade' })).toContainText('NÃO fica guardado');
       await page.keyboard.press('Escape');
       await page.goto('/#/entrar');
       // Sign-up button → cadastro/1
