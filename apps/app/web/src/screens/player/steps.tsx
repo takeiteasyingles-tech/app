@@ -196,8 +196,8 @@ function Look({ Ep, s, P, a, tap, homeBg }: StepCtx, onVideoEnd: () => void): St
           {ctx ? '2º Assista o vídeo e prepare o coração.' : 'Assista o vídeo e prepare o coração.'}
         </div>
         {Ep.sceneYoutube ? (
-          // Only the picture (no YouTube title, bar or suggestions) with our own controls; it starts fullscreen,
-          // turned to landscape on a phone (an iPhone gets the picture pinned over the page, sideways).
+          // Only the picture (no YouTube title, bar or suggestions) with our own controls; it starts
+          // fullscreen, and on a phone it stays locked until the phone is turned sideways.
           <div class="pl-video pl-yt">
             <YoutubeFrame
               id={Ep.sceneYoutube}
@@ -207,6 +207,7 @@ function Look({ Ep, s, P, a, tap, homeBg }: StepCtx, onVideoEnd: () => void): St
               captions={Ep.sceneCaptions}
               captionStyle={Ep.sceneCaptionStyle}
               bare
+              sideways
             />
             {shut ? lock : null}
           </div>

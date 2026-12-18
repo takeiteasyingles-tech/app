@@ -47,10 +47,11 @@
 .yt-cc.full .yt-cc-v {
   width: min(100cqw, 177.77778cqh);
 }
-/* A bare YouTube picture (YoutubeFrame `bare`): the iframe is three times the picture's height and
-   centred, so YouTube letterboxes the video into the visible middle third and its title bar, "more
-   videos" strip and logo, drawn at the iframe's edges, are clipped away. The shield over it takes the
-   taps, so YouTube never shows its interface on hover or touch. */
+/* A bare YouTube picture (YoutubeFrame `bare`): the iframe is twice the picture's height and centred, so
+   YouTube letterboxes the video into the visible middle half and its title bar, "more videos" strip and
+   logo, drawn at the iframe's edges, are clipped away. It is laid out at twice the size and scaled down,
+   so the pause button YouTube draws in the middle is half as big, and .yt-veil melts it into the
+   picture. The shield over it takes the taps, so YouTube never shows its interface on hover or touch. */
 .yt-crop {
   position: absolute;
   inset: 0;
@@ -60,11 +61,46 @@
 .yt-crop > iframe.yt-f {
   position: absolute;
   left: 0;
-  top: -100%;
-  width: 100%;
-  height: 300%;
+  top: -50%;
+  width: 200%;
+  height: 400%;
+  transform: scale(0.5);
+  transform-origin: 0 0;
   border: 0;
   display: block;
+}
+.yt-veil {
+  position: absolute;
+  inset: 50% auto auto 50%;
+  z-index: 1;
+  width: 36px;
+  height: 36px;
+  transform: translate(-50%, -50%);
+  border-radius: 50%;
+  -webkit-backdrop-filter: blur(9px);
+  backdrop-filter: blur(9px);
+  -webkit-mask-image: radial-gradient(#000 45%, transparent 70%);
+  mask-image: radial-gradient(#000 45%, transparent 70%);
+  pointer-events: none;
+}
+/* From the tap to the first picture: the poster stays, with a ring that turns. */
+.pl-yt-poster.yt-wait {
+  cursor: default;
+}
+.yt-wait span {
+  position: absolute;
+  inset: calc(50% - 22px) auto auto calc(50% - 22px);
+  width: 44px;
+  height: 44px;
+  border: 4px solid rgba(255, 255, 255, 0.4);
+  border-top-color: #fff;
+  border-radius: 50%;
+  animation: yt-turning 0.9s linear infinite;
+}
+@keyframes yt-turning {
+  to {
+    transform: rotate(1turn);
+  }
 }
 .yt-shield {
   position: absolute;
@@ -123,6 +159,42 @@
   font-size: 12px;
   font-variant-numeric: tabular-nums;
   text-shadow: 0 1px 2px black;
+}
+/* TurnLock: a phone held upright does not play the scene; the padlock says what to do and why. */
+.yt-turn {
+  position: absolute;
+  inset: 0;
+  z-index: 6;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  padding: 8px 14px;
+  border-radius: inherit;
+  background: rgba(8, 20, 45, 0.88);
+  color: #fff;
+  font-size: 0.8rem;
+  line-height: 1.3;
+  text-align: center;
+  text-wrap: balance;
+}
+.yt-turn b {
+  font-size: 1rem;
+  font-weight: 800;
+}
+.yt-turn small {
+  font-size: 0.72rem;
+  opacity: 0.85;
+}
+.yt-turn-i {
+  width: 40px;
+  height: 40px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: #fff;
+  color: var(--navy);
 }
 /* fullscreen.ts: where real fullscreen is not allowed (iPhone), the element is pinned over the page;
    on an upright phone the picture is turned sideways, so the learner turns the phone to watch. */
