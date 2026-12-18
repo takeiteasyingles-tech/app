@@ -160,6 +160,28 @@ test('phone: the header fits at 360px and the page never scrolls sideways', asyn
   expect(header.ctaLeft).toBeGreaterThan(header.logo);
 });
 
+test('the series video loads nothing from YouTube until its cover is clicked', async ({ page, context }) => {
+  const asked: string[] = [];
+  await context.route(/^https:\/\/[^/]*(youtube|ytimg)/, (route) => {
+    asked.push(route.request().url());
+    return route.fulfill({ status: 200, contentType: 'text/html', body: '' });
+  });
+  const errors = collectErrors(page);
+  await page.goto('/');
+  const cover = page.locator('#serie a[data-youtube]');
+  await cover.scrollIntoViewIfNeeded();
+  await expect(cover).toHaveAttribute('href', 'https://www.youtube.com/watch?v=DnIWaF6eD3U');
+  expect(asked).toEqual([]);
+  await cover.click();
+  await expect(page.locator('#serie iframe')).toHaveAttribute(
+    'src',
+    /^https:\/\/www\.youtube-nocookie\.com\/embed\/DnIWaF6eD3U\?.*autoplay=1$/,
+  );
+  await expect(cover).toHaveCount(0);
+  await expect.poll(() => asked.length).toBeGreaterThan(0);
+  expect(errors).toEqual([]);
+});
+
 test('the phone mockups show the app screenshots', async ({ page }) => {
   await page.goto('/');
   const shots = page.locator('.video-slot.phone img');

@@ -2,6 +2,7 @@
 // countdown, the demo conversation with the Woods and the Alunos Fundadores waitlist form, which posts
 // to /api/founders. Staff invite each founder from the admin; the invitation opens the app's sign-up.
 // The CSP forbids innerHTML: every node is built with the DOM API.
+import { youtubeEmbedUrl } from '@tie/shared/domain/youtube';
 import '@tie/ui/css/fonts.css';
 import './site.css';
 import { type Fase, SITE } from './config';
@@ -53,6 +54,24 @@ if (FASE === 'pre' && cdBox && !cdBox.hidden) {
   };
   tick();
   setInterval(tick, 30000);
+}
+
+/* ---------- YouTube video: the cover becomes the player on click ---------- */
+
+for (const capa of document.querySelectorAll<HTMLAnchorElement>('a[data-youtube]')) {
+  capa.addEventListener('click', (e) => {
+    // Ctrl/Shift/middle click keep opening the video on YouTube.
+    if (e.ctrlKey || e.metaKey || e.shiftKey) return;
+    e.preventDefault();
+    const frame = document.createElement('iframe');
+    frame.title = 'Episódio 1: Meet the Woods';
+    frame.allow = 'autoplay; encrypted-media; fullscreen; picture-in-picture';
+    frame.allowFullscreen = true;
+    frame.referrerPolicy = 'strict-origin-when-cross-origin';
+    frame.src = `${youtubeEmbedUrl(capa.dataset.youtube ?? '', location.origin)}&autoplay=1`;
+    capa.replaceWith(frame);
+    frame.focus();
+  });
 }
 
 /* ---------- Talk to the Woods ---------- */

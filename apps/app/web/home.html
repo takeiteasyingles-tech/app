@@ -150,11 +150,14 @@
                 <li>Gramática explicada em português, com as armadilhas de quem fala a nossa língua.</li>
               </ul>
             </div>
-            <!-- VIDEO 2 · Series trailer (16:9). Shows the opening titles for now. -->
+            <!-- VIDEO 2 · Episode 1 on YouTube (16:9). The cover turns into the player on click (main.ts), so
+                 nothing loads from YouTube before that; without the script it opens the video there. -->
             <div>
               <div class="video-slot wide">
-                <!-- biome-ignore lint/a11y/useMediaCaption: the opening titles have music and no dialogue -->
-                <video src="/src/site/media/vinheta.mp4" poster="/src/site/media/main-street.jpg" controls playsinline preload="none"></video>
+                <a class="video-capa" href="https://www.youtube.com/watch?v=DnIWaF6eD3U" data-youtube="DnIWaF6eD3U" target="_blank" rel="noopener">
+                  <img src="/src/site/media/main-street.jpg" alt="Assistir ao vídeo: Episódio 1, Meet the Woods" loading="lazy" />
+                  <span class="video-play" aria-hidden="true"></span>
+                </a>
               </div>
               <p class="small muted mt10">Main Street, Beacon. A Woods &amp; Beans fica à direita.</p>
             </div>
@@ -409,11 +412,11 @@
               <span class="status on" data-fase="ate-oficial">Ep. 1 a 4 grátis no lançamento · completa em fev/2027</span>
               <span class="status on" data-fase="oficial">Disponível</span>
             </li>
-            <li class="temp"><span class="n">2</span><div><b>Behind the Counter</b><span>O mestrado, a loja e o primeiro apartamento</span></div><span class="cefr">A1+</span><span class="status">Em produção</span></li>
-            <li class="temp"><span class="n">3</span><div><b>Under Pressure</b><span>A rotina da loja, a primeira inspeção, o primeiro inverno</span></div><span class="cefr">A2</span><span class="status">Em produção</span></li>
+            <li class="temp"><span class="n">2</span><div><b>Behind the Counter</b><span>A rotina da loja, a primeira inspeção, o primeiro inverno</span></div><span class="cefr">A1+</span><span class="status">Em produção</span></li>
+            <li class="temp"><span class="n">3</span><div><b>Under Pressure</b><span>Crise, reclamação e uma equipe para treinar</span></div><span class="cefr">A2</span><span class="status">Em produção</span></li>
             <li class="temp"><span class="n">4</span><div><b>Helping Hand</b><span>As primeiras viagens a Nova York para vender café</span></div><span class="cefr">A2+ / B1</span><span class="status">Em produção</span></li>
             <li class="temp"><span class="n">5</span><div><b>The Deal</b><span>Negociação e primeiro contrato</span></div><span class="cefr">B1</span><span class="status">Em produção</span></li>
-            <li class="temp"><span class="n">6</span><div><b>Life Is Good</b><span>Crise, reclamação e uma equipe para treinar</span></div><span class="cefr">B1+</span><span class="status">Em produção</span></li>
+            <li class="temp"><span class="n">6</span><div><b>Life Is Good</b><span>O mestrado, a loja e o primeiro apartamento</span></div><span class="cefr">B1+</span><span class="status">Em produção</span></li>
             <li class="temp"><span class="n">7</span><div><b>Going Big</b><span>Feira de negócios, investidor e segundo ponto de venda</span></div><span class="cefr">B2</span><span class="status">Em produção</span></li>
             <li class="temp"><span class="n">8</span><div><b>Full Circle</b><span>Importação, exportação e a volta ao Brasil</span></div><span class="cefr">B2+</span><span class="status">Em produção</span></li>
           </ul>
