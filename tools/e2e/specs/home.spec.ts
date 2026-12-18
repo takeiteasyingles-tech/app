@@ -182,6 +182,39 @@ test('the series video loads nothing from YouTube until its cover is clicked', a
   expect(errors).toEqual([]);
 });
 
+test('Termos and Privacidade open over the landing, from the form and the footer', async ({ page }) => {
+  const errors = collectErrors(page);
+  await page.goto('/');
+  const dialog = page.getByRole('dialog');
+  for (const place of ['#check-termos', '.site-footer']) {
+    const termos = page.locator(`${place} a[data-doc="termos"]`);
+    await termos.click();
+    await expect(dialog).toHaveAccessibleName('Termos de Uso');
+    await expect(dialog).toContainText('Os 4 primeiros episódios são gratuitos para sempre.');
+    await page.keyboard.press('Escape');
+    await expect(dialog).toHaveCount(0);
+    await expect(termos).toBeFocused();
+
+    await page.locator(`${place} a[data-doc="privacidade"]`).click();
+    await expect(dialog).toHaveAccessibleName('Política de Privacidade');
+    // The text scrolls to its end inside the window.
+    const last = dialog.getByText(/contato@takeiteasyingles\.com\.br/);
+    await last.scrollIntoViewIfNeeded();
+    await expect(last).toBeInViewport({ ratio: 1 });
+    await dialog.getByRole('button', { name: 'Fechar' }).click();
+    await expect(dialog).toHaveCount(0);
+  }
+  // A click outside closes it too. Reading the Termos never ticks the box, nor leaves the landing.
+  await page.locator('#check-termos a[data-doc="termos"]').click();
+  await expect(dialog).toBeVisible();
+  await page.mouse.click(4, 4);
+  await expect(dialog).toHaveCount(0);
+  await expect(page.locator('#f-termos')).not.toBeChecked();
+  await expect(page).toHaveURL(/\/$/);
+  expect(page.context().pages()).toHaveLength(1);
+  expect(errors).toEqual([]);
+});
+
 test('the phone mockups show the app screenshots', async ({ page }) => {
   await page.goto('/');
   const shots = page.locator('.video-slot.phone img');

@@ -5,6 +5,7 @@
 import { youtubeEmbedUrl } from '@tie/shared/domain/youtube';
 import '@tie/ui/css/fonts.css';
 import './site.css';
+import { isLegalDoc, LEGAL_DOCS, type LegalDoc } from '../legalDocs';
 import { type Fase, SITE } from './config';
 import { CONVERSAS, type Opcao, type Personagem, RESULTADOS, type Tipo } from './conversa';
 
@@ -71,6 +72,50 @@ for (const capa of document.querySelectorAll<HTMLAnchorElement>('a[data-youtube]
     frame.src = `${youtubeEmbedUrl(capa.dataset.youtube ?? '', location.origin)}&autoplay=1`;
     capa.replaceWith(frame);
     frame.focus();
+  });
+}
+
+/* ---------- Termos de Uso and Política de Privacidade, in a window over the page ---------- */
+
+/** The native modal dialog keeps focus inside, closes on Escape and gives focus back to the link. */
+function abrirDocumento(doc: LegalDoc) {
+  const d = LEGAL_DOCS[doc];
+  const fechar = el('button', 'doc-fechar', '×');
+  fechar.type = 'button';
+  fechar.setAttribute('aria-label', 'Fechar');
+  const titulo = el('h2', '', d.title);
+  titulo.id = 'doc-titulo';
+  const versao = el('p', 'small muted');
+  versao.hidden = true;
+  const texto = el('div', 'doc-texto', el('p', '', d.intro));
+  for (const { h, t } of d.items) texto.append(el('h3', '', h), el('p', '', t));
+  texto.append(versao);
+  const janela = el('dialog', 'doc', el('div', 'doc-topo', titulo, fechar), texto);
+  janela.setAttribute('aria-labelledby', titulo.id);
+  fechar.addEventListener('click', () => janela.close());
+  // The content covers the whole box, so a click on the dialog itself is a click on the backdrop.
+  janela.addEventListener('click', (e) => {
+    if (e.target === janela) janela.close();
+  });
+  janela.addEventListener('close', () => janela.remove());
+  document.body.append(janela);
+  janela.showModal();
+  siteConfig().then(
+    (c) => {
+      versao.textContent = `Versão ${c.termsVersion}`;
+      versao.hidden = !c.termsVersion;
+    },
+    () => {},
+  );
+}
+
+for (const link of document.querySelectorAll<HTMLAnchorElement>('a[data-doc]')) {
+  link.addEventListener('click', (e) => {
+    const doc = link.dataset.doc;
+    // Ctrl/Shift/middle click keep opening the document in the app, in another tab.
+    if (e.ctrlKey || e.metaKey || e.shiftKey || !isLegalDoc(doc)) return;
+    e.preventDefault();
+    abrirDocumento(doc);
   });
 }
 

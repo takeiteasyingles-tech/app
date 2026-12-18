@@ -70,8 +70,9 @@ eight seasons Seeds of a Dream, Behind the Counter, Under Pressure, Helping Hand
 Going Big and Full Circle; the app still lists the `seasons` rows of the CMS. The Mic mockup is a real app
 screen with the orb (`MicAvatar` `elevenlabs`). "Assista" plays Episode 4 from YouTube: a local cover that
 a click replaces with the youtube-nocookie iframe. The Termos de Uso and the Política de Privacidade
-(`screens/entrada/legal.tsx`) are numbered sections with the reviewed text; `terms.version` was not
-changed.
+(text in `web/src/legalDocs.ts`) are numbered sections with the reviewed text; the app opens them on the
+auth routes and the landing in a `<dialog>` of its own (the links' `href` still points to the app). The
+Termos promise the first 4 episodes free, as the landing does; `terms.version` was not changed.
 
 ### Own SMTP server (2026-12-12)
 

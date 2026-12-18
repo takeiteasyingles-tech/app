@@ -1673,6 +1673,84 @@ section {
   gap: 8px;
 }
 
+/* ---------- Termos de Uso and Política de Privacidade (main.ts abrirDocumento) ---------- */
+.doc {
+  width: min(640px, calc(100vw - 32px));
+  max-width: none;
+  max-height: min(840px, calc(100% - 48px));
+  padding: 0;
+  border: 0;
+  border-radius: 22px;
+  overflow: hidden;
+  background: var(--creme);
+  color: var(--grafite);
+  box-shadow: 0 30px 80px -20px rgba(10, 30, 63, 0.7);
+}
+.doc[open] {
+  display: flex;
+  flex-direction: column;
+}
+.doc::backdrop {
+  background: rgba(10, 30, 63, 0.7);
+}
+/* The page behind does not scroll, and keeps its scrollbar's space so nothing shifts. The backdrop does
+   not cover that space: it shows the root's background. */
+html:has(.doc[open]) {
+  overflow: hidden;
+  scrollbar-gutter: stable;
+  background: var(--navy-deep);
+}
+.doc-topo {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 20px 20px 16px 28px;
+  border-bottom: 1px solid var(--linha);
+}
+.doc-topo h2 {
+  font-size: clamp(1.35rem, 5vw, 1.75rem);
+}
+.doc-fechar {
+  flex: none;
+  width: 44px;
+  height: 44px;
+  border: 1px solid var(--linha);
+  border-radius: 50%;
+  background: var(--branco);
+  color: var(--navy);
+  font: 400 26px / 1 var(--texto);
+  cursor: pointer;
+}
+.doc-fechar:hover {
+  border-color: var(--navy);
+}
+.doc-texto {
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 20px 28px 32px;
+}
+.doc-texto h3 {
+  font-size: 1.05rem;
+  margin: 20px 0 4px;
+}
+.doc-texto p {
+  margin: 0;
+  overflow-wrap: break-word;
+}
+.doc-texto .small {
+  margin-top: 20px;
+}
+@media (max-width: 480px) {
+  .doc-topo {
+    padding: 16px 14px 14px 20px;
+  }
+  .doc-texto {
+    padding: 16px 20px 28px;
+  }
+}
+
 /* ---------- Phases (pre-premiere / on air) ---------- */
 /* pre = until 30/11 · live = from 01/12 · ate-oficial = until the official launch (Feb/27) · oficial = after it */
 [data-fase="live"],
