@@ -1,7 +1,8 @@
 /// <reference lib="webworker" />
 // tie-app service worker (vite-plugin-pwa injectManifest, spec 04 §5 "Service worker").
-// - Shell: precached (self.__WB_MANIFEST); navigations fall back to the precached index.html, except /
-//   (the course home, the landing page for everyone): that one goes to the network, the shell offline.
+// - Shell: precached (self.__WB_MANIFEST). Navigations ask the network first, so a new version shows the
+//   first time the app opens after a deploy, and get the precached index.html offline or when the
+//   network is slow (the app). / is the course home, the landing page for everyone: never the shell online.
 // - /api/content/v/*: CacheFirst (versioned, immutable snapshots).
 // - /api/content/manifest and GET /api/me*: NetworkFirst with a 3 s timeout (offline start);
 //   /api/me/export is never cached.
@@ -12,7 +13,7 @@
 //   stored in IndexedDB (workbox-background-sync) and replayed by Background Sync (or on the next SW
 //   start / an explicit flush), with the same Idempotency-Key, so the server applies them once.
 //   The page gets 202 {queued:true} with X-Tie-Outbox: queued.
-// - Updates wait for the page: the shell shows a prompt and posts SKIP_WAITING (see register.ts). The
+// - Updates wait for the page: it picks a safe moment and posts SKIP_WAITING (core/appUpdate.ts). The
 //   one exception repairs a precache that holds the landing page as the shell (see "Repair" below).
 import { Queue } from 'workbox-background-sync';
 import { CacheableResponsePlugin } from 'workbox-cacheable-response';
@@ -45,23 +46,31 @@ precacheAndRoute(self.__WB_MANIFEST, { directoryIndex: '' });
 
 const appShell = createHandlerBoundToURL('/index.html');
 
+/** How long opening the app waits for the published page before using the copy on the phone. */
+const SHELL_WAIT_MS = 2500;
+
+/** The published page, or null offline, on an error or after `ms` (0 = no limit). */
+async function fromNetwork(request: Request, ms: number): Promise<Response | null> {
+  const asked = fetch(request).then(
+    (res) => (res.ok ? res : null),
+    () => null,
+  );
+  if (!ms) return asked;
+  return Promise.race([asked, new Promise<null>((done) => setTimeout(() => done(null), ms))]);
+}
+
 /**
- * Navigations get the precached shell, except `/`: it is the course home, the landing page for
- * everyone (worker/src/routes/home.ts), which is not precached, so it comes from the network. Offline,
- * the shell answers there instead: an app installed with the old start URL (/#/inicio) still opens.
+ * Navigations get the published page: with the copy on the phone first, a deploy only showed on the
+ * second visit. Offline, or when the network is slow, the precached shell answers. `/` is the course
+ * home, the landing page for everyone (worker/src/routes/home.ts), which is not precached: it waits for
+ * the network as long as it takes, and offline the shell answers there too (an app installed with the
+ * old start URL, /#/inicio, still opens).
  */
 registerRoute(
   new NavigationRoute(
     async (options) => {
-      if (options.url.pathname === '/') {
-        try {
-          const res = await fetch(options.request);
-          if (res.ok) return res;
-        } catch {
-          // Offline: the shell below.
-        }
-      }
-      return appShell(options);
+      const page = await fromNetwork(options.request, options.url.pathname === '/' ? 0 : SHELL_WAIT_MS);
+      return page ?? appShell(options);
     },
     {
       denylist: [/^\/api\//, /^\/m\//, /^\/sw\.js$/, /^\/manifest\.webmanifest$/, /^\/home(\.html)?$/, /^\/site\//],

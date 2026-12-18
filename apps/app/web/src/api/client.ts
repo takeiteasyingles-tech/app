@@ -110,7 +110,21 @@ async function toApiError(res: Response): Promise<ApiError> {
   return new ApiError(codeForStatus(res.status));
 }
 
+let writes = 0;
+/** Writes without an answer yet (a reload into a new version waits for them). */
+export const pendingWrites = (): number => writes;
+
 export async function call<E extends EndpointDef>(ep: E, opts: CallOptions<E> = {}): Promise<ResOf<E>> {
+  if (ep.method === 'GET') return send(ep, opts);
+  writes++;
+  try {
+    return await send(ep, opts);
+  } finally {
+    writes--;
+  }
+}
+
+async function send<E extends EndpointDef>(ep: E, opts: CallOptions<E>): Promise<ResOf<E>> {
   const headers: Record<string, string> = { Accept: 'application/json' };
   let body: BodyInit | undefined;
   if (opts.form) body = opts.form;
