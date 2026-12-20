@@ -94,7 +94,19 @@ describe('scene captions', () => {
       expect(sent[1]?.url).not.toBe(sent[0]?.url);
     });
 
-    it('explains what went wrong', async () => {
+    it('goes on when Google is busy, cuts the answer or a model is out of quota', async () => {
+      const ok = says({ lines: [{ start: '00:01', end: '00:02', en: 'Hi!', pt: 'Oi!' }] });
+      const cut = Response.json({ candidates: [{ finishReason: 'RECITATION' }] });
+      const sent = stubGemini((n) => [refuses(503, 'overloaded'), cut, ok][n - 1] as Response);
+      expect((await run()).body).toMatchObject({ source: 'ia', problem: null, lines: [{ t: 1, en: 'Hi!' }] });
+      expect(sent).toHaveLength(3);
+      vi.unstubAllGlobals();
+      const quota = stubGemini((n) => (n === 1 ? refuses(429, 'Quota exceeded') : says({ lines: [] })));
+      expect((await run()).body).toMatchObject({ source: 'ia', problem: null });
+      expect(quota).toHaveLength(2);
+    });
+
+    it('explains what went wrong', { timeout: 20_000 }, async () => {
       const cases: [() => Response, string][] = [
         [() => refuses(400, 'API key not valid. Please pass a valid API key.'), 'key_refused'],
         [() => refuses(429, 'Quota exceeded'), 'quota'],
@@ -104,7 +116,10 @@ describe('scene captions', () => {
       ];
       for (const [answer, problem] of cases) {
         stubGemini(answer);
-        expect((await run()).body).toMatchObject({ source: 'demo', problem, lines: [] });
+        const { body } = await run();
+        expect(body).toMatchObject({ source: 'demo', problem, lines: [] });
+        // Only the vague reason carries Google's own words.
+        expect(!!body.detail).toBe(problem === 'failed');
         vi.unstubAllGlobals();
       }
     });

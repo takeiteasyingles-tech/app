@@ -34,6 +34,8 @@ export const SceneCaptionsRes = z.object({
   video: z.string(),
   /** Why there are no lines, when the AI could not run. */
   problem: SceneCaptionsProblem.nullable(),
+  /** With 'failed': what Google answered, for support (its HTTP status and message). */
+  detail: z.string().optional(),
   /** Empty with source 'ia' = the video has no speech. */
   lines: z.array(CaptionLine),
 });

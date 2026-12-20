@@ -21,7 +21,7 @@ const PROBLEM: Record<SceneCaptionsProblem, string> = {
   quota: 'A conta do Google chegou ao limite de uso. Tente mais tarde ou confira o plano no Google AI Studio.',
   video:
     'O Google não conseguiu abrir este vídeo. Ele precisa estar público no YouTube (não listado ou privado não serve).',
-  failed: 'O Google não respondeu desta vez. Tente de novo em instantes.',
+  failed: 'A IA do Google falhou nas várias tentativas. Tente de novo em alguns minutos.',
 };
 
 export const str = (v: unknown) => (typeof v === 'string' ? v.trim() : '');
@@ -36,6 +36,7 @@ export const youtubeOf = (d: Obj): string | null =>
 interface Generated {
   video: string;
   problem: SceneCaptionsProblem | null;
+  detail?: string;
   lines: object[];
 }
 
@@ -96,7 +97,11 @@ export function VideoCaptions({
       const res = await run(video, ac.signal);
       // The link changed while the AI was watching: these lines belong to another video.
       if (current.current !== res.video) return;
-      if (res.problem) setNote({ kind: 'warn', text: PROBLEM[res.problem] });
+      if (res.problem)
+        setNote({
+          kind: 'warn',
+          text: PROBLEM[res.problem] + (res.detail ? ` Resposta do Google: ${res.detail}` : ''),
+        });
       else if (!res.lines.length) setNote({ kind: 'warn', text: 'A IA não ouviu nenhuma fala neste vídeo.' });
       else {
         if (JSON.stringify(latest.current) !== before) {
@@ -164,7 +169,7 @@ export function VideoCaptions({
       {busy ? (
         <div class="ad-note bl" role="status">
           <Spinner size={16} />
-          <span>A IA está assistindo ao vídeo… (pode levar 1 ou 2 minutos)</span>
+          <span>A IA está assistindo ao vídeo… (costuma levar 1 ou 2 minutos; até 4 se o Google estiver cheio)</span>
         </div>
       ) : stale ? (
         <div class="ad-note" role="status">

@@ -10,7 +10,11 @@ import { ProviderError } from './providerError';
 
 const API = 'https://generativelanguage.googleapis.com/v1beta';
 /** Watching a few minutes of video takes a while; the admin shows that it is working. */
-const TIMEOUT_MS = 150_000;
+const TIMEOUT_MS = 120_000;
+/** All the tries of one request: each model in turn, then once more after a pause. */
+const TOTAL_MS = 240_000;
+const ROUNDS = 2;
+const PAUSE_MS = 1500;
 
 async function call(key: string, path: string, body?: unknown, timeout = TIMEOUT_MS): Promise<unknown> {
   let res: Response;
@@ -124,29 +128,49 @@ export async function geminiCaptions(key: string, videoId: string, ctx: CaptionC
       responseJsonSchema: ctx.speakers ? SPEAKER_SCHEMA : SCHEMA,
     },
   };
+  const until = Date.now() + TOTAL_MS;
+  let models: readonly string[] = GEMINI_VIDEO_MODELS;
   let last: unknown;
-  for (const model of GEMINI_VIDEO_MODELS) {
-    try {
-      const out = (await call(key, `models/${model}:generateContent`, body)) as {
-        candidates?: { content?: { parts?: { text?: string; thought?: boolean }[] } }[];
-      } | null;
-      const text = (out?.candidates?.[0]?.content?.parts ?? [])
-        .filter((p) => !p.thought)
-        .map((p) => p.text ?? '')
-        .join('');
-      let parsed: { lines?: unknown };
+  for (let round = 0; round < ROUNDS && models.length; round++) {
+    if (round) await new Promise((r) => setTimeout(r, PAUSE_MS));
+    const again: string[] = [];
+    for (const model of models) {
+      const left = until - Date.now();
+      if (left < 10_000) throw last;
       try {
-        parsed = JSON.parse(text) as { lines?: unknown };
-      } catch {
-        throw new ProviderError('the answer is not JSON', 'google');
+        return await watch(key, model, body, Math.min(TIMEOUT_MS, left));
+      } catch (err) {
+        last = err;
+        if (!(err instanceof ProviderError)) throw err;
+        // Overloaded, cut off or a broken answer: worth another go, here or on the next model.
+        if (err.status === undefined || err.status >= 500) again.push(model);
+        // Retired, or out of this model's own quota: only another model helps.
+        else if (err.status !== 404 && err.status !== 429) throw err;
       }
-      if (!Array.isArray(parsed?.lines)) throw new ProviderError('the answer has no lines', 'google');
-      return cleanCaptions(parsed.lines);
-    } catch (err) {
-      last = err;
-      // Another model only helps when this one is retired or overloaded.
-      if (!(err instanceof ProviderError && (err.status === 404 || err.status === 503))) throw err;
     }
+    models = again;
   }
   throw last;
+}
+
+/** One model's answer as clean captions. */
+async function watch(key: string, model: string, body: unknown, timeout: number): Promise<CaptionLine[]> {
+  const out = (await call(key, `models/${model}:generateContent`, body, timeout)) as {
+    candidates?: { finishReason?: string; content?: { parts?: { text?: string; thought?: boolean }[] } }[];
+    promptFeedback?: { blockReason?: string };
+  } | null;
+  const answer = out?.candidates?.[0];
+  const text = (answer?.content?.parts ?? [])
+    .filter((p) => !p.thought)
+    .map((p) => p.text ?? '')
+    .join('');
+  const why = out?.promptFeedback?.blockReason ?? answer?.finishReason ?? 'no answer';
+  let parsed: { lines?: unknown } | null;
+  try {
+    parsed = JSON.parse(text) as { lines?: unknown } | null;
+  } catch {
+    throw new ProviderError(`the answer is not JSON (${model}, ${why})`, 'google');
+  }
+  if (!Array.isArray(parsed?.lines)) throw new ProviderError(`the answer has no lines (${model}, ${why})`, 'google');
+  return cleanCaptions(parsed.lines);
 }

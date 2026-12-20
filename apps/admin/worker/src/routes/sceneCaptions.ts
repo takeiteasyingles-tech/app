@@ -22,9 +22,22 @@ function problemOf(err: unknown): SceneCaptionsProblem {
   return 'failed';
 }
 
+/** What Google answered when the reason above says too little. The key never appears in its messages. */
+function detailOf(err: unknown): string | undefined {
+  if (problemOf(err) !== 'failed') return undefined;
+  const status = err instanceof ProviderError ? err.status : undefined;
+  return `${status ? `${status} ` : ''}${err instanceof Error ? err.message : String(err)}`.slice(0, 200);
+}
+
 route(routes, api.run, async (c) => {
   const { video, ...context } = await bodyOf(c, api.run.body);
-  const demo = (problem: SceneCaptionsProblem): SceneCaptionsRes => ({ source: 'demo', video, problem, lines: [] });
+  const demo = (problem: SceneCaptionsProblem, detail?: string): SceneCaptionsRes => ({
+    source: 'demo',
+    video,
+    problem,
+    ...(detail ? { detail } : {}),
+    lines: [],
+  });
   if (!(await isEnabled(c.env.DB, FLAGS.aiEnabled))) return c.json(demo('ai_off'));
   const { google } = await readProviderKeys(c.env);
   if (!google) return c.json(demo('no_key'));
@@ -40,13 +53,19 @@ route(routes, api.run, async (c) => {
         error: err instanceof Error ? err.message.slice(0, 300) : String(err),
       }),
     );
-    return c.json(demo(problemOf(err)));
+    return c.json(demo(problemOf(err), detailOf(err)));
   }
 });
 
 route(routes, api.extraLines, async (c) => {
   const { video, ...context } = await bodyOf(c, api.extraLines.body);
-  const demo = (problem: SceneCaptionsProblem): ExtraLinesRes => ({ source: 'demo', video, problem, lines: [] });
+  const demo = (problem: SceneCaptionsProblem, detail?: string): ExtraLinesRes => ({
+    source: 'demo',
+    video,
+    problem,
+    ...(detail ? { detail } : {}),
+    lines: [],
+  });
   if (!(await isEnabled(c.env.DB, FLAGS.aiEnabled))) return c.json(demo('ai_off'));
   const { google } = await readProviderKeys(c.env);
   if (!google) return c.json(demo('no_key'));
@@ -69,7 +88,7 @@ route(routes, api.extraLines, async (c) => {
         error: err instanceof Error ? err.message.slice(0, 300) : String(err),
       }),
     );
-    return c.json(demo(problemOf(err)));
+    return c.json(demo(problemOf(err), detailOf(err)));
   }
 });
 
