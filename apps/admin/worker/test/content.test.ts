@@ -74,6 +74,23 @@ describe('content CRUD', () => {
     expect(back.body.item).toMatchObject({ sceneMedia: 'm-video', sceneYoutube: null });
   });
 
+  it("stores the look of an Extra's captions, and an update without it keeps it (0029)", async () => {
+    const path = p(C.extras.update.path, 'woods-and-beans');
+    const lines = [{ who: 'Maggie', en: 'Hi!', pt: 'Oi!', t: 1, end: 2.5 }];
+    const set = await editor.client.json(path, {
+      method: 'PUT',
+      json: { sceneYoutube: 'dQw4w9WgXcQ', linesVideo: 'dQw4w9WgXcQ', lines, captionStyle: defaultCaptionStyle },
+    });
+    expect(set.status, JSON.stringify(set.body)).toBe(200);
+    expect(set.body.item).toMatchObject({ lines, captionStyle: defaultCaptionStyle });
+    const rename = await editor.client.json(path, { method: 'PUT', json: { title: 'Woods & Beans' } });
+    expect(rename.body.item.captionStyle).toEqual(defaultCaptionStyle);
+    const bad = await editor.client.json(path, { method: 'PUT', json: { captionStyle: { bottom: 10 } } });
+    expect(bad.status).toBe(400);
+    const reset = await editor.client.json(path, { method: 'PUT', json: { captionStyle: null } });
+    expect(reset.body.item.captionStyle).toBeNull();
+  });
+
   it('stores the scene captions, and an update without them keeps them (0026)', async () => {
     const path = p(C.episodes.update.path, 1);
     const sceneCaptions = [{ t: 1, end: 2.5, en: 'Hi!', pt: 'Oi!' }];

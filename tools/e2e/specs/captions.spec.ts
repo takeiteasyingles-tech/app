@@ -36,6 +36,8 @@ const LINES = [
   },
 ];
 
+const STYLE = { ...defaultCaptionStyle, en: { ...defaultCaptionStyle.en, color: '#33ccff' } };
+
 /** Answers "listening" and "playVideo" like YouTube's player; window.tell() sends what the test wants. */
 const FAKE_PLAYER = `<!doctype html><body style="margin:0;background:#345"><script>
   window.tell = (info) => parent.postMessage(JSON.stringify({ event: 'infoDelivery', info }), '*');
@@ -85,7 +87,7 @@ async function openScene(ctx: BrowserContext, page: Page, sceneCaptions: typeof 
         lookAudio: null,
         sceneYoutube: VIDEO,
         sceneCaptions,
-        sceneCaptionStyle: { ...defaultCaptionStyle, en: { ...defaultCaptionStyle.en, color: '#33ccff' } },
+        sceneCaptionStyle: STYLE,
       },
     });
   });
@@ -293,9 +295,8 @@ for (const name of ['android', 'android-sem-giro', 'iphone'] as const) {
   });
 }
 
-test('an Extra video opens lying down on a phone, except to dub', async ({ browser }) => {
-  const ctx = await browser.newContext(PHONE);
-  await asIphone(ctx);
+/** Woods & Beans with the video, its lines timed. */
+async function withExtraVideo(ctx: BrowserContext): Promise<void> {
   await ctx.addCookies([
     { name: COOKIES.app, value: sessionToken(KEY), url: sl.origin, httpOnly: true, sameSite: 'Lax' },
   ]);
@@ -303,12 +304,18 @@ test('an Extra video opens lying down on a phone, except to dub', async ({ brows
     const res = await route.fetch();
     const x = (await res.json()) as { lines: object[] };
     const lines = x.lines.map((l, i) => ({ ...l, t: 2 + i * 4, end: 5 + i * 4 }));
-    await route.fulfill({ response: res, json: { ...x, sceneYoutube: VIDEO, lines } });
+    await route.fulfill({ response: res, json: { ...x, sceneYoutube: VIDEO, lines, captionStyle: STYLE } });
   });
   if (!REAL)
     await ctx.route('https://www.youtube-nocookie.com/**', (route) =>
       route.fulfill({ contentType: 'text/html', body: FAKE_PLAYER }),
     );
+}
+
+test('an Extra video opens lying down on a phone, except to dub', async ({ browser }) => {
+  const ctx = await browser.newContext(PHONE);
+  await asIphone(ctx);
+  await withExtraVideo(ctx);
   const page = await ctx.newPage();
   await page.goto('/app#/extra/woods-and-beans/assistir');
   const poster = page.locator('.pl-yt-poster');
@@ -321,10 +328,27 @@ test('an Extra video opens lying down on a phone, except to dub', async ({ brows
   await expectLying(page, '.scene');
   if (REAL) await page.waitForTimeout(5000);
   else await tell(page, { currentTime: 2.5, playerState: 1 });
-  await expect(page.locator('.scene .sub')).toBeVisible();
+  // The lesson's caption, in the look staff chose, both languages over the picture.
+  const band = page.locator('.scene .yt-cc-b');
+  await expect(band).toBeVisible();
+  await expect(band.locator('[lang="en"]')).toHaveCSS('color', 'rgb(51, 204, 255)');
+  await expect(band.locator('[lang="pt-BR"]')).toBeVisible();
   await page.screenshot({ path: `${OUT}extra-deitado.png` });
   await page.locator('.x-full').tap();
   await expect(page.locator('.scene.tie-ffull')).toHaveCount(0);
+  await page.waitForTimeout(300);
+  await page.screenshot({ path: `${OUT}extra-em-pe-legenda.png` });
+  await page.getByRole('button', { name: 'EN', exact: true }).tap();
+  if (!REAL) {
+    await expect(band.locator('[lang="pt-BR"]')).toHaveCount(0);
+    await page.getByRole('button', { name: 'Sem', exact: true }).tap();
+    await expect(band).toHaveCount(0);
+    await page.getByRole('button', { name: 'EN+PT', exact: true }).tap();
+    // A word of the caption still opens its sheet.
+    await band.locator('.w').first().tap();
+    await expect(page.getByRole('dialog')).toBeVisible();
+    await page.getByRole('button', { name: 'Fechar', exact: true }).tap();
+  }
 
   // The dub needs the buttons below the picture: it stays on the page.
   await page.goto('/app#/extras');
@@ -333,6 +357,35 @@ test('an Extra video opens lying down on a phone, except to dub', async ({ brows
   await page.getByRole('button', { name: 'Assistir', exact: true }).tap();
   if (!REAL) await expect.poll(() => heard(page)).toContain('playVideo');
   await expect(page.locator('.scene.tie-ffull')).toHaveCount(0);
+  await ctx.close();
+});
+
+test('an Extra video shows the lesson captions on a computer, with and without fullscreen', async ({ browser }) => {
+  const ctx = await browser.newContext({
+    viewport: { width: 1366, height: 768 },
+    deviceScaleFactor: 1,
+    locale: 'pt-BR',
+    serviceWorkers: 'block',
+    baseURL: sl.origin,
+  });
+  await withExtraVideo(ctx);
+  const page = await ctx.newPage();
+  await page.goto('/app#/extra/woods-and-beans/assistir');
+  await page.locator('.pl-yt-poster').click({ timeout: 20_000 });
+  if (REAL) await page.waitForTimeout(5000);
+  else await tell(page, { currentTime: 2.5, playerState: 1 });
+  const band = page.locator('.scene .yt-cc-b');
+  for (const name of ['pagina', 'tela-cheia']) {
+    if (name === 'tela-cheia') await page.locator('.x-full').click();
+    await page.waitForTimeout(500);
+    await expect(band.locator('[lang="pt-BR"]')).toBeVisible();
+    await page.screenshot({ path: `${OUT}extra-desktop-${name}.png` });
+    const pic = await page.locator('.scene .yt-crop').boundingBox();
+    const now = await band.locator('.yt-cc-t').boundingBox();
+    if (!now || !pic) throw new Error('Missing picture or captions');
+    expect(now.y).toBeGreaterThanOrEqual(pic.y);
+    expect(now.y + now.height).toBeLessThanOrEqual(pic.y + pic.height);
+  }
   await ctx.close();
 });
 

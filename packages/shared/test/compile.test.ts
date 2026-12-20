@@ -527,6 +527,10 @@ describe('compileContent', () => {
     // Made for another video, or no video at all: the script ships without times.
     const other = await extra({ scene_youtube: 'dQw4w9WgXcQ', lines_video: '40dC6H7FpcQ' });
     expect(other.lines[0]).toEqual({ who: 'Maggie', en: 'Hi', pt: 'Oi' });
+    // The captions' look (0029) goes with the timed lines only.
+    const look = { scene_youtube: 'dQw4w9WgXcQ', caption_style: JSON.stringify(defaultCaptionStyle) };
+    expect((await extra(look)).captionStyle).toEqual(defaultCaptionStyle);
+    expect((await extra({ ...look, lines_video: '40dC6H7FpcQ' })).captionStyle).toBeUndefined();
     const still = await extra({ lines_video: 'dQw4w9WgXcQ' });
     expect(still.sceneYoutube).toBeUndefined();
     expect(still.lines[1]).toEqual({ who: 'Lucas', en: 'Two lattes.', pt: 'Dois lattes.' });

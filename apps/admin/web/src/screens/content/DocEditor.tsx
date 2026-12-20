@@ -2,8 +2,8 @@
 // load, the tabs (kept in ?aba=), the browser-side validation, the save bar (Ctrl+S), the leave guard,
 // deletion and an optional live preview. `persist` saves what changed and returns the new baseline;
 // when it fails midway it throws PartialSave with what did land, so only the rest stays unsaved.
-import type { ComponentChildren } from 'preact';
-import { useEffect, useMemo, useState } from 'preact/hooks';
+import { type ComponentChildren, Fragment } from 'preact';
+import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { errorMessage, issuesOf } from '../../api';
 import { go, setLeaveGuard, setQuery } from '../../router';
 import { useLoad } from '../../ui/async';
@@ -43,11 +43,15 @@ export interface DocEditorProps<D extends Record<string, unknown>> {
   normalize?: (d: D) => D;
   persist: (base: D, draft: D) => Promise<D>;
   /** Tab of an error path (to jump to the first error). */
-  tabOf?: (path: string) => string;
+  tabOf?: (path: string, d: D) => string;
   remove?: { id: string; body: string; run: () => Promise<unknown>; after: string };
-  preview?: (d: D, tab: string) => ComponentChildren;
-  /** A tool above the form in the card (Extras → Roteiro: generate the lines from the video). */
-  top?: (d: D, set: (fn: (d: D) => D) => void, tab: string) => ComponentChildren;
+  /** `row`: the row of a paired list staff are editing (a line of captions). */
+  preview?: (d: D, tab: string, row: number) => ComponentChildren;
+  /** A tool right before the field `before`, in the tabs that have it (Extras: the captions card). */
+  insert?: {
+    before: string;
+    render: (d: D, set: (fn: (d: D) => D) => void, tab: string, row: number) => ComponentChildren;
+  };
   /** Extra panels after the form (persona, usage notes…). */
   after?: (d: D) => ComponentChildren;
   header?: (d: D) => ComponentChildren;
@@ -64,6 +68,12 @@ export function DocEditor<D extends Record<string, unknown>>(p: DocEditorProps<D
   const [busy, setBusy] = useState(false);
   const [savedAt, setSavedAt] = useState<number | null>(null);
   const [view, setView] = useState<'edit' | 'preview'>('edit');
+  const [row, setRow] = useState(0);
+  // Each tab opens at its top: a long one (captions) leaves the page scrolled past a short one.
+  const split = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    split.current?.closest('.scroll')?.scrollTo({ top: 0 });
+  }, [tab]);
   useEffect(() => {
     if (!load.data) return;
     setBase(load.data);
@@ -74,7 +84,11 @@ export function DocEditor<D extends Record<string, unknown>>(p: DocEditorProps<D
   useLeaveGuard(dirty);
   const tabErrors = useMemo(() => {
     const out: Record<string, number> = {};
-    if (p.tabOf) for (const k of Object.keys(errors)) out[p.tabOf(k)] = (out[p.tabOf(k)] ?? 0) + 1;
+    if (p.tabOf && draft)
+      for (const k of Object.keys(errors)) {
+        const t = p.tabOf(k, draft);
+        out[t] = (out[t] ?? 0) + 1;
+      }
     return out;
   }, [errors]);
 
@@ -86,7 +100,7 @@ export function DocEditor<D extends Record<string, unknown>>(p: DocEditorProps<D
     setErrors(errs);
     const keys = Object.keys(errs);
     if (keys.length) {
-      const first = p.tabOf?.(keys[0] as string);
+      const first = p.tabOf?.(keys[0] as string, d);
       if (first && first !== tab) setQuery({ aba: first });
       toast('Há campos para corrigir.', 'warn');
       return;
@@ -136,6 +150,9 @@ export function DocEditor<D extends Record<string, unknown>>(p: DocEditorProps<D
       }
     : null;
 
+  const specs = p.specs[tab] ?? p.specs[''] ?? [];
+  const cut = p.insert ? specs.findIndex((s) => s.k === p.insert?.before) : -1;
+  const update = (fn: (d: D) => D) => setDraft((x) => (x ? fn(x) : x));
   const hasPreview = !!p.preview;
   const showPreview = hasPreview && (wide.value || view === 'preview');
   const showEditor = !hasPreview || wide.value || view === 'edit';
@@ -196,20 +213,24 @@ export function DocEditor<D extends Record<string, unknown>>(p: DocEditorProps<D
           ) : null}
           <DraftNote />
           <ErrorSummary errors={errors} specs={p.allSpecs} idp={p.idp} />
-          <div class={`ad-split${hasPreview ? ' with-preview' : ''}`}>
+          <div class={`ad-split${hasPreview ? ' with-preview' : ''}`} ref={split}>
             {showEditor ? (
-              <section class="card ad-card">
-                {p.top?.(draft, (fn) => setDraft((x) => (x ? fn(x) : x)), tab)}
-                <Form
-                  specs={p.specs[tab] ?? p.specs[''] ?? []}
-                  value={draft}
-                  set={(fn) => setDraft((x) => (x ? fn(x) : x))}
-                  errors={errors}
-                  idp={p.idp}
-                />
+              <section
+                class="card ad-card"
+                onFocusIn={(event) => {
+                  const el = (event.target as HTMLElement).closest<HTMLElement>('[data-pair-index]');
+                  if (el) setRow(Number(el.dataset.pairIndex));
+                }}
+              >
+                {(cut < 0 ? [specs] : [specs.slice(0, cut), specs.slice(cut)]).map((part, i) => (
+                  <Fragment key={`${tab}${i}`}>
+                    {i > 0 ? p.insert?.render(draft, update, tab, row) : null}
+                    <Form specs={part} value={draft} set={update} errors={errors} idp={p.idp} />
+                  </Fragment>
+                ))}
               </section>
             ) : null}
-            {showPreview ? p.preview?.(draft, tab) : null}
+            {showPreview ? p.preview?.(draft, tab, row) : null}
           </div>
           {p.after?.(draft)}
           <SaveBar

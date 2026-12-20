@@ -425,6 +425,8 @@ export const ExtraRow = z.object({
   sceneYoutube: YoutubeVideo.nullable().default(null),
   /** The YouTube id the lines' times were made for; they ship only while it is the Extra's. null = by hand. */
   linesVideo: z.string().regex(YOUTUBE_ID_RE).nullable().default(null),
+  /** PROD (0029): the look of the captions over that video. null = the app's default. */
+  captionStyle: CaptionStyle.nullable().default(null),
 });
 export type ExtraRow = z.infer<typeof ExtraRow>;
 

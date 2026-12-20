@@ -6,16 +6,18 @@
 // PROD (migration 0028, spec 05 "Extra video from YouTube"): an Extra with a YouTube video plays it in
 // place of the still scene. The script and the subtitles follow the video by the lines' times, the
 // buttons drive the video, and in dub mode the video pauses before each of the learner's lines (the
-// original voice is heard only through "Ouvir antes" / Repetir) and goes on after that line.
+// original voice is heard only through "Ouvir antes" / Repetir) and goes on after that line. Its subtitle
+// is the lesson's caption (CaptionOverlay, the look staff chose; migration 0029) with the tappable words.
 
 import { DEFAULT_ASSISTANT } from '@tie/shared/constants';
 import type { Extra, ExtraLine } from '@tie/shared/content/schema';
 import type { PronounceResult } from '@tie/shared/contracts/ai';
 import { assistantThe, getAssistant } from '@tie/shared/domain/assist';
+import { defaultCaptionStyle } from '@tie/shared/domain/captions';
 import { defaults } from '@tie/shared/domain/personalize';
 import { ApiError } from '@tie/shared/errors';
 import { activator, Btn, Icon, isPhone, Topbar } from '@tie/ui';
-import { FAKE_FULLSCREEN, useFullscreen, type YoutubeControl, YoutubeFrame } from '@tie/ui/components';
+import { CaptionOverlay, FAKE_FULLSCREEN, useFullscreen, type YoutubeControl, YoutubeFrame } from '@tie/ui/components';
 import { Fragment } from 'preact';
 import { useEffect, useRef } from 'preact/hooks';
 import { pronounce } from '../../core/aiClient';
@@ -563,8 +565,10 @@ export default function ExtraPlay({ params, q }: ScreenProps) {
   );
 
   // Phones: the translation sits on a strip under the picture (x-strip), so the subtitles cover less of it.
-  const ptBelow = !desk && !V.end && !(mine && V.dubState !== 'done') && V.subs === 'both';
+  // A video keeps both languages over the picture, as in the lessons.
+  const ptBelow = !video && !desk && !V.end && !(mine && V.dubState !== 'done') && V.subs === 'both';
   let subtitle = null;
+  let caption = null;
   // Over a video the subtitle shows while its line is heard (and on the learner's line it waits on).
   if (!V.end && (!video || V.cc || mine)) {
     if (mine && V.dubState !== 'done') {
@@ -576,6 +580,15 @@ export default function ExtraPlay({ params, q }: ScreenProps) {
           </span>
           <span class="en">{L.en}</span>
         </div>
+      );
+    } else if (V.subs !== 'off' && video) {
+      caption = (
+        <CaptionOverlay
+          line={{ en: L.en, pt: V.subs === 'both' ? L.pt : '' }}
+          style={x.captionStyle ?? defaultCaptionStyle}
+        >
+          {words}
+        </CaptionOverlay>
       );
     } else if (V.subs !== 'off') {
       subtitle = (
@@ -604,6 +617,7 @@ export default function ExtraPlay({ params, q }: ScreenProps) {
               if (alive.current && ref.current === V && !V.end) finishScene();
             }}
             onTap={act(vPlay)}
+            overlay={caption}
             inline
             bare
           />

@@ -1435,23 +1435,28 @@
 .app[data-layout="mobile"] .x-play .scene.x-yt {
   aspect-ratio: 16 / 9;
 }
-.app[data-layout="mobile"] .x-play .scene.x-yt.x-strip {
-  aspect-ratio: auto;
-  padding-top: calc(56.25% + 54px);
-}
 .x-play .x-ytv {
   position: absolute;
   inset: 0;
 }
-.x-play .scene.x-strip .x-ytv {
-  bottom: 54px;
-}
 .x-play .scene.x-yt .sub {
   pointer-events: none;
 }
-.x-play .scene.x-yt .sub .w,
-.x-play .scene.x-yt .sub .mute {
+.x-play .scene.x-yt .sub .mute,
+.x-play .yt-cc-b .w {
   pointer-events: auto;
+}
+/* The caption's words are tappable, as in the prototype's subtitle. */
+.x-play .yt-cc-b .w {
+  cursor: pointer;
+  border-radius: 4px;
+}
+.x-play .yt-cc-b .w:hover {
+  background: var(--blue);
+}
+.x-play .yt-cc-b .w:focus-visible {
+  outline: 2px solid #ffd27a;
+  outline-offset: 1px;
 }
 /* Only the picture and the subtitle over the video: the episode tag and the AI badge stay off it. */
 .x-play .scene.x-yt > .tag,
@@ -1492,17 +1497,11 @@
   height: auto;
   aspect-ratio: 16 / 9;
 }
-.x-play .scene.x-yt:is(:fullscreen, .tie-ffull)::after {
-  display: none;
-}
 .x-play .scene.x-yt:is(:fullscreen, .tie-ffull) .sub {
   bottom: 6cqh;
 }
 .x-play .scene.x-yt:is(:fullscreen, .tie-ffull) .sub .en {
   font-size: clamp(1.1rem, 2.6cqw, 2rem);
-}
-.x-play .scene.x-yt:is(:fullscreen, .tie-ffull) .sub .ptl {
-  font-size: clamp(0.95rem, 2cqw, 1.5rem);
 }
 /* While the script follows the video, the video stays in view: on desktop the script scrolls inside
    its own column (the page does not move), on phones the picture sticks on top of the page. */
@@ -1519,7 +1518,7 @@
   top: 0;
   z-index: 10;
 }
-/* The line kept in view clears the sticky picture (16:9 of the page width, plus the subtitle strip). */
+/* The line kept in view clears the sticky picture (16:9 of the page width). */
 .app[data-layout="mobile"] .x-play .x-ytlines .line {
-  scroll-margin-top: calc(56.25vw + 76px);
+  scroll-margin-top: calc(56.25vw + 22px);
 }

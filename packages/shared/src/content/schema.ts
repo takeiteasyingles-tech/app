@@ -225,10 +225,33 @@ export const ExtraLine = z.object({
 });
 export type ExtraLine = z.infer<typeof ExtraLine>;
 
+/** PROD (0027): the look of the captions over a YouTube video (episodes; Extras since 0029). */
+const captionColor = z.string().regex(/^#[0-9a-f]{6}$/i);
+const captionText = z
+  .object({
+    font: z.enum(captionFonts),
+    size: z.number().int().min(70).max(150),
+    weight: z.union([z.literal(400), z.literal(600), z.literal(700), z.literal(800)]),
+    color: captionColor,
+    shadow: captionColor,
+    strength: z.number().int().min(0).max(3),
+  })
+  .strict();
+export const CaptionStyle = z
+  .object({
+    en: captionText,
+    pt: captionText,
+    bottom: z.number().int().min(3).max(40),
+  })
+  .strict();
+export type CaptionStyle = z.infer<typeof CaptionStyle>;
+
 /** extra/{id}.json */
 export const Extra = ExtraMeta.extend({
   lines: z.array(ExtraLine),
   vocab: z.array(Bilingual),
+  /** PROD (0029): the look of the lines over the YouTube video. Absent = the default. */
+  captionStyle: CaptionStyle.optional(),
 });
 export type Extra = z.infer<typeof Extra>;
 
@@ -426,26 +449,6 @@ export const CaptionLine = z
   })
   .refine((l) => l.end > l.t, { path: ['end'], message: 'O fim precisa vir depois do início.' });
 export type CaptionLine = z.infer<typeof CaptionLine>;
-
-const captionColor = z.string().regex(/^#[0-9a-f]{6}$/i);
-const captionText = z
-  .object({
-    font: z.enum(captionFonts),
-    size: z.number().int().min(70).max(150),
-    weight: z.union([z.literal(400), z.literal(600), z.literal(700), z.literal(800)]),
-    color: captionColor,
-    shadow: captionColor,
-    strength: z.number().int().min(0).max(3),
-  })
-  .strict();
-export const CaptionStyle = z
-  .object({
-    en: captionText,
-    pt: captionText,
-    bottom: z.number().int().min(3).max(40),
-  })
-  .strict();
-export type CaptionStyle = z.infer<typeof CaptionStyle>;
 
 /** Take a Look word with its stable id (`e1-vi0`). */
 export const VisualWord = Bilingual.extend({ id: z.string().optional() });

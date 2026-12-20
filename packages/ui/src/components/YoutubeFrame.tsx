@@ -15,6 +15,7 @@
 // YouTube's control bar (the screen draws its own subtitles and buttons over the picture).
 import { type CaptionLine, type CaptionStyle, captionAt, defaultCaptionStyle } from '@tie/shared/domain/captions';
 import { YOUTUBE_EMBED_ORIGIN, youtubeEmbedUrl, youtubeThumbnailUrl } from '@tie/shared/domain/youtube';
+import type { ComponentChildren } from 'preact';
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { isPhone } from '../device';
 import { Icon } from '../icons';
@@ -69,7 +70,16 @@ function lineStyle(s: CaptionStyle['en']) {
   };
 }
 
-export function CaptionOverlay({ line, style }: { line: Pick<CaptionLine, 'en' | 'pt'>; style: CaptionStyle }) {
+export function CaptionOverlay({
+  line,
+  style,
+  children,
+}: {
+  line: Pick<CaptionLine, 'en' | 'pt'>;
+  style: CaptionStyle;
+  /** The English line as the screen draws it (the Extra's tappable words). */
+  children?: ComponentChildren;
+}) {
   const layer = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
     const area = layer.current;
@@ -88,7 +98,7 @@ export function CaptionOverlay({ line, style }: { line: Pick<CaptionLine, 'en' |
     <div ref={layer} class="yt-cc-b" style={{ bottom: style.bottom + '%' }}>
       <div class="yt-cc-t">
         <p lang="en" style={lineStyle(style.en)}>
-          {line.en}
+          {children ?? line.en}
         </p>
         {line.pt ? (
           <p lang="pt-BR" style={lineStyle(style.pt)}>
@@ -130,6 +140,7 @@ export function YoutubeFrame({
   captions,
   captionStyle,
   previewLine,
+  overlay,
   class: cls,
   control,
   onTime,
@@ -144,6 +155,8 @@ export function YoutubeFrame({
   locked?: boolean;
   captionStyle?: CaptionStyle | null;
   previewLine?: CaptionLine;
+  /** Drawn over the picture by a screen that drives the video (the Extra's captions). Needs `bare`. */
+  overlay?: ComponentChildren;
   captions?: readonly CaptionLine[];
   class?: string;
   /** Filled with the video's controls while the frame is mounted: the screen drives the video. */
@@ -475,6 +488,7 @@ export function YoutubeFrame({
       <div class="yt-cc-v">
         {player}
         {captioned && line ? <CaptionOverlay line={line} style={style} /> : null}
+        {overlay}
         {own && phase === 'on' && paused ? (
           <span class="pl-yt-play yt-paused" aria-hidden="true">
             <Icon name="play" size={28} />

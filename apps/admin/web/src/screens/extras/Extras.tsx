@@ -1,6 +1,6 @@
 // Extras: the catalogue of series, novelas, films, animes… (cover, scene, cast, script lines and
 // vocabulary), with premiere / locked / premium flags and draft or published status. PROD (0028): the
-// scene may be a YouTube video, whose script the AI writes with each line's time (ExtraLines.tsx).
+// scene may be a YouTube video, captioned right under its link as in the episodes (ExtraCaptions.tsx).
 import { adminContentApi, type ExtraRow, ExtraEdit as ExtraSchema } from '@tie/shared/contracts/admin';
 import { type CaptionLine, captionsMatch } from '@tie/shared/domain/captions';
 import { YoutubeFrame } from '@tie/ui/components';
@@ -17,8 +17,9 @@ import { YoutubeLinkInput } from '../../ui/videoSource';
 import { CreateModal, type CrudApi, crud, DraftNote, keysOf, PubPill, patchOf, pick, slugify } from '../content/common';
 import { DocEditor, tabFinder } from '../content/DocEditor';
 import { type Options, useOptions } from '../content/options';
+import { isTimed, youtubeOf } from '../content/VideoCaptions';
 import type { ScreenProps } from '../registry';
-import { ExtraLines, extraVideo } from './ExtraLines';
+import { ExtraCaptions } from './ExtraCaptions';
 
 const C = adminContentApi;
 const KEYS = keysOf(ExtraSchema.create);
@@ -107,7 +108,7 @@ function specsFor(o: Options): Record<string, readonly Spec[]> {
           <Field
             id={id}
             label="Vídeo do YouTube"
-            hint="Opcional. Com o link, o aluno assiste ao vídeo e o roteiro acompanha. A imagem da cena fica de reserva. Gere as falas na aba Roteiro."
+            hint="Opcional. Com o link, o aluno assiste ao vídeo e o roteiro acompanha. A imagem da cena fica de reserva."
             err={err}
             opt
             wide
@@ -121,6 +122,23 @@ function specsFor(o: Options): Record<string, readonly Spec[]> {
             />
           </Field>
         ),
+      },
+      {
+        // With a YouTube video the Extra's lines are its captions: each one has when it is heard (0028).
+        t: 'list',
+        k: 'lines',
+        label: 'Editar legendas e traduções',
+        item: 'linha',
+        inline: true,
+        paired: true,
+        when: (d) => !!youtubeOf(d),
+        of: [
+          { t: 'num', k: 't', label: 'Início', min: 0, step: 0.1, opt: 'undef' },
+          { t: 'num', k: 'end', label: 'Fim (s)', min: 0, step: 0.1, opt: 'undef' },
+          { t: 'text', k: 'who', label: 'Quem' },
+          { t: 'text', k: 'en', label: 'Inglês', rows: 2 },
+          { t: 'text', k: 'pt', label: 'Tradução', rows: 2 },
+        ],
       },
     ],
     elenco: [
@@ -152,28 +170,11 @@ function specsFor(o: Options): Record<string, readonly Spec[]> {
         label: 'Falas',
         item: 'fala',
         inline: true,
-        when: (d) => !extraVideo(d),
+        when: (d) => !youtubeOf(d),
         of: [
           { t: 'text', k: 'who', label: 'Quem' },
           { t: 'text', k: 'en', label: 'Inglês' },
           { t: 'text', k: 'pt', label: 'Tradução' },
-        ],
-      },
-      {
-        // With a YouTube video each line also has when it is heard (migration 0028).
-        t: 'list',
-        k: 'lines',
-        label: 'Falas',
-        item: 'fala',
-        inline: true,
-        paired: true,
-        when: (d) => !!extraVideo(d),
-        of: [
-          { t: 'num', k: 't', label: 'Início', min: 0, step: 0.1, opt: 'undef' },
-          { t: 'num', k: 'end', label: 'Fim (s)', min: 0, step: 0.1, opt: 'undef' },
-          { t: 'text', k: 'who', label: 'Quem' },
-          { t: 'text', k: 'en', label: 'Inglês', rows: 2 },
-          { t: 'text', k: 'pt', label: 'Tradução', rows: 2 },
         ],
       },
     ],
@@ -210,10 +211,14 @@ function captionsOf(d: ExtraRow, video: string): CaptionLine[] {
     .sort((a, b) => a.t - b.t);
 }
 
-function Preview({ d }: { d: ExtraRow }) {
+function Preview({ d, row }: { d: ExtraRow; row: number }) {
   const cover = useMedia(d.coverMedia);
   const scene = useMedia(d.sceneMedia);
-  const video = extraVideo(d as unknown as Obj);
+  const video = youtubeOf(d as unknown as Obj);
+  const captions = video ? captionsOf(d, video) : [];
+  // Before play the picture shows the line being edited, as in the episode's preview.
+  const picked = d.lines[row];
+  const line = picked && isTimed(picked as unknown as Obj) ? (picked as CaptionLine) : captions[0];
   return (
     <aside class="ad-preview" aria-label="Prévia para o aluno">
       <span class="lbl">Prévia no app</span>
@@ -236,7 +241,13 @@ function Preview({ d }: { d: ExtraRow }) {
           </div>
           {video ? (
             <div class="ad-pyt">
-              <YoutubeFrame id={video} title={`${d.title} (YouTube)`} captions={captionsOf(d, video)} />
+              <YoutubeFrame
+                id={video}
+                title={`${d.title} (YouTube)`}
+                captions={captions}
+                captionStyle={d.captionStyle}
+                previewLine={line}
+              />
             </div>
           ) : scene ? (
             <div class="scene">
@@ -279,7 +290,8 @@ export function ExtraEdit({ params, q }: ScreenProps) {
       tab={q.aba}
       specs={specs}
       allSpecs={all}
-      tabOf={tabOf}
+      // The lines are edited as captions under the video, or in Roteiro when there is none.
+      tabOf={(path, d) => (/^lines\b/.test(path) ? (youtubeOf(d) ? 'midia' : 'roteiro') : tabOf(path))}
       idp="ex"
       header={(d) => <PubPill status={d.status as 'draft' | 'published'} />}
       validate={(d) => {
@@ -287,7 +299,8 @@ export function ExtraEdit({ params, q }: ScreenProps) {
         (d.cast as ExtraRow['cast']).forEach((c, i) => {
           if (!/^#[0-9A-Fa-f]{6}$/.test(c.color)) out[`cast.${i}.color`] = 'Use uma cor #RRGGBB.';
         });
-        (d.lines as ExtraRow['lines']).forEach((l, i) => {
+        // The times are only on screen, and only used, with a video.
+        (youtubeOf(d) ? (d.lines as ExtraRow['lines']) : []).forEach((l, i) => {
           if ((l.t == null) !== (l.end == null))
             out[`lines.${i}.${l.t == null ? 't' : 'end'}`] = 'Preencha início e fim.';
           else if (l.t != null && l.end != null && l.end <= l.t)
@@ -300,8 +313,28 @@ export function ExtraEdit({ params, q }: ScreenProps) {
         if (!Object.keys(patch).length) return d;
         return pick((await crud.update<Obj>(C.extras as CrudApi, id, patch)).item, KEYS);
       }}
-      top={(d, set, tab) => (tab === 'roteiro' ? <ExtraLines doc={d} set={set} /> : null)}
-      preview={(d) => <Preview d={d as unknown as ExtraRow} />}
+      insert={{
+        before: 'lines',
+        render: (d, set, tab, row) => {
+          const video = youtubeOf(d);
+          if (tab === 'midia') return video ? <ExtraCaptions doc={d} set={set} previewIndex={row} /> : null;
+          return (
+            <div class="xs" style={{ marginBottom: '14px' }}>
+              {video ? (
+                <>
+                  As falas deste Extra são as legendas do vídeo.{' '}
+                  <button type="button" class="ad-linkbtn" onClick={() => setQuery({ aba: 'midia' })}>
+                    Editar em Capa e cena
+                  </button>
+                </>
+              ) : (
+                'Com um link do YouTube em Capa e cena, a IA assiste ao vídeo e escreve as falas com o tempo de cada uma.'
+              )}
+            </div>
+          );
+        },
+      }}
+      preview={(d, _tab, row) => <Preview d={d as unknown as ExtraRow} row={row} />}
       remove={{
         id,
         body: 'Some do rascunho. Se algum aluno já assistiu, o servidor recusa: mude para Rascunho em vez de excluir.',
@@ -435,6 +468,7 @@ export function Extras({ q }: ScreenProps) {
                 vocab: [],
                 sceneYoutube: null,
                 linesVideo: null,
+                captionStyle: null,
                 sort: all.reduce((m, e) => Math.max(m, e.sort), 0) + 1,
                 status: 'draft',
               },

@@ -209,6 +209,8 @@ export interface ExtraRowDb {
   /** 0028: the scene as a YouTube video id, and the video the lines' times were made for. */
   scene_youtube?: Text;
   lines_video?: Text;
+  /** 0029: the look of those lines over the video (CaptionStyle). */
+  caption_style?: Text;
 }
 export interface AlbumRowDb {
   id: string;
@@ -936,6 +938,9 @@ export async function compileContent(rows: ContentRows, opts: CompileOptions): P
       ...extraMeta(x),
       lines,
       vocab: J(x.vocab, [], `extras.${x.id}.vocab`),
+      ...(x.caption_style && lines.some((l) => 't' in l)
+        ? { captionStyle: J(x.caption_style, undefined, `extras.${x.id}.caption_style`) }
+        : {}),
     };
     files[file] = JSON.stringify(validate(Extra, draft, file, issues));
     extraIds.push(x.id);
