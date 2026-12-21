@@ -14,6 +14,7 @@ import { Button, Empty, NoAccess, Page, Skeleton } from './ui/kit';
 import { menuOpen, wide } from './ui/layout';
 import { DialogHost, Modal } from './ui/modal';
 import { dropStaleToasts, Toasts } from './ui/toast';
+import { outdated } from './version';
 
 function Frame({ children, layout }: { children?: ComponentChildren; layout: 'desktop' | 'mobile' }) {
   return (
@@ -237,6 +238,26 @@ function Splash({ offline }: { offline?: boolean }) {
   );
 }
 
+/**
+ * A newer admin was deployed while this tab was open (version.ts). It never reloads by itself, and with
+ * unsaved edits the browser asks before leaving (useLeaveGuard's beforeunload).
+ */
+function UpdateNotice() {
+  return (
+    <div role="status">
+      {outdated.value ? (
+        <div class="ad-update">
+          <Icon name="refresh" size={18} />
+          <span class="grow">
+            <b>O admin foi atualizado.</b> Salve o que estiver editando e recarregue para ver a versão nova.
+          </span>
+          <Button label="Recarregar" onClick={() => location.reload()} />
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
 export function Shell() {
   const st = authStatus.value;
   const r = route.value;
@@ -281,11 +302,14 @@ export function Shell() {
   return (
     <Frame layout={layout}>
       {layout === 'desktop' ? <Side active={active} /> : null}
-      <main key={r.path} class="view enter ad-view">
-        <Boundary>
-          <ScreenHost name={r.name} props={{ params: r.params, q: r.q }} />
-        </Boundary>
-      </main>
+      <div class="ad-col">
+        <UpdateNotice />
+        <main key={r.path} class="view enter ad-view">
+          <Boundary>
+            <ScreenHost name={r.name} props={{ params: r.params, q: r.q }} />
+          </Boundary>
+        </main>
+      </div>
       {layout === 'mobile' ? <MobileMenu active={active} /> : null}
     </Frame>
   );

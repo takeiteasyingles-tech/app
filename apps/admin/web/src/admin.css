@@ -41,6 +41,32 @@
   color: var(--navy);
 }
 
+/* ---------- Main column: the "new version" strip over the screen ---------- */
+.ad-col {
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+.ad-update {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 16px;
+  background: var(--goldT);
+  color: #5c4100;
+  font-size: 0.92rem;
+  font-weight: 600;
+  line-height: 1.35;
+}
+.ad-update > svg {
+  flex: none;
+}
+.app[data-layout="desktop"] .ad-update {
+  padding: 8px 32px;
+}
+
 /* ---------- Side column ---------- */
 .app[data-layout="desktop"] .ad-side {
   width: 248px;

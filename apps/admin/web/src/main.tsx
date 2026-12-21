@@ -9,8 +9,10 @@ import { render } from 'preact';
 import { startRouter } from './router';
 import { loadSession } from './session';
 import { Shell } from './shell';
+import { watchVersion } from './version';
 
 startRouter();
+watchVersion();
 
 const stage = document.getElementById('stage');
 if (stage) {
