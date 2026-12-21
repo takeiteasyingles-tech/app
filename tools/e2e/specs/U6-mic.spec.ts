@@ -246,6 +246,13 @@ async function openLobby(page: Page, hash = '/#/maggie') {
   await expect(page.locator('.live.on-navy .topbar .lbl').first()).toBeVisible({ timeout: 20_000 });
 }
 
+/** 05 "Mic: only Conversa livre": no mode picker, no scene or Extra to choose. */
+async function expectFreeOnly(page: Page) {
+  await expect(btn(page, 'Começar a conversa · +30 pontos')).toBeVisible({ timeout: 20_000 });
+  await expect(page.locator('.live.mg')).toHaveAttribute('data-mode', 'livre');
+  await expect(page.locator('.modes .mode, .mg-modeb, .chips .chip')).toHaveCount(0);
+}
+
 async function startCall(page: Page) {
   await btn(page, 'Começar a conversa · +30 pontos').click();
   await expect
@@ -310,7 +317,7 @@ test('Mic uses the configured assistant voice with profile HD switched off', asy
 });
 
 test.describe('mobile', () => {
-  test('lobby: assistant picker, modes, per-mode pickers, minutes, persistence', async ({ page }) => {
+  test('lobby: assistant picker, only Conversa livre, minutes, persistence', async ({ page }) => {
     await signup(page);
     await openLobby(page);
     const top = page.locator('.live .topbar');
@@ -345,57 +352,17 @@ test.describe('mobile', () => {
         .first(),
     ).toBeVisible();
 
-    // Modes: 4 cards, Missão on by default.
-    const modes = page.locator('.modes .mode');
-    await expect(modes).toHaveCount(4);
-    await expect(modes.locator('.h3')).toHaveText(MAG.MODES.map((m) => m.t));
-    await expect(modes.locator('.xs')).toHaveText(MAG.MODES.map((m) => m.s));
-    await expect(page.locator('.modes .mode.on .h3')).toHaveText('Missão');
-
-    // Missão picker: "Escolha a cena", goal-first chip marked "· seu objetivo", role + goal card.
-    await expect(page.getByText('Escolha a cena')).toBeVisible();
-    const chips = page.locator('.chips .chip');
-    expect(await chips.count()).toBe(Object.keys(MAG.MISSIONS).length);
-    await expect(chips.first()).toContainText('· seu objetivo');
-    await expect(chips.first()).toHaveClass(/\bon\b/);
-    // On mobile the suffix is an icon, screen-reader " · seu" and a visible "objetivo" (own lines in innerText).
-    const firstTitle = (await chips.first().innerText()).replace(/\s*·\s*seu\s+objetivo/, '').trim();
-    const firstKey = Object.keys(MAG.MISSIONS).find((k) => MAG.MISSIONS[k]?.t === firstTitle) as string;
-    expect(firstKey, 'first chip is a prototype mission').toBeTruthy();
-    const card = page.locator('.wrap .card').filter({ hasText: 'faz o papel de' });
-    await expect(card).toContainText(`A Maggie faz o papel de ${MAG.MISSIONS[firstKey]?.role}.`);
-    await expect(card.locator('.h3')).toHaveText(MAG.MISSIONS[firstKey]?.goal as string);
-    // Pick another mission.
-    const other = chips.nth(2);
-    const otherTitle = (await other.innerText()).replace(/\s*·\s*seu\s+objetivo/, '').trim();
-    const otherKey = Object.keys(MAG.MISSIONS).find((k) => MAG.MISSIONS[k]?.t === otherTitle) as string;
-    await other.click();
-    await expect(other).toHaveClass(/\bon\b/);
-    await expect(card.locator('.h3')).toHaveText(MAG.MISSIONS[otherKey]?.goal as string);
+    // Only Conversa livre (05 "Mic: only Conversa livre"): nothing to pick.
+    await expectFreeOnly(page);
+    await expect(
+      page.locator('.wrap .xs').filter({ hasText: 'puxa assunto a partir do que você curte:' }),
+    ).toBeVisible();
 
     // Start button + minutes line + no SR warning (SR stub present).
     await expect(btn(page, 'Começar a conversa · +30 pontos')).toBeVisible();
     await expect(minutesTile(page).locator('b')).toHaveText(/^\d+ de \d+ min$/);
     await expect(trainingTile(page)).toHaveCount(0);
     await expect(page.getByText('Este navegador não reconhece fala.')).toHaveCount(0);
-
-    // Livre
-    await modes.filter({ hasText: 'Conversa livre' }).click();
-    await expect(page.locator('.modes .mode.on .h3')).toHaveText('Conversa livre');
-    await expect(
-      page.locator('.wrap .xs').filter({ hasText: 'puxa assunto a partir do que você curte:' }),
-    ).toBeVisible();
-    // Pronúncia
-    await modes.filter({ hasText: 'Pronúncia' }).click();
-    await expect(page.getByText('Seis frases com os sons que mais travam quem fala português.')).toBeVisible();
-    // Extra
-    await modes.filter({ hasText: 'Sobre um Extra' }).click();
-    await expect(page.getByText('Qual Extra você viu?')).toBeVisible();
-    const xchips = page.locator('.chips .chip');
-    expect(await xchips.count()).toBeGreaterThan(0);
-    await expect(page.locator('.chips .chip.on')).toHaveCount(1);
-    await xchips.last().click();
-    await expect(xchips.last()).toHaveClass(/\bon\b/);
 
     // Accessible names on every visible control.
     expect(await unnamedControls(page), 'unnamed controls (lobby)').toEqual([]);
@@ -416,13 +383,6 @@ test.describe('mobile', () => {
     await page.getByRole('radio', { name: /Maggie/ }).click();
     await expect(page.locator('.live .topbar .h2')).toHaveText('Maggie');
 
-    // Deep link ?modo=extra&x=… selects the mode + the extra; ?modo=livre selects livre.
-    await page.goto('/#/maggie?modo=livre');
-    await expect(page.locator('.modes .mode.on .h3')).toHaveText('Conversa livre');
-    await page.goto(`/#/maggie?modo=missao&m=${otherKey}`);
-    await expect(page.locator('.modes .mode.on .h3')).toHaveText('Missão');
-    await expect(page.locator('.chips .chip.on')).toContainText(MAG.MISSIONS[otherKey]?.t as string);
-
     // Back (Voltar) leaves the screen.
     await page.goto('/#/inicio');
     await page.goto('/#/maggie');
@@ -437,11 +397,19 @@ test.describe('mobile', () => {
     await signup(page);
     const st0 = await apiState(page);
     await openLobby(page);
+    // The demo brain's free conversation brings no new words (the real AI's does), and this test takes
+    // them to the Cards: the server plays a mission's script, whose lines carry them.
+    await page.route('**/api/mic/sessions', (route) => {
+      const r = route.request();
+      if (r.method() !== 'POST') return route.continue();
+      expect(r.postDataJSON().mode).toBe('livre');
+      return route.continue({ postData: JSON.stringify({ ...r.postDataJSON(), mode: 'missao', mission: 'viagem' }) });
+    });
     await startCall(page);
 
-    // In call: topbar Missão · title, minutes pill, Encerrar; tabs hidden; caption + bubble.
+    // In call: topbar mode name, minutes pill, Encerrar; tabs hidden; caption + bubble.
     const top = page.locator('.live .topbar');
-    await expect(top.locator('.lbl')).toHaveText(/^Missão · .+/);
+    await expect(top.locator('.lbl')).toHaveText('Conversa livre');
     await expect(top.locator('.pill')).toHaveText(/^\d+ min$/);
     await expect(top.getByRole('button', { name: 'Encerrar' })).toHaveCount(2); // close icon + compact btn
     const her = page.locator('#mg-tr .bub.her');
@@ -674,14 +642,14 @@ test.describe('mobile', () => {
     await page.waitForTimeout(500);
     expect(apiHits(page, 'POST', /^\/api\/report$/).length, 'report written once').toBe(1);
 
-    // Conversar de novo → lobby with the same mode/mission.
+    // Conversar de novo → lobby with the free conversation.
     await page
       .getByRole('button', { name: /Conversar de novo/ })
       .or(page.getByRole('link', { name: /Conversar de novo/ }))
       .first()
       .click();
-    await expect(page).toHaveURL(/#\/maggie\?modo=missao&m=[\w-]+&r=\d+$/);
-    await expect(page.locator('.modes .mode.on .h3')).toHaveText('Missão');
+    await expect(page).toHaveURL(/#\/maggie\?modo=livre&r=\d+$/);
+    await expectFreeOnly(page);
     await page.goBack();
     await expect(page).toHaveURL(/relatorio/);
     await page
@@ -698,7 +666,7 @@ test.describe('mobile', () => {
     test.setTimeout(180_000);
     await signup(page);
     await openLobby(page, '/#/maggie?modo=livre');
-    await expect(page.locator('.modes .mode.on .h3')).toHaveText('Conversa livre');
+    await expectFreeOnly(page);
     await startCall(page);
     await expect(page.locator('.live .topbar .lbl')).toHaveText('Conversa livre');
     await expect(page.locator('#mg-tr .bub.her')).toHaveCount(1, { timeout: 15_000 });
@@ -764,7 +732,8 @@ test.describe('mobile', () => {
     expect(st.maggie.sessions.length).toBe(1);
   });
 
-  test('pronúncia mode: phrases, Ouvir, record without mic, nav, Encerrar → report; training hides scores', async ({
+  // Skipped: the mode cannot be started any more (05 "Mic: only Conversa livre").
+  test.skip('pronúncia mode: phrases, Ouvir, record without mic, nav, Encerrar → report; training hides scores', async ({
     page,
   }) => {
     test.setTimeout(150_000);
@@ -839,7 +808,8 @@ test.describe('mobile', () => {
     await expect(page.locator('.card.paper.stack.tc .num')).toHaveCount(0);
   });
 
-  test('extra mode via deep link and assistant change mid-lobby; Encerrar right away', async ({ page }) => {
+  // Skipped: the mode cannot be started any more (05 "Mic: only Conversa livre").
+  test.skip('extra mode via deep link and assistant change mid-lobby; Encerrar right away', async ({ page }) => {
     test.setTimeout(120_000);
     await signup(page);
     await openLobby(page, '/#/maggie?modo=extra');
@@ -943,7 +913,7 @@ test.describe('mobile', () => {
     await btn(page, 'Começar a conversa · +30 pontos').click();
     await expectToast(page, /Este conteúdo faz parte de outro plano\./);
     await expect(page.locator('.live .topbar .lbl')).toHaveText('Conversa em tempo real');
-    await expect(page.locator('.modes .mode')).toHaveCount(4);
+    await expectFreeOnly(page);
     await page.unroute('**/api/mic/sessions');
 
     // Network failure: the conversation runs on the client (demo brain), the report is local.
@@ -977,7 +947,7 @@ test.describe('mobile', () => {
     await signup(page);
     await page.goto('/#/maggie/relatorio/doesnotexist');
     await expect(page).toHaveURL(/#\/maggie$/, { timeout: 15_000 });
-    await expect(page.locator('.modes .mode')).toHaveCount(4);
+    await expectFreeOnly(page);
     // Tabs hidden during the call, visible again on the report.
     await startCall(page);
     await expect(page.locator('#mg-tr .bub.her')).toHaveCount(1, { timeout: 15_000 });
@@ -1017,10 +987,6 @@ test.describe('mobile', () => {
       inScreen.filter((s) => !s.outline && !s.shadow),
       'focus ring visible',
     ).toEqual([]);
-    // Enter activates a mode card.
-    await page.locator('.modes .mode').first().focus();
-    await page.keyboard.press('Enter');
-    await expect(page.locator('.modes .mode.on .h3')).toHaveText(MAG.MODES[0]?.t as string);
   });
 });
 
@@ -1035,18 +1001,11 @@ test.describe('desktop', () => {
     const grid = page.locator('.live-grid');
     await expect(grid).toBeVisible();
     await expect(grid.locator('.left #av-live')).toBeVisible();
-    // The modes are one compact row at the top of the right column (05 "Mic lobby: modes on top").
-    await expect(grid.locator('.left .modes')).toHaveCount(0);
-    const bar = grid.locator('.right .mg-modebar');
-    await expect(bar.locator('.mg-modeb')).toHaveCount(4);
-    await expect(bar.locator('.mg-modeb.on')).toHaveAttribute('aria-pressed', 'true');
-    await bar.getByRole('button', { name: /^Conversa livre/ }).click();
-    await expect(bar.getByRole('button', { name: /^Conversa livre/ })).toHaveAttribute('aria-pressed', 'true');
+    // One mode, so no mode row on top of the right column (05 "Mic: only Conversa livre").
+    await expectFreeOnly(page);
     await expect(
       grid.locator('.right .xs').filter({ hasText: 'puxa assunto a partir do que você curte:' }),
     ).toBeVisible();
-    await bar.getByRole('button', { name: /^Missão/ }).click();
-    await expect(page.getByText('Escolha a cena')).toBeVisible();
     const how = grid.locator('.right .transcript .card');
     await expect(how.locator('.h3')).toHaveText('Como funciona');
     await expect(how.locator('.row.top')).toHaveCount(4);
@@ -1332,43 +1291,15 @@ test.describe('round 3 · desktop', () => {
 const noHScroll = (page: Page) => page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1);
 
 test.describe('round 4 · mobile', () => {
-  test('bad deep links (unknown mission / extra) keep a valid selection and the call starts', async ({ page }) => {
+  test('old links to a mission, Pronúncia or an Extra open Conversa livre and the call starts', async ({ page }) => {
     test.setTimeout(120_000);
     await signup(page);
-    await openLobby(page, '/#/maggie?modo=missao&m=bogus-mission');
-    await expect(page.locator('.modes .mode.on .h3')).toHaveText('Missão');
-    const onChips = await page.locator('.chips .chip.on').count();
-    console.log('[U6] bogus mission → chips on:', onChips);
-    await expect(page.locator('.wrap .card').filter({ hasText: 'faz o papel de' })).toBeVisible();
-    await clearToasts(page);
-    await btn(page, 'Começar a conversa · +30 pontos').click();
-    await page.waitForTimeout(2500);
-    const st = apiHits(page, 'POST', /^\/api\/mic\/sessions$/);
-    console.log('[U6] bogus mission start:', JSON.stringify(st.map((a) => [a.status, a.body?.slice(0, 160)])));
-    console.log('[U6] bogus mission toasts:', JSON.stringify(await toasts(page)));
-    console.log('[U6] bogus mission lbl:', await page.locator('.live .topbar .lbl').innerText());
-    expect(onChips, 'one mission chip selected for an unknown ?m=').toBe(1);
-    expect(st.every((a) => a.status === 200)).toBe(true);
-    const w = watches.get(page);
-    if (w) w.api = w.api.filter((a) => !(a.path === '/api/mic/sessions' && a.status === 400));
-  });
-
-  test('bad extra deep link keeps a valid selection', async ({ page }) => {
-    test.setTimeout(120_000);
-    await signup(page);
-    await openLobby(page, '/#/maggie?modo=extra&x=nope-extra');
-    await expect(page.locator('.modes .mode.on .h3')).toHaveText('Sobre um Extra');
-    const onChips = await page.locator('.chips .chip.on').count();
-    console.log('[U6] bogus extra → chips on:', onChips);
-    await btn(page, 'Começar a conversa · +30 pontos').click();
-    await page.waitForTimeout(2500);
-    const st = apiHits(page, 'POST', /^\/api\/mic\/sessions$/);
-    console.log('[U6] bogus extra start:', JSON.stringify(st.map((a) => [a.status, a.body?.slice(0, 160)])));
-    console.log('[U6] bogus extra toasts:', JSON.stringify(await toasts(page)));
-    expect(onChips, 'one extra chip selected for an unknown ?x=').toBe(1);
-    expect(st.every((a) => a.status === 200)).toBe(true);
-    const w = watches.get(page);
-    if (w) w.api = w.api.filter((a) => !(a.path === '/api/mic/sessions' && a.status >= 400));
+    for (const q of ['modo=missao&m=viagem', 'modo=pronuncia', 'modo=extra&x=woods-and-beans', 'modo=bogus']) {
+      await openLobby(page, `/#/maggie?${q}`);
+      await expectFreeOnly(page);
+    }
+    await startCall(page);
+    await expect(page.locator('.live .topbar .lbl')).toHaveText('Conversa livre');
   });
 
   test('hostile + long input is rendered as text; mic permission denied toast; no horizontal scroll', async ({
@@ -1431,7 +1362,7 @@ test.describe('round 4 · mobile', () => {
     await btn(page, 'Começar a conversa · +30 pontos').click();
     await expect(page.locator('#mg-tr .bub.her')).toHaveCount(1, { timeout: 15_000 });
     await page.reload();
-    await expect(page.locator('.modes .mode')).toHaveCount(4, { timeout: 20_000 });
+    await expectFreeOnly(page);
     await expect(page.locator('.live .topbar .lbl')).toHaveText('Conversa em tempo real');
     const st = await apiState(page);
     console.log(
@@ -1483,7 +1414,8 @@ test.describe('round 4 · desktop', () => {
 // =====================================================================================
 // Round 5 additions: "· visto" + lastId preselection, pronúncia tap-to-stop, report TTS + focus, 1024 px.
 test.describe('round 5 · mobile', () => {
-  test('extra chips: a seen Extra is marked "· visto" and preselected (lastId)', async ({ page }) => {
+  // Skipped: the mode cannot be started any more (05 "Mic: only Conversa livre").
+  test.skip('extra chips: a seen Extra is marked "· visto" and preselected (lastId)', async ({ page }) => {
     test.setTimeout(120_000);
     await signup(page);
     await openLobby(page, '/#/maggie?modo=extra');
@@ -1527,7 +1459,8 @@ test.describe('round 5 · mobile', () => {
     await expect(seen).toHaveAttribute('aria-pressed', 'true');
   });
 
-  test('pronúncia: tapping the mic again stops the take once; Próxima frase speaks the new phrase', async ({
+  // Skipped: the mode cannot be started any more (05 "Mic: only Conversa livre").
+  test.skip('pronúncia: tapping the mic again stops the take once; Próxima frase speaks the new phrase', async ({
     page,
   }) => {
     test.setTimeout(120_000);
@@ -1795,13 +1728,10 @@ test('static: no innerHTML in the slice, no persona/secrets in the client bundle
 
 // =====================================================================================
 // Round 7: /api/health says ai:true (AI path wired) on a Worker whose AI binding is absent; a fake
-// microphone (Chromium's fake capture device) so Pronúncia records real audio → POST /api/pronounce.
+// microphone (Chromium's fake capture device).
 // Whatever the server answers, the call must degrade to the demo scorer without breaking the screen.
 test.describe('round 7 · ai on + fake mic', () => {
-  test('pronúncia records audio and posts /api/pronounce; tutor/report/tts degrade cleanly', async ({
-    playwright,
-    baseURL,
-  }, testInfo) => {
+  test('tutor/report/tts degrade cleanly', async ({ playwright, baseURL }, testInfo) => {
     test.setTimeout(150_000);
     // launchOptions cannot change inside a describe: a browser of its own with the fake capture device.
     const browser2 = await playwright.chromium.launch({
@@ -1832,31 +1762,10 @@ test.describe('round 7 · ai on + fake mic', () => {
     await context.route('**/api/health', (route) =>
       route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ai: true }) }),
     );
-    await openLobby(page, '/#/maggie?modo=pronuncia');
+    await openLobby(page);
     await page.reload();
-    await expect(page.locator('.modes .mode.on .h3')).toHaveText('Pronúncia', { timeout: 20_000 });
-    expect(await page.evaluate(() => typeof navigator.mediaDevices?.getUserMedia)).toBe('function');
-    await startCall(page);
-    const panel = page.locator('.card.paper.stack.tc');
-    await expect(panel.locator('.lbl')).toHaveText(`Frase 1 de ${MAG.PRON.length}`);
-    await clearToasts(page);
-    await panel.getByRole('button', { name: 'Gravar' }).click();
-    await expect(panel.locator('.sm').first()).toHaveText('Ouvindo… toque para parar');
-    await page.waitForTimeout(1500);
-    await panel.getByRole('button', { name: 'Gravar' }).click();
-    await expect(panel.locator('.fb.ok, .fb.fix')).toBeVisible({ timeout: 20_000 });
-    const pr = apiHits(page, 'POST', /^\/api\/pronounce$/);
-    console.log('[U6] r7 /api/pronounce:', JSON.stringify(pr.map((a) => [a.status, a.body?.slice(0, 200)])));
-    console.log('[U6] r7 toasts:', JSON.stringify(await toasts(page)));
-    expect(pr.length, 'audio take posted to /api/pronounce').toBe(1);
-    expect(await toasts(page)).not.toContain('toast|Sem microfone: a nota fica estimada.');
-    await page.locator('.live .topbar .btn', { hasText: 'Encerrar' }).click();
-    await expect(page).toHaveURL(/#\/maggie\/relatorio\/[\w-]+$/, { timeout: 15_000 });
-    await expect(page.locator('.now-card p.p')).not.toBeEmpty({ timeout: 15_000 });
-
+    await expectFreeOnly(page);
     // A spoken-mode call with ai:true: tutor + report + (maybe) /api/tts.
-    await page.goto('/#/maggie?modo=livre&r=7');
-    await expect(page.locator('.modes .mode.on .h3')).toHaveText('Conversa livre');
     await startCall(page);
     await expect(page.locator('#mg-tr .bub.her')).toHaveCount(1, { timeout: 15_000 });
     await typeLine(page, 'I love watching series on weekends.');

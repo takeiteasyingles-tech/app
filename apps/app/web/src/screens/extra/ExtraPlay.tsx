@@ -728,7 +728,7 @@ export default function ExtraPlay({ params, q }: ScreenProps) {
       </div>
       {V.dub ? <p class="p">{`Média na dublagem: ${dubAvg || '—'}/10.`}</p> : null}
       <div class="stack" style={{ '--gap': '8px' }}>
-        <Btn label={`Contar para ${aThe} o que aconteceu`} go={`maggie?modo=extra&x=${x.id}`} icon="mic" cls="block" />
+        <Btn label={`Conversar com ${aThe}`} go="maggie" icon="mic" cls="block" />
         <Btn label="Desafio com estas falas" kind="navy" go={`extra/desafio?x=${x.id}`} icon="game" cls="block" />
         <Btn label="Assistir de novo" kind="ghost" onClick={vRewind} cls="block" />
       </div>

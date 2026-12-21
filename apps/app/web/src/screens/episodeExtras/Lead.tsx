@@ -352,21 +352,21 @@ export function Lead({ eb, desk = false }: { eb: Materials; desk?: boolean }) {
       )}
       <div class="row wrapx" style={{ '--gap': '8px' }}>
         <Btn label="Conversar de novo" kind="ghost compact" onClick={reset} />
-        <Btn label={`Fazer ao vivo com ${the}`} kind="compact" go="maggie?modo=missao&m=gente" icon="mic" />
+        <Btn label={`Conversar ao vivo com ${the}`} kind="compact" go="maggie" icon="mic" />
       </div>
     </div>
   ) : null;
 
-  // The same scene, spoken for real: the Mic mission it prepares for (both layouts; on a phone it
+  // Then the real thing: a free conversation on the Mic (both layouts; on a phone it
   // closes the page, under the help phrases).
   const micCard = L.done ? null : (
     <div class="card stack" style={{ '--gap': '8px', padding: '16px' }}>
       <div class="lbl">Falando de verdade</div>
       <p class="sm" style={{ margin: '0' }}>
-        {`Depois do roteiro, faça a mesma cena por voz com ${the}, no Mic.`}
+        {`Depois do roteiro, converse por voz com ${the}, no Mic.`}
       </p>
       <div>
-        <Btn label="Treinar no Mic" kind="ghost compact" go="maggie?modo=missao&m=gente" icon="mic" />
+        <Btn label="Treinar no Mic" kind="ghost compact" go="maggie" icon="mic" />
       </div>
     </div>
   );

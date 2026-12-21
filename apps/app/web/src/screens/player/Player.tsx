@@ -14,7 +14,6 @@ import { defaults } from '@tie/shared/domain/personalize';
 import { lyricLineAt } from '@tie/shared/domain/songSync';
 import { stepKey, type TieState } from '@tie/shared/state';
 import { confetti, Icon, Segs, toast, uiConfig } from '@tie/ui';
-import { Fragment } from 'preact';
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { aiOnline, pronounce } from '../../core/aiClient';
 import { enterVideoFullscreen } from '../../core/screen';
@@ -790,6 +789,7 @@ function PlayerView({ Ep, cat, step }: { Ep: Episode; cat: Catalog; step: number
    * stays for screen readers), so the subtitle keeps the row's full width; a step still ahead shows
    * "+10" centred on the row's right edge. "Você está aqui" sits under the subtitle. Beside the text
    * (the prototype) the statuses squeezed the subtitles onto 2-3 lines in the 300px aside.
+   * One plain list: the prototype's group headings (STEPS[].group) are not shown (spec 05).
    */
   const stepList = () => {
     const max = s.prog[Ep.num] || 1;
@@ -798,37 +798,31 @@ function PlayerView({ Ep, cat, step }: { Ep: Episode; cat: Catalog; step: number
       const reached = x.n <= max;
       const done = reached && !now;
       return (
-        <Fragment key={x.n}>
-          {x.group ? (
-            <div class="lbl" style={{ padding: '14px 4px 6px' }}>
-              {x.group}
-            </div>
-          ) : null}
-          <button
-            type="button"
-            class={`steprow ${now ? 'now' : done ? 'done' : reached ? '' : 'locked'}`}
-            disabled={!reached}
-            aria-current={now ? 'step' : undefined}
-            onClick={reached ? tap(() => goStep(x.n)) : undefined}
-          >
-            <span class="n">{x.n}</span>
-            <span class="grow" style={{ minWidth: '0' }}>
-              <span class="h3" style={{ display: 'block', fontSize: '1rem' }}>
-                {x.name}
-                {done ? <span class="pl-sr"> · Feito</span> : null}
-              </span>
-              <span class="sm pl-stsub" style={{ display: 'block' }}>
-                {x.pt}
-              </span>
-              {now ? (
-                <span class="xs pl-here" style={{ display: 'block', fontWeight: '800', color: 'var(--orange)' }}>
-                  Você está aqui
-                </span>
-              ) : null}
+        <button
+          key={x.n}
+          type="button"
+          class={`steprow ${now ? 'now' : done ? 'done' : reached ? '' : 'locked'}`}
+          disabled={!reached}
+          aria-current={now ? 'step' : undefined}
+          onClick={reached ? tap(() => goStep(x.n)) : undefined}
+        >
+          <span class="n">{x.n}</span>
+          <span class="grow" style={{ minWidth: '0' }}>
+            <span class="h3" style={{ display: 'block', fontSize: '1rem' }}>
+              {x.name}
+              {done ? <span class="pl-sr"> · Feito</span> : null}
             </span>
-            {!reached ? <span class="pl-stpts">+10</span> : null}
-          </button>
-        </Fragment>
+            <span class="sm pl-stsub" style={{ display: 'block' }}>
+              {x.pt}
+            </span>
+            {now ? (
+              <span class="xs pl-here" style={{ display: 'block', fontWeight: '800', color: 'var(--orange)' }}>
+                Você está aqui
+              </span>
+            ) : null}
+          </span>
+          {!reached ? <span class="pl-stpts">+10</span> : null}
+        </button>
       );
     });
   };

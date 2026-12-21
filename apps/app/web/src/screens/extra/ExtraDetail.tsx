@@ -94,13 +94,7 @@ export default function ExtraDetail({ params }: ScreenProps) {
             cls="block"
           />
         ) : null}
-        <Btn
-          label={`Conversar com ${aThe} sobre isto`}
-          kind="ghost"
-          go={`maggie?modo=extra&x=${x.id}`}
-          icon="chat"
-          cls="block"
-        />
+        <Btn label={`Conversar com ${aThe}`} kind="ghost" go="maggie" icon="chat" cls="block" />
       </div>
     );
     side = (

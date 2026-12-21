@@ -1,5 +1,5 @@
 // Mic: conversa com o assistente escolhido (Maggie, Robert, Becky, Zach ou Barbara), com avatar em
-// vídeo, voz, quatro modos, retorno a cada fala e relatório no fim. Port de prototipo/js/screens/
+// vídeo, voz, retorno a cada fala e relatório no fim. Port de prototipo/js/screens/
 // maggie.js (mesmo DOM, classes e textos). A conversa é uma sessão do servidor (POST
 // /api/mic/sessions → /api/tutor → /end); quando o servidor não responde, o cérebro demo do cliente
 // segue a cena e as falas locais vão junto no /end. A rota continua #/maggie.
@@ -62,7 +62,12 @@ import {
 import './maggie.css';
 
 type Mode = 'livre' | 'missao' | 'pronuncia' | 'extra';
-const MODES: readonly Mode[] = ['livre', 'missao', 'pronuncia', 'extra'];
+/**
+ * PROD (spec 05 "Mic: only Conversa livre"): the modes the learner can start. Product decision: only the
+ * free conversation. The server and this screen still know the other three; listing them here brings
+ * them (and the mode picker) back.
+ */
+const MODES: readonly Mode[] = ['livre'];
 
 /** Uma fala do transcript. `local`: produzida no cliente, vai como turno no /end. */
 type Turn =
@@ -125,7 +130,7 @@ const C = (): Catalog | null => catalog.value;
 
 function newSession(c: Catalog, q: Readonly<Record<string, string>>): Session {
   const s = S();
-  const mode: Mode = MODES.includes(q.modo as Mode) ? (q.modo as Mode) : 'missao';
+  const mode: Mode = MODES.includes(q.modo as Mode) ? (q.modo as Mode) : 'livre';
   const mine = s.profile ? missions(s.profile, c) : [];
   const extras = usableExtras(c, s);
   // Um link velho (cena ou Extra que não existe mais) cai na escolha padrão, nunca numa cena vazia.
@@ -1145,6 +1150,9 @@ function OptChip(
 }
 
 function Lobby(c: Catalog, m: Session, desk: boolean) {
+  const modes = c.mic.modes.filter((x) => MODES.includes(x.k as Mode));
+  /** One mode has nothing to pick. */
+  const pickMode = modes.length > 1;
   const s = S();
   const p = s.profile;
   const A = assistant(c);
@@ -1278,11 +1286,11 @@ function Lobby(c: Catalog, m: Session, desk: boolean) {
         </div>
       </div>
       {/* Celular: a frase de cada modo não cabe numa meia largura sem quebrar em três linhas estreitas;
-          os quatro viram linhas da largura toda, o ícone num círculo à esquerda, o nome sobre a frase.
+          os modos viram linhas da largura toda, o ícone num círculo à esquerda, o nome sobre a frase.
           Desktop: os modos vão para o topo da coluna da direita, numa faixa compacta (modeBar). */}
-      {desk ? null : (
+      {desk || !pickMode ? null : (
         <div class="modes" style={{ gridTemplateColumns: 'minmax(0, 1fr)', gap: '8px' }}>
-          {c.mic.modes.map((x) => (
+          {modes.map((x) => (
             <button
               type="button"
               key={x.k}
@@ -1321,13 +1329,13 @@ function Lobby(c: Catalog, m: Session, desk: boolean) {
       )}
     </>
   );
-  // PROD (spec 05 "Mic lobby: modes on top"): no desktop, os quatro modos numa faixa compacta no topo da
+  // PROD (spec 05 "Mic lobby: modes on top"): no desktop, os modos numa faixa compacta no topo da
   // coluna da direita (eram quatro cartões altos sob o assistente). A frase de cada modo fica no title e
   // no nome acessível.
   const modeBar = (
     <fieldset class="mg-modebar">
       <legend style={srOnly}>Modo da conversa</legend>
-      {c.mic.modes.map((x) => (
+      {modes.map((x) => (
         <button
           type="button"
           key={x.k}
@@ -1354,7 +1362,7 @@ function Lobby(c: Catalog, m: Session, desk: boolean) {
     ),
     start: desk ? (
       <div class="stack" style={{ '--gap': '16px', padding: '18px 16px 4px' }}>
-        {modeBar}
+        {pickMode ? modeBar : null}
         {start}
       </div>
     ) : null,
@@ -1905,7 +1913,7 @@ export default function Maggie({ q }: ScreenProps) {
   const s = state.value;
   rerender = () => setTick((n) => n + 1);
 
-  // A sessão nasce do link (#/maggie?modo=missao&m=viagem) e é refeita quando ele muda no lobby.
+  // A sessão nasce do link (#/maggie?modo=livre) e é refeita quando ele muda no lobby.
   if (c && (!M || (M.stage === 'lobby' && (q.modo || q.m || q.x) && M.q !== JSON.stringify(q)))) {
     hangup();
     M = newSession(c, q);

@@ -218,7 +218,7 @@ export default function Relatorio({ params }: ScreenProps) {
 
   const training = s.profile ? defaults(s.profile).training : false;
   const words = R.words || [];
-  const again = `maggie?modo=${sess.mode}${sess.mode === 'missao' && sess.mission ? `&m=${sess.mission}` : ''}&r=${Date.now()}`;
+  const again = `maggie?modo=livre&r=${Date.now()}`;
 
   const stats = training ? null : (
     <div class="grid2">

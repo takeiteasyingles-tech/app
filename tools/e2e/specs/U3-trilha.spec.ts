@@ -494,7 +494,7 @@ for (const vp of VPS) {
       await expect(end.locator('.fb.fix').nth(0)).toContainText('I’m Ana, nunca Am Ana');
       await expect(v.locator('button.opt')).toHaveCount(0);
       await expect(v).toContainText('5 de 5 falas');
-      await expect(end.getByRole('button', { name: 'Fazer ao vivo com a Maggie' })).toBeVisible();
+      await expect(end.getByRole('button', { name: 'Conversar ao vivo com a Maggie' })).toBeVisible();
 
       // ephemeral: leaving (back to the episode's end) and coming back starts over
       await page.getByRole('button', { name: 'Voltar' }).click();
@@ -514,8 +514,8 @@ for (const vp of VPS) {
         await v.locator('button.opt').nth(0).click();
       }
       await expect(v.locator('.card.hi .fb.ok')).toContainText('Nenhum ajuste desta vez.');
-      await v.getByRole('button', { name: 'Fazer ao vivo com a Maggie' }).click();
-      await expect(page).toHaveURL(/#\/maggie\?modo=missao&m=gente$/);
+      await v.getByRole('button', { name: 'Conversar ao vivo com a Maggie' }).click();
+      await expect(page).toHaveURL(/#\/maggie$/);
       await expectClean(page, w);
     });
 

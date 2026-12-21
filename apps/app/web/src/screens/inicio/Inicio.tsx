@@ -189,6 +189,10 @@ function PickCover({ x }: { x: CoverItem }) {
  */
 const taskSub = (k: string, sub: string) => (k === 'extra' ? sub.replace(/ · \d+ min$/, '') : sub);
 
+/** The Mic's free conversation (its card in the CMS), the only mode a learner can start (spec 05). */
+const freeTalk = (c: Catalog) =>
+  c.mic.modes.find((x) => x.k === 'livre') ?? { t: 'Conversa livre', s: 'Sobre o que você curte.' };
+
 /** Weekday (0 = Sunday) of a YYYY-MM-DD date. */
 const weekday = (date: string) => new Date(`${date}T12:00:00Z`).getUTCDay();
 
@@ -212,6 +216,14 @@ function Hoje({ c }: { c: Catalog }) {
     today: t,
     epImg: homeImg,
   });
+  // PROD (spec 05 "Mic: only Conversa livre"): plan() keeps the prototype's Mic mission; the row offers
+  // the free conversation instead.
+  const talk = freeTalk(c);
+  const tasks = pl.tasks.map((x) =>
+    x.k === 'maggie'
+      ? { ...x, t: `${getAssistant(c.assistants, p.assistant).name} · ${talk.t}`, sub: talk.s, go: 'maggie' }
+      : x,
+  );
 
   const hello = (
     <div class="row between top">
@@ -244,7 +256,7 @@ function Hoje({ c }: { c: Catalog }) {
       </div>
       {/* Desktop: the rows share any room the card takes up (each grows a little, content centred). */}
       <div class="plan" style={desk ? { flex: '1 1 auto' } : undefined}>
-        {pl.tasks.map((x, i) => {
+        {tasks.map((x, i) => {
           const split = splitKind(x.t);
           // Phone: the kind as an eyebrow over an open row's title. A done row reads as one quiet
           // line on both layouts ("Episódio 1 · Take the Mic"): the kind muted and not struck, only
@@ -385,9 +397,9 @@ function Hoje({ c }: { c: Catalog }) {
     </section>
   );
 
-  const m = P.missions[0];
+  const m = talk;
   const a = getAssistant(c.assistants, p.assistant);
-  const micLbl = `Mic · ${a.name} · missão de hoje`;
+  const micLbl = `Mic · ${a.name} · conversa de hoje`;
   const micText = (withLbl: boolean) => (
     <div class="grow" style={{ minWidth: '0' }}>
       {withLbl ? (
@@ -398,7 +410,7 @@ function Hoje({ c }: { c: Catalog }) {
       <div class={withLbl ? 'h3 mt4' : 'h3'} style={withLbl ? undefined : { fontSize: '1rem', lineHeight: '1.3' }}>
         {m ? noOrphan(m.t) : null}
       </div>
-      {/* The minutes left, then the mission's points as a pill (like the missions' +15), so the line
+      {/* The minutes left, then the conversation's points as a pill (like the missions' +15), so the line
           never breaks at its " · " (same text content: the separator stays in the DOM, not drawn). */}
       <div class="xs mt4" style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '4px 8px' }}>
         <span>{`${Math.round(s.maggie.secLeft / 60)} min de conversa no mês`}</span>
@@ -410,11 +422,11 @@ function Hoje({ c }: { c: Catalog }) {
     </div>
   );
   // Desktop: the prototype's row (the eyebrow fits beside the portrait). Phone: the eyebrow takes the
-  // card's width above the portrait and the mission, so it stays on one line and the mission title
+  // card's width above the portrait and the title, so it stays on one line and the title
   // gets the room beside the portrait; the chevron is centred on the whole card.
   const maggie = m ? (
     desk ? (
-      <a class="card row" href={`#/maggie?modo=missao&m=${m.k}`} style={{ '--gap': '14px' }}>
+      <a class="card row" href="#/maggie" style={{ '--gap': '14px' }}>
         <span class="mic-pic">
           <AssistThumb a={a} size={64} />
         </span>
@@ -422,7 +434,7 @@ function Hoje({ c }: { c: Catalog }) {
         <Icon name="next" size={20} />
       </a>
     ) : (
-      <a class="card row" href={`#/maggie?modo=missao&m=${m.k}`} style={{ '--gap': '8px', flexWrap: 'nowrap' }}>
+      <a class="card row" href="#/maggie" style={{ '--gap': '8px', flexWrap: 'nowrap' }}>
         <div class="stack grow" style={{ '--gap': '10px', minWidth: '0' }}>
           <div class="lbl" style={BALANCE}>
             {micLbl}

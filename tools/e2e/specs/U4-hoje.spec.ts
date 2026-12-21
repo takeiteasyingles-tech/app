@@ -265,6 +265,12 @@ const protoHoje = (t: string, step: number) =>
     .replace(/EXTRA · /g, 'FLIX · ')
     .replace(/Temporada (\d+) · E-book \d+/, (_, n: string) => `Temporada ${n.padStart(2, '0')}`);
 
+/** The plan's Mic row offers the free conversation, not the prototype's mission (05 "Mic: only Conversa livre"). */
+type TaskRow = [href: string | null | undefined, cls: string | null | undefined, text: string];
+const freeTalkRow = ([h, c, t]: TaskRow): TaskRow =>
+  h?.startsWith('#/maggie') ? ['#/maggie', c, freeTalkText(t)] : [h, c, t];
+const freeTalkText = (t: string) => t.replace(/(\dMaggie · ).*?(\d+ min)/, '$1Conversa livreSobre o que você curte.$2');
+
 /**
  * The Cards answers (spec 05 "Cards: Já sei / Não sei"): a flipped card offers two answers where the
  * prototype offers four grades (De novo / Difícil / Bom / Fácil), so the answers, their hints and keys
@@ -336,9 +342,9 @@ test.describe('Hoje (#/inicio)', () => {
     // Extras: 4 covers on mobile
     expect(d.covers.length).toBe(4);
     // Mic card with real minutes left
-    expect(d.micHref).toMatch(/^#\/maggie\?modo=missao&m=[\w-]+$/);
+    expect(d.micHref).toBe('#/maggie');
     expect(d.mic).toContain(`${Math.round(st.maggie.secLeft / 60)} min de conversa no mês · +30 pontos`);
-    expect(d.mic).toMatch(/Mic · .+ · missão de hoje/);
+    expect(d.mic).toMatch(/Mic · .+ · conversa de hoje/);
     // Focus + week
     expect(d.focus).toContain('Foco da semana');
     await expect(page.getByText(/\d dias por semana/)).toBeVisible();
@@ -376,15 +382,12 @@ test.describe('Hoje (#/inicio)', () => {
     await pctx.close();
     expect(d.hello).toBe(pd.hello);
     expect(d.nowCard).toBe(protoHoje(pd.nowCard, 7));
-    expect(d.tasks).toEqual(pd.tasks.map(([h, c, t]) => [h, c, protoHoje(t ?? '', 7)]));
-    expect(d.plan).toBe(protoHoje(pd.plan, 7));
+    expect(d.tasks).toEqual(pd.tasks.map(([h, c, t]) => freeTalkRow([h, c, protoHoje(t ?? '', 7)])));
+    expect(d.plan).toBe(freeTalkText(protoHoje(pd.plan, 7)));
     expect(d.missions).toBe(pd.missions);
     expect(d.covers).toEqual(pd.covers);
-    expect(d.micHref).toBe(pd.micHref);
-    // Mic minutes come from the server (prototype: localStorage); everything else must match.
-    expect(d.mic.replace(/\d+ min de conversa/, 'N min de conversa')).toBe(
-      pd.mic.replace(/\d+ min de conversa/, 'N min de conversa'),
-    );
+    // The Mic card (05 "Mic: only Conversa livre") is checked above; the prototype's offers a mission.
+    expect(d.mic).toContain('Conversa livre');
     expect(d.focus).toBe(pd.focus);
   });
 
@@ -416,7 +419,7 @@ test.describe('Hoje (#/inicio)', () => {
     await back();
     // Mic card
     await page.locator('a.card[href^="#/maggie"]').click();
-    await expect(page).toHaveURL(/#\/maggie\?modo=missao&m=/);
+    await expect(page).toHaveURL(/#\/maggie$/);
     await back();
     // Focus CTA
     await page.locator('.card.or a.btn').click();
@@ -493,7 +496,7 @@ test.describe('Hoje (#/inicio)', () => {
       const pd = await hojeDigest(pp);
       await pctx.close();
       expect(d.covers).toEqual(pd.covers);
-      expect(d.tasks).toEqual(pd.tasks.map(([h, c, t]) => [h, c, protoHoje(t ?? '', 7)]));
+      expect(d.tasks).toEqual(pd.tasks.map(([h, c, t]) => freeTalkRow([h, c, protoHoje(t ?? '', 7)])));
       expect(d.nowCard).toBe(protoHoje(pd.nowCard, 7));
       expect(d.focus).toBe(pd.focus);
       expect(d.homeGrid).toBe(pd.homeGrid);

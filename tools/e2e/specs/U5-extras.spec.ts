@@ -382,7 +382,7 @@ test('title page: unlocked actions, vocab TTS, locked premiere, unknown id', asy
   await expect(page.locator('.chips .pill')).toHaveCount(4);
   await expect(button(page, /Assistir com legendas · \+20 pontos/)).toBeVisible();
   await expect(button(page, /Dublar o Lucas · \+10 por fala/)).toBeVisible();
-  await expect(button(page, /Conversar com a Maggie sobre isto/)).toBeVisible();
+  await expect(button(page, /Conversar com a Maggie/)).toBeVisible();
   await expect(page.locator('.listrow')).toHaveCount(WOODS.vocab.length);
   await page.locator('.listrow button').first().click();
   expect.soft(await unnamedControls(page), 'unnamed controls on detail').toEqual([]);
@@ -390,7 +390,7 @@ test('title page: unlocked actions, vocab TTS, locked premiere, unknown id', asy
   await expect(page).toHaveURL(/#\/extra\/woods-and-beans\/assistir\?dub=1$/);
   await page.goBack();
   await button(page, /Conversar com a Maggie/).click();
-  await expect(page).toHaveURL(/#\/maggie\?modo=extra&x=woods-and-beans$/);
+  await expect(page).toHaveURL(/#\/maggie$/);
 
   await page.goto('/#/extra/level-up-zach');
   await expect(page.getByText('Estreia sexta.')).toBeVisible();
@@ -495,7 +495,7 @@ test('watch: subtitles, tappable word → Cards, controls, finishScene award, pe
   await expect(page.locator('.pts-toast', { hasText: `+${seenBody.award?.points} pontos` })).toBeVisible();
   const end = page.locator('.card.paper', { hasText: 'Fim da cena' });
   await expect(end.locator('.h2')).toHaveText(`Você viu ${WOODS.lines.length} falas e levou 1 palavra para os Cards.`);
-  await expect(end.getByRole('button', { name: /Contar para a Maggie o que aconteceu/ })).toBeVisible();
+  await expect(end.getByRole('button', { name: /Conversar com a Maggie/ })).toBeVisible();
   await expect(end.getByRole('button', { name: /Desafio com estas falas/ })).toBeVisible();
   await expect(page.locator('.scene .sub')).toHaveCount(0);
 
