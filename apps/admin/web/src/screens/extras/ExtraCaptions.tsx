@@ -1,4 +1,4 @@
-// Extra editor → Capa e cena (PROD, spec 05 "Extra video from YouTube"): the captions of the Extra's
+// Extra editor → Roteiro (PROD, spec 05 "Extra video from YouTube"): the captions of the Extra's
 // YouTube video, in the card shared with the episodes. They are the Extra's own lines: the AI also says who
 // speaks each one (POST /admin-api/ai/extra-lines, contracts/sceneCaptions.ts).
 import { adminApi } from '@tie/shared/contracts/admin';
@@ -26,6 +26,7 @@ export function ExtraCaptions({
       set={set}
       keys={KEYS}
       saves="o Extra"
+      first
       previewIndex={previewIndex}
       flaws={(lines) => {
         const outside = cast.length ? lines.filter((l) => !cast.includes(str(l.who))).length : 0;

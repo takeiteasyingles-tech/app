@@ -48,6 +48,7 @@ export function VideoCaptions({
   previewIndex,
   run,
   flaws = () => [],
+  first,
 }: {
   doc: Obj;
   set: (fn: (d: Obj) => Obj) => void;
@@ -61,6 +62,8 @@ export function VideoCaptions({
   run: (video: string, signal: AbortSignal) => Promise<Generated>;
   /** What a list of lines still misses besides translations ("2 com personagem fora do elenco"). */
   flaws?: (lines: Obj[]) => string[];
+  /** The card opens its tab: no rule or gap over it. */
+  first?: boolean;
 }) {
   const video = youtubeOf(doc);
   const lines = objs(doc[keys.lines]);
@@ -136,7 +139,12 @@ export function VideoCaptions({
   return (
     <div
       class="stack"
-      style={{ '--gap': '12px', margin: '18px 0', paddingTop: '18px', borderTop: '1.5px solid var(--line)' }}
+      style={{
+        '--gap': '12px',
+        ...(first
+          ? { marginBottom: '18px' }
+          : { margin: '18px 0', paddingTop: '18px', borderTop: '1.5px solid var(--line)' }),
+      }}
     >
       <div>
         <h2 class="h3">Legendas do vídeo</h2>

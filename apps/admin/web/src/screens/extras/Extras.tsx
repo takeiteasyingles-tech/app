@@ -108,7 +108,7 @@ function specsFor(o: Options): Record<string, readonly Spec[]> {
           <Field
             id={id}
             label="Vídeo do YouTube"
-            hint="Opcional. Com o link, o aluno assiste ao vídeo e o roteiro acompanha. A imagem da cena fica de reserva."
+            hint="Opcional. Com o link, o aluno assiste ao vídeo. As legendas ficam na aba Roteiro. A imagem da cena fica de reserva."
             err={err}
             opt
             wide
@@ -122,23 +122,6 @@ function specsFor(o: Options): Record<string, readonly Spec[]> {
             />
           </Field>
         ),
-      },
-      {
-        // With a YouTube video the Extra's lines are its captions: each one has when it is heard (0028).
-        t: 'list',
-        k: 'lines',
-        label: 'Editar legendas e traduções',
-        item: 'linha',
-        inline: true,
-        paired: true,
-        when: (d) => !!youtubeOf(d),
-        of: [
-          { t: 'num', k: 't', label: 'Início', min: 0, step: 0.1, opt: 'undef' },
-          { t: 'num', k: 'end', label: 'Fim (s)', min: 0, step: 0.1, opt: 'undef' },
-          { t: 'text', k: 'who', label: 'Quem' },
-          { t: 'text', k: 'en', label: 'Inglês', rows: 2 },
-          { t: 'text', k: 'pt', label: 'Tradução', rows: 2 },
-        ],
       },
     ],
     elenco: [
@@ -164,6 +147,23 @@ function specsFor(o: Options): Record<string, readonly Spec[]> {
       },
     ],
     roteiro: [
+      {
+        // With a YouTube video the Extra's lines are its captions: each one has when it is heard (0028).
+        t: 'list',
+        k: 'lines',
+        label: 'Editar legendas e traduções',
+        item: 'linha',
+        inline: true,
+        paired: true,
+        when: (d) => !!youtubeOf(d),
+        of: [
+          { t: 'num', k: 't', label: 'Início', min: 0, step: 0.1, opt: 'undef' },
+          { t: 'num', k: 'end', label: 'Fim (s)', min: 0, step: 0.1, opt: 'undef' },
+          { t: 'text', k: 'who', label: 'Quem' },
+          { t: 'text', k: 'en', label: 'Inglês', rows: 2 },
+          { t: 'text', k: 'pt', label: 'Tradução', rows: 2 },
+        ],
+      },
       {
         t: 'list',
         k: 'lines',
@@ -290,8 +290,7 @@ export function ExtraEdit({ params, q }: ScreenProps) {
       tab={q.aba}
       specs={specs}
       allSpecs={all}
-      // The lines are edited as captions under the video, or in Roteiro when there is none.
-      tabOf={(path, d) => (/^lines\b/.test(path) ? (youtubeOf(d) ? 'midia' : 'roteiro') : tabOf(path))}
+      tabOf={tabOf}
       idp="ex"
       header={(d) => <PubPill status={d.status as 'draft' | 'published'} />}
       validate={(d) => {
@@ -315,24 +314,14 @@ export function ExtraEdit({ params, q }: ScreenProps) {
       }}
       insert={{
         before: 'lines',
-        render: (d, set, tab, row) => {
-          const video = youtubeOf(d);
-          if (tab === 'midia') return video ? <ExtraCaptions doc={d} set={set} previewIndex={row} /> : null;
-          return (
+        render: (d, set, _tab, row) =>
+          youtubeOf(d) ? (
+            <ExtraCaptions doc={d} set={set} previewIndex={row} />
+          ) : (
             <div class="xs" style={{ marginBottom: '14px' }}>
-              {video ? (
-                <>
-                  As falas deste Extra são as legendas do vídeo.{' '}
-                  <button type="button" class="ad-linkbtn" onClick={() => setQuery({ aba: 'midia' })}>
-                    Editar em Capa e cena
-                  </button>
-                </>
-              ) : (
-                'Com um link do YouTube em Capa e cena, a IA assiste ao vídeo e escreve as falas com o tempo de cada uma.'
-              )}
+              Com um link do YouTube em Capa e cena, a IA assiste ao vídeo e escreve as falas com o tempo de cada uma.
             </div>
-          );
-        },
+          ),
       }}
       preview={(d, _tab, row) => <Preview d={d as unknown as ExtraRow} row={row} />}
       remove={{
