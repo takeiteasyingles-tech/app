@@ -786,10 +786,10 @@ function PlayerView({ Ep, cat, step }: { Ep: Episode; cat: Catalog; step: number
   };
 
   /**
-   * The episode map. A done step says so with its green check disc ("Feito" stays for screen
-   * readers), so the subtitle keeps the row's full width; a step still ahead shows "+10" centred on
-   * the row's right edge. "Você está aqui" sits under the subtitle. Beside the text (the prototype)
-   * the statuses squeezed the subtitles onto 2-3 lines in the 300px aside.
+   * The episode map. Every step shows its number; a done one says so with its green disc ("Feito"
+   * stays for screen readers), so the subtitle keeps the row's full width; a step still ahead shows
+   * "+10" centred on the row's right edge. "Você está aqui" sits under the subtitle. Beside the text
+   * (the prototype) the statuses squeezed the subtitles onto 2-3 lines in the 300px aside.
    */
   const stepList = () => {
     const max = s.prog[Ep.num] || 1;
@@ -811,7 +811,7 @@ function PlayerView({ Ep, cat, step }: { Ep: Episode; cat: Catalog; step: number
             aria-current={now ? 'step' : undefined}
             onClick={reached ? tap(() => goStep(x.n)) : undefined}
           >
-            <span class="n">{done ? <Icon name="check" size={14} /> : x.n}</span>
+            <span class="n">{x.n}</span>
             <span class="grow" style={{ minWidth: '0' }}>
               <span class="h3" style={{ display: 'block', fontSize: '1rem' }}>
                 {x.name}

@@ -371,6 +371,7 @@ for (const vp of VPS) {
       // prototype layout: the extras as cards of one shape, 2 columns on desktop (Take It Out not a link)
       expect(cols).toBe(vp === 'desktop' ? 2 : 1);
       await expect(five).toContainText('5 páginas');
+      await expect(five.locator('.btn')).toHaveText('Abrir Take Five');
       await expect(v.locator('a.card[href="#/maggie"]')).toContainText('~4 min');
       await expect(v).not.toContainText('Take it for Real');
       const out = v.locator('div.card').filter({ hasText: 'Take It Out' });

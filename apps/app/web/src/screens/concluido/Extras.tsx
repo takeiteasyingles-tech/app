@@ -1,7 +1,7 @@
 // PROD (spec 05 "Take Some Extras at the end of every episode"): the extras (Take Five, Take the
 // Lead, Take It Out) the episode offers, on its Concluído screen, as the prototype's hub showed
-// them: one card each, a playable one with its meta and a chevron, the
-// one still in production with an "Em produção" pill. Which ones show is the episode's choice
+// them: one card each, a playable one with its meta and an orange "Abrir" button (the whole card is
+// the link), the one still in production with an "Em produção" pill. Which ones show is the episode's choice
 // (Materials.extrasOn, admin → Take Some Extras); their content lives on its materials row.
 import { EPISODE_EXTRAS, type EpisodeExtraKey } from '@tie/shared/constants';
 import type { EpisodeExtraCard, Materials } from '@tie/shared/content/schema';
@@ -46,10 +46,9 @@ export function EpisodeExtras({ ep, materials }: { ep: number; materials: number
               <div class={`row between ${go ? 'base' : ''}`}>
                 <span class="h3">{x.name}</span>
                 {go ? (
-                  <span class="pill bl" style={{ gap: '2px', padding: '4px 6px 4px 10px' }}>
-                    {x.meta}
-                    <Icon name="next" size={18} />
-                  </span>
+                  x.meta ? (
+                    <span class="pill bl">{x.meta}</span>
+                  ) : null
                 ) : (
                   <span class="pill" style={{ background: 'var(--goldT)', color: '#7A5400' }}>
                     <Icon name="clock" size={13} />
@@ -61,6 +60,12 @@ export function EpisodeExtras({ ep, materials }: { ep: number; materials: number
                 {x.pt}
               </div>
               <div class="p">{x.desc}</div>
+              {go ? (
+                <span class="btn compact block cc-exgo">
+                  {`Abrir ${x.name}`}
+                  <Icon name="next" size={18} />
+                </span>
+              ) : null}
             </>
           );
           return go ? (

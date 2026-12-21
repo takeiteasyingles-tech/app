@@ -487,3 +487,11 @@ textarea.input.cc-rate-ta {
 .app:not([data-layout="desktop"]) .cc-stars {
   max-width: none;
 }
+
+/* Extras: the button sits at the card's foot, so the two cards of a row line up. */
+.cc-exgo {
+  margin-top: auto;
+}
+.card > .p:has(+ .cc-exgo) {
+  margin-bottom: 8px;
+}

@@ -826,6 +826,7 @@ for (const vp of VPS) {
       await expect(sheet).toContainText('Mapa do episódio 1');
       await expect(sheet.locator('.steprow')).toHaveCount(10);
       await expect(sheet.locator('.steprow.done')).toHaveCount(5);
+      await expect(sheet.locator('.steprow .n')).toHaveText(['1', '2', '3', '4', '5', '6', '7', '8', '9', '10']);
       await expect(sheet.locator('.steprow.now')).toHaveCount(1);
       await expect(sheet.locator('.steprow.locked')).toHaveCount(4);
       await expect(sheet.locator('.steprow.locked').first()).toBeDisabled();
