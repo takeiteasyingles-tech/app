@@ -450,7 +450,7 @@ for (const vp of VPS) {
       await expect(v.locator('.wiz-head .steps i')).toHaveCount(7);
       await expect(v.locator('.wiz-head .steps i.now')).toHaveCount(1);
       await expect(v.getByRole('button', { name: 'Sair' })).toBeVisible();
-      await expect(v).toContainText('O primeiro episódio é grátis para sempre.');
+      await expect(v).toContainText('Os 4 primeiros episódios são grátis para sempre.');
       // validation messages (prototype copy)
       let signupCalls = 0;
       page.on('request', (r) => {

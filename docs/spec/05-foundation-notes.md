@@ -72,7 +72,8 @@ screen with the orb (`MicAvatar` `elevenlabs`). "Assista" plays Episode 4 from Y
 a click replaces with the youtube-nocookie iframe. The Termos de Uso and the Política de Privacidade
 (text in `web/src/legalDocs.ts`) are numbered sections with the reviewed text; the app opens them on the
 auth routes and the landing in a `<dialog>` of its own (the links' `href` still points to the app). The
-Termos promise the first 4 episodes free, as the landing does; `terms.version` was not changed.
+Termos and the legal line of cadastro 1 promise the first 4 episodes free (the prototype says one), as the
+landing does; `terms.version` was not changed.
 
 ### Own SMTP server (2026-12-12)
 

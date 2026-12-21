@@ -176,7 +176,7 @@ function Conta({
         <LegalLink path="cadastro/1" doc="privacidade">
           Política de Privacidade
         </LegalLink>
-        . O primeiro episódio é grátis para sempre.
+        . Os 4 primeiros episódios são grátis para sempre.
       </p>
     </div>
   );
