@@ -14,6 +14,7 @@ const FIXED: Record<string, string> = {
   'users.reset_link': 'Gerou link de nova senha',
   'users.progress_reset': 'Zerou o progresso de alguém',
   'founders.invite': 'Convidou um Aluno Fundador',
+  'founders.has_account': 'Inscrição de Fundador com e-mail que já tem conta',
   'founders.delete': 'Removeu um Aluno Fundador da lista',
   'roles.grant': 'Deu um papel',
   'roles.revoke': 'Tirou um papel',

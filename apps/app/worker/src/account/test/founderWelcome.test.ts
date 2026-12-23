@@ -5,7 +5,7 @@ import type { Env } from '@tie/worker-core';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { founderWelcomeEmail } from '../../mail/founderWelcomeEmail';
 import { RESEND_ENDPOINT } from '../../mail/resend';
-import { all, Client, one, resetDb, signup, testEnv } from './helpers';
+import { all, Client, exec, one, resetDb, signup, testEnv } from './helpers';
 
 const PATH = appApi.founders.apply.path;
 const env = { ...testEnv, RESEND_API_KEY: 're_test' } as Env;
@@ -70,14 +70,33 @@ describe('founder welcome e-mail', () => {
     expect(sent).toHaveLength(1);
   });
 
-  it('sends nothing to an address that already has an account, with the same answer', async () => {
-    await signup('conta@example.com');
+  it('tells the owner of an existing account, once a day, with the same answer', async () => {
+    const { id } = await signup('conta@example.com');
     // The signup fixture leaves its waitlist row behind; without it only the account blocks the insert.
     await testEnv.DB.prepare('DELETE FROM founder_waitlist').run();
     const sent = mailbox();
-    expect(await apply({ email: 'conta@example.com' })).toMatchObject({ status: 200, body: { ok: true } });
-    expect(sent).toHaveLength(0);
+    for (let i = 0; i < 2; i++) {
+      const res = await apply({ email: 'conta@example.com', name: 'Golpe' });
+      expect(res).toMatchObject({ status: 200, body: { ok: true } });
+    }
+    expect(sent).toHaveLength(1);
+    expect(sent[0]).toMatchObject({ to: ['conta@example.com'], subject: 'Você já tem uma conta no Take It Easy' });
+    for (const body of [sent[0]?.html, sent[0]?.text]) {
+      expect(body).toContain('Oi, Ana.');
+      expect(body).toContain('http://localhost/app#/entrar');
+      expect(body).not.toContain('Golpe');
+    }
     expect(await all('SELECT id FROM founder_waitlist')).toHaveLength(0);
+    const audits = "SELECT id FROM audit_log WHERE action = 'founders.has_account' AND target_id = ?";
+    expect(await all(audits, id)).toHaveLength(1);
+  });
+
+  it('sends nothing to a suspended account', async () => {
+    const { id } = await signup('suspensa@example.com');
+    await exec("UPDATE users SET status = 'suspended' WHERE id = ?", id);
+    const sent = mailbox();
+    expect((await apply({ email: 'suspensa@example.com' })).status).toBe(200);
+    expect(sent).toHaveLength(0);
   });
 
   it.each([

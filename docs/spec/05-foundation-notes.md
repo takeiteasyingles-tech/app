@@ -103,8 +103,11 @@ is refused (409); the account is deleted in Usuários.
 A new application on the course home's founder form (`POST /api/founders`) sends one thank-you e-mail to the
 applicant ("Sua vaga de Aluno Fundador está guardada"; `worker/src/mail/founderWelcomeEmail.ts`, HTML + plain
 text, the owner's model verbatim). It uses the same `sendMail` path as the password reset.
-- Only the request that inserts the `founder_waitlist` row sends it. A repeated application, or an address that
-  already has an account, sends nothing and gets the same answer.
+- Only the request that inserts the `founder_waitlist` row sends it. A repeated application sends nothing and gets
+  the same answer.
+- An address that already has an account does not join the list. The form still answers the same (it must not
+  tell who has an account), and the owner of an active account gets "Você já tem uma conta no Take It Easy"
+  with the login link, at most once every 24 hours (`founders.has_account` in the audit log).
 - It is sent after the answer (`waitUntil`). A failure is only logged, as `founder_welcome`: the application
   stands and the message is not retried.
 - A minor's guardian is not copied; they still get the invitation.

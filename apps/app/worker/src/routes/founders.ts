@@ -1,12 +1,43 @@
 import { ApiError, appApi, newId } from '@tie/shared';
-import { type AppEnv, authRateKey, checkRateLimit, localDate, q, verifyTurnstile, vJson } from '@tie/worker-core';
-import { Hono } from 'hono';
-import { afterResponse, ageOn, appSettingQuery, checkBirth, TERMS_SETTING, termsVersionOf } from '../account/common';
-import { founderWelcomeEmail } from '../mail/founderWelcomeEmail';
+import { type AppEnv, authRateKey, checkRateLimit, localDate, one, q, verifyTurnstile, vJson } from '@tie/worker-core';
+import { type Context, Hono } from 'hono';
+import {
+  afterResponse,
+  ageOn,
+  appSettingQuery,
+  auditAs,
+  checkBirth,
+  TERMS_SETTING,
+  termsVersionOf,
+} from '../account/common';
+import { founderHasAccountEmail, founderWelcomeEmail } from '../mail/founderWelcomeEmail';
 import { sendMail } from '../mail/resend';
 
 const routes = new Hono<AppEnv>();
 const api = appApi.founders;
+const NOTICE_EVERY_MS = 24 * 3600_000;
+
+/**
+ * Tells the owner of an existing account that they need no place on the list. Anyone can type the
+ * address, so it goes out at most once a day per account (the audit entry is the record) and only to
+ * active accounts. An address that is just already on the list gets nothing.
+ */
+async function noticeExistingAccount(c: Context<AppEnv>, email: string, now: number): Promise<void> {
+  const user = await one<{ id: string; email: string; name: string | null }>(
+    c.env.DB,
+    `SELECT u.id, u.email, p.name FROM users u LEFT JOIN profiles p ON p.user_id = u.id
+     WHERE u.email = ? AND u.status = 'active' AND NOT EXISTS (
+       SELECT 1 FROM audit_log WHERE target_type = 'user' AND target_id = u.id
+         AND action = 'founders.has_account' AND at > ?)`,
+    email,
+    now - NOTICE_EVERY_MS,
+  );
+  if (!user) return;
+  const entry = { action: 'founders.has_account', targetType: 'user', targetId: user.id };
+  await (await auditAs(c, null, entry, now)).stmt.run();
+  const mail = founderHasAccountEmail({ name: user.name ?? '', origin: c.env.APP_ORIGIN });
+  await sendMail(c.env, { to: user.email, ...mail, tag: 'founder_has_account' });
+}
 
 routes.post(api.apply.path, vJson(api.apply.body), async (c) => {
   const body = c.req.valid('json');
@@ -61,6 +92,8 @@ routes.post(api.apply.path, vJson(api.apply.body), async (c) => {
       sending.then(() => undefined),
       'founder welcome mail failed',
     );
+  } else {
+    await afterResponse(c, noticeExistingAccount(c, body.email, now), 'founder account notice failed');
   }
   return c.json({ ok: true });
 });
