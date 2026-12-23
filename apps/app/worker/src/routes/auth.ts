@@ -49,7 +49,15 @@ import {
   vJson,
 } from '@tie/worker-core';
 import { type Context, Hono } from 'hono';
-import { appSettingQuery, auditAs, checkBirth, requestIpHash, TERMS_SETTING, termsVersionOf } from '../account/common';
+import {
+  afterResponse,
+  appSettingQuery,
+  auditAs,
+  checkBirth,
+  requestIpHash,
+  TERMS_SETTING,
+  termsVersionOf,
+} from '../account/common';
 import { sendMail } from '../mail/resend';
 import { resetEmail } from '../mail/resetEmail';
 
@@ -349,21 +357,6 @@ async function issueResetMail(c: Context<AppEnv>, email: string, now: number): P
   await sendMail(c.env, { to: user.email, ...mail, tag: 'auth.reset', devNote: `Reset link: ${link}` });
 }
 
-/** Runs `work` after the response (waitUntil); awaited inline only when there is no execution context. */
-async function afterResponse(c: Context<AppEnv>, work: Promise<void>): Promise<void> {
-  const guarded = work.catch((err: unknown) => {
-    console.error(JSON.stringify({ level: 'error', msg: 'reset request failed', error: String(err) }));
-  });
-  let ctx: Pick<ExecutionContext, 'waitUntil'> | null = null;
-  try {
-    ctx = c.executionCtx;
-  } catch {
-    // No ExecutionContext (plain app.fetch without one).
-  }
-  if (ctx) ctx.waitUntil(guarded);
-  else await guarded;
-}
-
 routes.post(api.resetRequest.path, vJson(api.resetRequest.body), async (c) => {
   const body = c.req.valid('json');
   // Two buckets: one per client IP (spraying many addresses) and one per address (many IPs at one inbox).
@@ -371,7 +364,7 @@ routes.post(api.resetRequest.path, vJson(api.resetRequest.body), async (c) => {
   await checkRateLimit(c.env, 'RL_AUTH', `email:${body.email}|reset_request`);
   await turnstileOrThrow(c, body.turnstileToken, 'reset_request');
   // Always 204, whether or not the address has an account (anti-enumeration).
-  await afterResponse(c, issueResetMail(c, body.email, Date.now()));
+  await afterResponse(c, issueResetMail(c, body.email, Date.now()), 'reset request failed');
   return c.body(null, 204);
 });
 

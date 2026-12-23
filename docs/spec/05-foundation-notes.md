@@ -94,6 +94,20 @@ public home no longer links to it. New student signup requires a matching unexpi
 existing accounts can still log in. This is a launch decision requested after the original
 prototype was built (migrations 0022–0024, `foundersApi`).
 
+### Founder welcome e-mail (2026-12-23)
+
+A new application on the course home's founder form (`POST /api/founders`) sends one thank-you e-mail to the
+applicant ("Sua vaga de Aluno Fundador está guardada"; `worker/src/mail/founderWelcomeEmail.ts`, HTML + plain
+text, the owner's model verbatim). It uses the same `sendMail` path as the password reset.
+- Only the request that inserts the `founder_waitlist` row sends it. A repeated application, or an address that
+  already has an account, sends nothing and gets the same answer.
+- It is sent after the answer (`waitUntil`). A failure is only logged, as `founder_welcome`: the application
+  stands and the message is not retried.
+- A minor's guardian is not copied; they still get the invitation.
+- The logo is `public/email/tie-logo-email.png` (`npm run icons`). `_headers` serves `/email/*` with
+  `Cross-Origin-Resource-Policy: cross-origin`, or webmail could not show it.
+- Unlike the reset e-mail, the model links Google Fonts; clients that block it fall back to system fonts.
+
 ### Landing copy review and legal texts (2026-12-18)
 
 Copy and layout changes from the owner's review spreadsheet ("LP - revisão Ivan"). The landing names the

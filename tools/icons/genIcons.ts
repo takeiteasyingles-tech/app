@@ -1,6 +1,7 @@
 // `npm run icons`: renders prototipo/assets/svg/icon.svg into the PWA icon set with @resvg/resvg-js.
 //   apps/app/web/public/icons/{icon.svg, icon-192.png, icon-512.png, maskable-512.png, apple-touch-180.png, favicon-32.png}
 //   apps/admin/web/public/icons/{icon.svg, favicon-32.png}
+//   apps/app/web/public/email/tie-logo-email.png (the landing's logo, for e-mail clients, which skip SVG)
 // "any" icons keep the transparent rounded corners. Maskable and apple-touch sit on a full-bleed navy
 // square (platforms crop them); maskable shrinks the mark to 80% so it stays inside the safe zone.
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
@@ -9,6 +10,7 @@ import { fileURLToPath } from 'node:url';
 import { Resvg } from '@resvg/resvg-js';
 
 const NAVY = '#0F2A55';
+const CREAM = '#F8F5EB';
 const repo = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
 const source = join(repo, 'prototipo', 'assets', 'svg', 'icon.svg');
 const appOut = join(repo, 'apps', 'app', 'web', 'public', 'icons');
@@ -48,3 +50,11 @@ for (const [dir, file, markup, size] of targets) {
   await writeFile(join(dir, file), bytes);
   console.log(`${join(dir, file).slice(repo.length + 1)}  ${size}px  ${bytes.byteLength} bytes`);
 }
+
+// The e-mail logo: 3x its 240px slot, on the e-mail's own cream so a client's dark mode keeps it legible.
+const logo = await readFile(join(repo, 'apps', 'app', 'web', 'src', 'site', 'media', 'tie-logo-principal.svg'), 'utf8');
+const emailOut = join(repo, 'apps', 'app', 'web', 'public', 'email');
+await mkdir(emailOut, { recursive: true });
+const logoPng = new Resvg(logo, { background: CREAM, fitTo: { mode: 'width', value: 720 } }).render().asPng();
+await writeFile(join(emailOut, 'tie-logo-email.png'), logoPng);
+console.log(`apps/app/web/public/email/tie-logo-email.png  720px  ${logoPng.byteLength} bytes`);

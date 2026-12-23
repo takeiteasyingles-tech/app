@@ -28,6 +28,12 @@
 /site/*
   Cache-Control: public, max-age=86400
 
+# The logo inside e-mails: webmail loads it from its own origin.
+/email/*
+  Cache-Control: public, max-age=86400
+  ! Cross-Origin-Resource-Policy
+  Cross-Origin-Resource-Policy: cross-origin
+
 # The service worker must always revalidate (updates reach users on the next visit).
 /sw.js
   Cache-Control: no-cache

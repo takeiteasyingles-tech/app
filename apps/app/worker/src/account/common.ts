@@ -20,6 +20,24 @@ import type { Context } from 'hono';
 /** Feature flags the client reads (TieState.flags); server-only flags stay out of the payload. */
 export const CLIENT_FLAGS: readonly string[] = [FLAGS.freeSteps, FLAGS.stepFeedback];
 
+/**
+ * Runs `work` after the response (waitUntil); awaited inline only when there is no execution context.
+ * A rejection is logged as `failure`, never thrown.
+ */
+export async function afterResponse(c: Context<AppEnv>, work: Promise<void>, failure: string): Promise<void> {
+  const guarded = work.catch((err: unknown) => {
+    console.error(JSON.stringify({ level: 'error', msg: failure, error: String(err) }));
+  });
+  let ctx: Pick<ExecutionContext, 'waitUntil'> | null = null;
+  try {
+    ctx = c.executionCtx;
+  } catch {
+    // No ExecutionContext (plain app.fetch without one).
+  }
+  if (ctx) ctx.waitUntil(guarded);
+  else await guarded;
+}
+
 /** Age in whole years on `today` (YYYY-MM-DD) for a YYYY-MM-DD birth date; null when malformed. */
 export function ageOn(birth: string, today: string): number | null {
   const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(birth);

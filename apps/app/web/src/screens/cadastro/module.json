@@ -1,21 +1,8 @@
 {
   "label": "Cadastro",
-  "api": [
-    "auth",
-    "founders",
-    "me"
-  ],
-  "contracts": [
-    "auth",
-    "founders",
-    "me"
-  ],
-  "tests": [
-    "account/test/auth",
-    "integration/app"
-  ],
-  "shared": [
-    "entrada"
-  ],
+  "api": ["auth", "founders", "me"],
+  "contracts": ["auth", "founders", "me"],
+  "tests": ["account/test/auth", "account/test/founderWelcome", "integration/app"],
+  "shared": ["entrada"],
   "e2e": "U1-auth"
 }
