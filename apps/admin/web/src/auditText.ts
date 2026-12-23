@@ -13,6 +13,8 @@ const FIXED: Record<string, string> = {
   'users.plan': 'Mudou o plano de alguém',
   'users.reset_link': 'Gerou link de nova senha',
   'users.progress_reset': 'Zerou o progresso de alguém',
+  'founders.invite': 'Convidou um Aluno Fundador',
+  'founders.delete': 'Removeu um Aluno Fundador da lista',
   'roles.grant': 'Deu um papel',
   'roles.revoke': 'Tirou um papel',
   'roles.invite': 'Convidou para a equipe',
@@ -83,6 +85,7 @@ export function auditLabel(written: string): string {
 
 const TARGET: Record<string, string> = {
   user: 'Usuário',
+  founder: 'Aluno Fundador',
   plan: 'Plano',
   episode: 'Episódio',
   extra: 'Extra',
@@ -138,7 +141,7 @@ export function targetText(
 /** Icon for an action family. */
 export function auditIcon(action: string): string {
   if (action.startsWith('admin.auth') || action.startsWith('api_token.')) return 'key';
-  if (action.startsWith('users.') || action.startsWith('roles.')) return 'users';
+  if (action.startsWith('users.') || action.startsWith('founders.') || action.startsWith('roles.')) return 'users';
   if (action.startsWith('transcripts.') || action.startsWith('moderation.')) return 'shield';
   if (action.startsWith('content.publish') || action.includes('rollback')) return 'rocket';
   if (action.startsWith('content.')) return 'pen';
@@ -190,6 +193,7 @@ export const AUDIT_FAMILIES: readonly (readonly [string, string])[] = [
   ['', 'Todas as ações'],
   ['admin.auth.', 'Acesso ao painel'],
   ['users.', 'Contas de usuários'],
+  ['founders.', 'Alunos Fundadores'],
   ['roles.', 'Papéis e convites'],
   ['transcripts.', 'Leitura de conversas'],
   ['moderation.', 'Moderação'],

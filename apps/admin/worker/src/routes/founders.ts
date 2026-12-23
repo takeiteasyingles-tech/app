@@ -135,4 +135,28 @@ route(routes, api.invite, async (c) => {
   return c.json({ sent: false, expiresAt, url, ...(mail.error ? { error: mail.error } : {}) });
 });
 
+route(routes, api.remove, async (c) => {
+  const { id } = paramsOf(c, api.remove.params);
+  const row = await one<Row>(c.env.DB, 'SELECT * FROM founder_waitlist WHERE id = ?', id);
+  if (!row) throw new ApiError('not_found');
+  if (row.registered_at) {
+    throw new ApiError('conflict', 'Este fundador já criou a conta. Para excluir a conta, use Usuários.');
+  }
+  // The row holds the invitation too, so a link already sent stops working.
+  await batchRun(c.env.DB, [
+    q(c.env.DB, 'DELETE FROM founder_waitlist WHERE id = ? AND registered_at IS NULL', id),
+    await auditStmt(
+      c,
+      {
+        action: 'founders.delete',
+        targetType: 'founder',
+        targetId: id,
+        diff: { email: row.email, createdAt: row.created_at, invitedAt: row.invited_at },
+      },
+      Date.now(),
+    ),
+  ]);
+  return c.json({ ok: true });
+});
+
 export default routes;

@@ -5,6 +5,7 @@ import { fmtDateTime } from '../../format';
 import { can } from '../../session';
 import { usePaged } from '../../ui/async';
 import { Button, Card, ErrorBox, Page } from '../../ui/kit';
+import { confirmAction } from '../../ui/modal';
 import type { ScreenProps } from '../registry';
 
 export function Founders(_props: ScreenProps) {
@@ -37,6 +38,21 @@ export function Founders(_props: ScreenProps) {
     } finally {
       setBusy(null);
     }
+  };
+  const remove = (r: FounderRow) => {
+    setNotice('');
+    setFallback('');
+    void confirmAction({
+      title: `Remover ${r.fullName} da lista?`,
+      body: `A inscrição de ${r.email} é apagada e não dá para desfazer.${r.invitedAt ? ' O convite atual deixa de funcionar.' : ''} A remoção fica registrada na auditoria.`,
+      confirm: 'Remover',
+      danger: true,
+      run: () => call(foundersApi.remove, { params: { id: r.id } }),
+    }).then((ok) => {
+      if (!ok) return;
+      setNotice(`${r.fullName} saiu da lista.`);
+      list.reload();
+    });
   };
   return (
     <Page title="Alunos Fundadores" kicker="Lista de espera">
@@ -96,13 +112,20 @@ export function Founders(_props: ScreenProps) {
                           : 'Aguardando convite'}
                   </span>
                 </div>
-                {!r.registeredAt && can('users.reset_link') && (
-                  <Button
-                    label={r.invitedAt ? 'Reenviar convite' : 'Enviar convite'}
-                    disabled={busy !== null}
-                    busy={busy === r.id}
-                    onClick={() => void invite(r)}
-                  />
+                {!r.registeredAt && (
+                  <div class="row" style={{ '--gap': '8px', flexWrap: 'wrap' }}>
+                    {can('users.delete') && (
+                      <Button label="Remover" kind="light" disabled={busy !== null} onClick={() => remove(r)} />
+                    )}
+                    {can('users.reset_link') && (
+                      <Button
+                        label={r.invitedAt ? 'Reenviar convite' : 'Enviar convite'}
+                        disabled={busy !== null}
+                        busy={busy === r.id}
+                        onClick={() => void invite(r)}
+                      />
+                    )}
+                  </div>
                 )}
               </div>
             </div>

@@ -1321,7 +1321,7 @@ export const adminApi = {
   seasonTest: adminSeasonTestApi,
   certificates: adminCertificatesApi,
   feedback: adminFeedbackApi,
-  founders: { list: foundersApi.list, invite: foundersApi.invite },
+  founders: { list: foundersApi.list, invite: foundersApi.invite, remove: foundersApi.remove },
   stats: adminStatsApi,
   apiTokens: adminApiTokensApi,
   // Operação → Backup (contracts/backups.ts).

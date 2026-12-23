@@ -94,6 +94,10 @@ public home no longer links to it. New student signup requires a matching unexpi
 existing accounts can still log in. This is a launch decision requested after the original
 prototype was built (migrations 0022–0024, `foundersApi`).
 
+Staff with `users.delete` can remove an applicant (`DELETE /admin-api/founders/:id`, 2026-12-23): the row and
+its invitation go, and `founders.delete` is audited in the same batch. Someone who already created an account
+is refused (409); the account is deleted in Usuários.
+
 ### Founder welcome e-mail (2026-12-23)
 
 A new application on the course home's founder form (`POST /api/founders`) sends one thank-you e-mail to the

@@ -52,6 +52,15 @@ export const foundersApi = {
     query: z.object({ cursor: z.string().max(120).optional() }),
     res: z.object({ items: z.array(FounderRow), nextCursor: z.string().nullable() }),
   }),
+  /** Takes an applicant off the list; refused (conflict) once they created their account. */
+  remove: endpoint({
+    method: 'DELETE',
+    path: '/admin-api/founders/:id',
+    access: 'staff',
+    perm: 'users.delete',
+    params: z.object({ id: z.string().min(1) }),
+    res: Ok,
+  }),
   invite: endpoint({
     method: 'POST',
     path: '/admin-api/founders/:id/invite',
