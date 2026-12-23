@@ -68,6 +68,8 @@ describe('founder welcome e-mail', () => {
     const again = await apply({ email: 'BIA@example.com', name: 'Outra' });
     expect(again).toMatchObject({ status: 200, body: { ok: true, status: 'already_listed' } });
     expect(sent).toHaveLength(1);
+    // Someone still waiting for an invitation is never pointed at the app's login.
+    expect(`${sent[0]?.html}${sent[0]?.text}`).not.toMatch(/\/app\b|entrar\b/i);
   });
 
   it('answers that the account exists and mails its owner once a day', async () => {
