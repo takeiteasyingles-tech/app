@@ -40,8 +40,8 @@ are `STEP_NAMES` and `EPISODE_EXTRA_NAMES` in `shared/src/constants.ts`.
 | extra | Take It Out | FLIX | Histórias extras em desenho animado |
 
 - "Take Some Extras" is now "Extras". The FLIX card opens the FLIX shelf (`#/extra`) with an "Abrir FLIX"
-  button; it no longer says "Em produção". "Take it for Real" (now "Real") is out of the app since 0018-0025
-  and only the course home names it.
+  button; it no longer says "Em produção". "Take it for Real" (now "Real") is out of the app since 0025
+  and no longer named on the course home, which lists three extras.
 - Copy that named a step (review hints, "A seguir" notes, card labels, prompts) follows. Migration 0030, the
   seed and the restore of an older backup apply the same list (`shared/src/legacy.ts`).
 - This is an accepted deviation from the prototype. The rest of this spec and the code comments keep the old
