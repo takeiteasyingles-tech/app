@@ -114,6 +114,20 @@ test('the landing form joins the founder waitlist, without creating an account',
   await expect(form).toBeHidden();
   await expect(page).toHaveURL(/\/$/);
   expect((await context.cookies()).some((c) => /tie_s$/.test(c.name))).toBe(false);
+
+  // The same address again: the page says it is already listed and offers another one.
+  await page.reload();
+  await page.locator('#f-nome').fill('Bruna Landing');
+  await page.locator('#f-apelido').fill('Bru');
+  await page.locator('#f-nasc').pressSequentially('21031996');
+  await page.locator('#f-email').fill(email);
+  await page.locator('#f-termos').check();
+  await form.getByRole('button').click();
+  await expect(page.locator('#sucesso')).toContainText('Você já está na lista');
+  await expect(page.locator('#s-entrar')).toBeHidden();
+  await page.locator('#s-outro').click();
+  await expect(form).toBeVisible();
+  await expect(page.locator('#f-email')).toHaveValue('');
 });
 
 test('signed in through an invitation, / is still the course home', async ({ page, context }) => {

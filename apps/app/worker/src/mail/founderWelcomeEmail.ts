@@ -134,8 +134,8 @@ Ficou com alguma dúvida? Escreva para contato@takeiteasyingles.com.br.`;
 }
 
 /**
- * Sent instead when the address already has an account: the form answers the same either way, so only the
- * owner of the inbox learns it. `name` is the account's, never what was typed in the form.
+ * Sent instead when the address already has an account (the form says so on screen too). `name` is the
+ * account's, never what was typed in the form: anyone can type the address.
  */
 export function founderHasAccountEmail({ name, origin }: FounderWelcomeInput): RenderedEmail {
   const hello = greeting(name);

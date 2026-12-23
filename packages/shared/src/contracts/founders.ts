@@ -19,6 +19,9 @@ export const FounderApplyBody = z.object({
   turnstileToken: z.string().max(4096).default(''),
   guardian: FounderGuardian.optional(),
 });
+/** What came of an application. Only `created` put a new row on the list. */
+export const FounderApplyStatus = z.enum(['created', 'already_listed', 'has_account']);
+export type FounderApplyStatus = z.infer<typeof FounderApplyStatus>;
 export const FounderRow = z.object({
   id: z.string(),
   email: z.string(),
@@ -41,7 +44,7 @@ export const foundersApi = {
     path: '/api/founders',
     access: 'public',
     body: FounderApplyBody,
-    res: Ok,
+    res: Ok.extend({ status: FounderApplyStatus }),
     rateLimit: 'RL_AUTH',
   }),
   list: endpoint({

@@ -1,4 +1,4 @@
-import { ApiError, appApi, newId } from '@tie/shared';
+import { ApiError, appApi, type FounderApplyStatus, newId } from '@tie/shared';
 import { type AppEnv, authRateKey, checkRateLimit, localDate, one, q, verifyTurnstile, vJson } from '@tie/worker-core';
 import { type Context, Hono } from 'hono';
 import {
@@ -62,7 +62,7 @@ routes.post(api.apply.path, vJson(api.apply.body), async (c) => {
   if (body.termsVersion !== termsVersionOf(terms?.value)) {
     throw new ApiError('validation_failed', 'Os termos foram atualizados. Recarregue a página.');
   }
-  // Idempotent for the visitor, without exposing whether an e-mail is already on the list.
+  // Idempotent: an address already on the list, or with an account, adds nothing and the answer says so.
   const saved = await q(
     c.env.DB,
     `INSERT OR IGNORE INTO founder_waitlist
@@ -83,7 +83,8 @@ routes.post(api.apply.path, vJson(api.apply.body), async (c) => {
     body.email,
   ).stmt.run();
   // Only the request that created the row thanks the applicant, so repeats never mail twice. It goes out
-  // after the answer: a mail failure cannot undo the application, and timing does not tell who is listed.
+  // after the answer: a mail failure cannot undo the application.
+  let status: FounderApplyStatus = 'created';
   if (saved.meta.changes > 0) {
     const mail = founderWelcomeEmail({ name: body.name, origin: c.env.APP_ORIGIN });
     const sending = sendMail(c.env, { to: body.email, ...mail, tag: 'founder_welcome' });
@@ -93,9 +94,11 @@ routes.post(api.apply.path, vJson(api.apply.body), async (c) => {
       'founder welcome mail failed',
     );
   } else {
+    const account = await one(c.env.DB, 'SELECT 1 AS n FROM users WHERE email = ?', body.email);
+    status = account ? 'has_account' : 'already_listed';
     await afterResponse(c, noticeExistingAccount(c, body.email, now), 'founder account notice failed');
   }
-  return c.json({ ok: true });
+  return c.json({ ok: true, status });
 });
 
 export default routes;

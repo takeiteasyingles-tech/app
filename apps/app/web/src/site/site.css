@@ -1540,6 +1540,12 @@ section {
 .sucesso .display {
   font-size: 2.2rem;
 }
+.sucesso p {
+  overflow-wrap: anywhere;
+}
+.sucesso-acoes .btn + .btn {
+  margin-top: 12px;
+}
 
 /* ---------- Alunos Fundadores (header button, waitlist section, closing call) ---------- */
 .btn-fundador {

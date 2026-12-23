@@ -2,6 +2,7 @@
 // countdown, the demo conversation with the Woods and the Alunos Fundadores waitlist form, which posts
 // to /api/founders. Staff invite each founder from the admin; the invitation opens the app's sign-up.
 // The CSP forbids innerHTML: every node is built with the DOM API.
+import type { FounderApplyStatus } from '@tie/shared/contracts/founders';
 import { youtubeEmbedUrl } from '@tie/shared/domain/youtube';
 import '@tie/ui/css/fonts.css';
 import './site.css';
@@ -442,6 +443,29 @@ form?.addEventListener('focusin', startTurnstile, { once: true });
 
 const btnEnviar = form?.querySelector<HTMLButtonElement>('button[type="submit"]') ?? null;
 
+/** Swaps the form for the outcome. With `existente` nothing was registered: it offers a way on. */
+function mostrarResultado(titulo: string, texto: string, existente?: FounderApplyStatus) {
+  const sTitulo = byId('s-titulo');
+  const sTexto = byId('s-texto');
+  const sAcoes = byId('s-acoes');
+  const sEntrar = byId('s-entrar');
+  if (sTitulo) sTitulo.textContent = titulo;
+  if (sTexto) sTexto.textContent = texto;
+  if (sAcoes) sAcoes.hidden = !existente;
+  if (sEntrar) sEntrar.hidden = existente !== 'has_account';
+  if (form) form.hidden = true;
+  byId('sucesso')?.classList.add('show');
+}
+
+byId('s-outro')?.addEventListener('click', () => {
+  byId('sucesso')?.classList.remove('show');
+  if (!form) return;
+  form.hidden = false;
+  const email = form.elements.namedItem('email') as HTMLInputElement;
+  email.value = '';
+  email.focus();
+});
+
 form?.addEventListener('submit', async (e) => {
   e.preventDefault();
   if (btnEnviar?.disabled) return;
@@ -508,16 +532,28 @@ form?.addEventListener('submit', async (e) => {
       const body = (await res.json().catch(() => null)) as { error?: { message?: string } } | null;
       throw new Error(body?.error?.message || 'Não conseguimos concluir o cadastro agora. Tente de novo em instantes.');
     }
-    const sNome = byId('s-nome');
-    if (sNome) sNome.textContent = apelido.value.trim();
-    const sTexto = byId('s-texto');
-    if (sTexto) {
-      sTexto.textContent = menor
-        ? `Sua vaga de Aluno Fundador está guardada. O convite chega antes da abertura ao público, no seu e-mail e no de ${campo('responsavel_email').value.trim()}.`
-        : 'Sua vaga de Aluno Fundador está guardada. Você vai receber o convite por e-mail antes da abertura ao público.';
+    const { status } = (await res.json()) as { status?: FounderApplyStatus };
+    const mail = email.value.trim();
+    if (status === 'has_account') {
+      mostrarResultado(
+        'Você já tem cadastro',
+        `O e-mail ${mail} já tem uma conta no Take It Easy, por isso não fizemos uma nova inscrição. É só entrar na sua conta.`,
+        status,
+      );
+    } else if (status === 'already_listed') {
+      mostrarResultado(
+        'Você já está na lista',
+        `O e-mail ${mail} já está inscrito como Aluno Fundador, por isso não fizemos uma nova inscrição. O convite chega por e-mail antes da abertura ao público.`,
+        status,
+      );
+    } else {
+      mostrarResultado(
+        `Pronto, ${apelido.value.trim()}!`,
+        menor
+          ? `Sua vaga de Aluno Fundador está guardada. O convite chega antes da abertura ao público, no seu e-mail e no de ${campo('responsavel_email').value.trim()}.`
+          : 'Sua vaga de Aluno Fundador está guardada. Você vai receber o convite por e-mail antes da abertura ao público.',
+      );
     }
-    form.hidden = true;
-    byId('sucesso')?.classList.add('show');
   } catch (err) {
     mostrarErro(err instanceof Error ? err.message : 'Tente de novo em instantes.');
   } finally {

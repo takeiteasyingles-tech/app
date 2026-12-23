@@ -49,7 +49,7 @@ afterEach(() => {
 describe('founder welcome e-mail', () => {
   it('thanks a new applicant with one HTML + plain text message', async () => {
     const sent = mailbox();
-    expect((await apply()).status).toBe(200);
+    expect(await apply()).toMatchObject({ status: 200, body: { ok: true, status: 'created' } });
     expect(sent).toHaveLength(1);
     expect(sent[0]).toMatchObject({
       to: ['bia@example.com'],
@@ -62,22 +62,22 @@ describe('founder welcome e-mail', () => {
     expect(sent[0]?.html).toContain('src="http://localhost/email/tie-logo-email.png"');
   });
 
-  it('sends nothing when the same e-mail applies again', async () => {
+  it('says so, and sends nothing, when the same e-mail applies again', async () => {
     const sent = mailbox();
     await apply();
     const again = await apply({ email: 'BIA@example.com', name: 'Outra' });
-    expect(again).toMatchObject({ status: 200, body: { ok: true } });
+    expect(again).toMatchObject({ status: 200, body: { ok: true, status: 'already_listed' } });
     expect(sent).toHaveLength(1);
   });
 
-  it('tells the owner of an existing account, once a day, with the same answer', async () => {
+  it('answers that the account exists and mails its owner once a day', async () => {
     const { id } = await signup('conta@example.com');
     // The signup fixture leaves its waitlist row behind; without it only the account blocks the insert.
     await testEnv.DB.prepare('DELETE FROM founder_waitlist').run();
     const sent = mailbox();
     for (let i = 0; i < 2; i++) {
       const res = await apply({ email: 'conta@example.com', name: 'Golpe' });
-      expect(res).toMatchObject({ status: 200, body: { ok: true } });
+      expect(res).toMatchObject({ status: 200, body: { ok: true, status: 'has_account' } });
     }
     expect(sent).toHaveLength(1);
     expect(sent[0]).toMatchObject({ to: ['conta@example.com'], subject: 'Você já tem uma conta no Take It Easy' });
