@@ -64,10 +64,11 @@ export const DURATIONS = {
 } as const;
 
 /**
- * Episode step numbers (spec 05 "Step order"). Since migration 0014: "In this episode" (the intro step:
+ * Episode step numbers (spec 05 "Step order"). Since migration 0014: Intro (the intro step:
  * audio, animated orb and the episode text; 0012), the song's first pass, Take a Look … Take Action, the
  * sing-along (SING) and Take the Test (TEST, the last step). The prototype's step 3 is gone (0013: its
- * 4-10 are 3-9 here). INTRO keeps its name in code. Always use these names, never numbers.
+ * 4-10 are 3-9 here). Always use these names, never numbers. What learners read is STEP_NAMES; comments
+ * still call the steps by their names before 0030 (Take a Look, Take It In…).
  */
 export const STEP = {
   INTRO: 1,
@@ -82,6 +83,22 @@ export const STEP = {
   TEST: 10,
   LAST: 10,
 } as const;
+/**
+ * The steps' names and subtitles (spec 05 "Step names", migration 0030), in order. The app reads them from
+ * the content (`steps` table → catalog); this is what the seed and a restored older backup write there.
+ */
+export const STEP_NAMES: readonly { name: string; pt: string }[] = [
+  { name: 'Intro', pt: 'Conheça o episódio' },
+  { name: 'Music', pt: 'Música do episódio' },
+  { name: 'Scene', pt: 'Cena do episódio' },
+  { name: 'Script', pt: 'Diálogo bilíngue' },
+  { name: 'Speak Up', pt: 'Frases-chave' },
+  { name: 'Insights', pt: 'Tópicos para aprender' },
+  { name: 'Takeaways', pt: 'Leve com você' },
+  { name: 'Hands on', pt: 'Exercícios' },
+  { name: 'Sing-Along', pt: 'Cante a canção' },
+  { name: 'Check Point', pt: 'Verifique o que aprendeu' },
+];
 /** Number of steps in an episode (the bars, "etapa N de 10", the map). */
 export const STEP_COUNT = STEP.LAST;
 /** First step of each group after the first ("O episódio", "Fechamento"): the step bar's gaps. */
@@ -324,9 +341,15 @@ export const ELEVEN_VOICE_ID_RE = /^[A-Za-z0-9]{8,40}$/;
  * assistants' keys. The narration reads what no character says: vocabulary, Mic phrases, Take Away…
  */
 export const ELEVEN_NARRATOR_KEY = 'narrator';
-/** PROD (0018): the extras an episode can offer at its end (Take Five, Take the Lead, Take It Out). */
+/** PROD (0018): the extras an episode can offer at its end (Culture, Mic, FLIX). */
 export const EPISODE_EXTRAS = ['five', 'lead', 'out'] as const;
 export type EpisodeExtraKey = (typeof EPISODE_EXTRAS)[number];
+/** Name and subtitle of each extra's card (0030; the cards themselves are content, `extrasCards`). */
+export const EPISODE_EXTRA_NAMES: Readonly<Record<EpisodeExtraKey, { name: string; pt: string }>> = {
+  five: { name: 'Culture', pt: 'Cultura para facilitar o uso do idioma' },
+  lead: { name: 'Mic', pt: 'Conversa com o personagem' },
+  out: { name: 'FLIX', pt: 'Histórias extras em desenho animado' },
+};
 /**
  * PROD (spec 05 "Default lesson voice"): key of the voice every lesson audio without a voice of its own
  * uses (Configurações → Vozes → "Voz padrão das aulas"), and the one tried when a chosen voice fails.

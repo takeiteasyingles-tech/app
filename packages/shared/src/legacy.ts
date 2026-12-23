@@ -1,8 +1,8 @@
 // Names from before migration 0025 (spec 05 "Episode materials"), the only code that still knows them:
 // releases published, backups made and writes queued offline before it carry the old shape, and they
 // must keep working. Everything is upgraded to the current shape where it is read; nothing is written
-// in the old one.
-import { EPISODE_EXTRAS } from './constants';
+// in the old one. The step names from before 0030 live here too (backups and the prototype carry them).
+import { EPISODE_EXTRA_NAMES, EPISODE_EXTRAS, type EpisodeExtraKey, STEP, STEP_NAMES } from './constants';
 
 type Json = Record<string, unknown>;
 const isObj = (v: unknown): v is Json => typeof v === 'object' && v !== null && !Array.isArray(v);
@@ -48,6 +48,58 @@ export function upgradeDone(v: unknown, num: number, nextTitle: string): unknown
   }
   return out;
 }
+
+// ---------- Step names from before migration 0030 (spec 05 "Step names") ----------
+
+const NAMES: readonly (readonly [string, string])[] = [
+  ['Take the episode test', 'Check Point'],
+  ['Take the Test', 'Check Point'],
+  ['Take a Look', 'Scene'],
+  ['Take It In', 'Script'],
+  ['Take a Lesson', 'Insights'],
+  ['Take Away', 'Takeaways'],
+  ['Take Action', 'Hands on'],
+  ['Take the Mic', 'Speak Up'],
+  ['Take Some Extras', 'Extras'],
+  ['Take Five', 'Culture'],
+  ['Take the Lead', 'Mic'],
+  ['Take It Out', 'FLIX'],
+];
+/** Content text with the steps and extras under their current names (same list as migration 0030). */
+export const upgradeStepNames = (t: string): string => NAMES.reduce((s, [a, b]) => s.replaceAll(a, b), t);
+
+/** Text columns whose copy may name a step or an extra (the ones 0030 rewrites). */
+const NAMED: Readonly<Record<string, readonly string[]>> = {
+  episodes: ['synopsis', 'dialog_sub', 'dialog', 'lesson', 'pron', 'away_exp', 'away_words', 'done'],
+  mic_phrases: ['tip'],
+  exercises: ['intro'],
+  episode_materials: ['five', 'lead', 'chat', 'extras_cards'],
+  episode_test_questions: ['rev'],
+  season_test_questions: ['rev'],
+  content_blobs: ['json'],
+  ai_prompts: ['template'],
+};
+export function upgradeRowNames<T extends object>(table: string, row: T): T {
+  const out = { ...row } as Record<string, unknown>;
+  for (const c of NAMED[table] ?? []) if (typeof out[c] === 'string') out[c] = upgradeStepNames(out[c] as string);
+  return out as T;
+}
+
+const FLIX_DESC = 'Escolha uma história e assista em inglês, no seu nível.';
+const ready = (v: unknown, now: string): string => (typeof v !== 'string' ? '' : /em produção/i.test(v) ? now : v);
+
+/** Extras cards: each one's current name and subtitle; the FLIX card opens FLIX, nothing is "Em produção". */
+export const renameExtrasCards = (v: unknown): unknown =>
+  Array.isArray(v)
+    ? v.map((c) => {
+        if (!isObj(c)) return c;
+        const key: EpisodeExtraKey | null =
+          c.go === 'extras/five' ? 'five' : c.go === 'extras/lead' ? 'lead' : c.go ? null : 'out';
+        if (!key) return c;
+        const own = key === 'out' ? { desc: ready(c.desc, FLIX_DESC), meta: ready(c.meta, '') } : undefined;
+        return { ...c, ...EPISODE_EXTRA_NAMES[key], ...own };
+      })
+    : v;
 
 // ---------- Releases (R2 content/{ver}/*, content_releases.manifest) ----------
 
@@ -124,8 +176,39 @@ function mapJson(dump: TableDumpLike, column: string, fn: (v: unknown, row: unkn
   return { columns: dump.columns, rows };
 }
 
-/** A backup's tables under their current names; a backup made after 0025 comes back untouched. */
+/** A backup from before 0030 (its step 3 is "Take a Look") with the current step and extras names. */
+function renameBackupSteps(tables: Record<string, TableDumpLike>): Record<string, TableDumpLike> {
+  const steps = tables.steps;
+  if (!steps) return tables;
+  const [n, name, pt] = ['n', 'name', 'pt'].map((c) => steps.columns.indexOf(c)) as [number, number, number];
+  if (!steps.rows.some((r) => Number(r[n]) === STEP.LOOK && r[name] === 'Take a Look')) return tables;
+  const out = { ...tables };
+  out.steps = {
+    columns: steps.columns,
+    rows: steps.rows.map((r) => {
+      const now = STEP_NAMES[Number(r[n]) - 1];
+      return now ? r.map((v, i) => (i === name ? now.name : i === pt ? now.pt : v)) : r;
+    }),
+  };
+  if (out.episode_materials) out.episode_materials = mapJson(out.episode_materials, 'extras_cards', renameExtrasCards);
+  for (const [table, cols] of Object.entries(NAMED)) {
+    const dump = out[table];
+    if (!dump) continue;
+    const at = new Set(cols.map((c) => dump.columns.indexOf(c)));
+    out[table] = {
+      columns: dump.columns,
+      rows: dump.rows.map((r) => r.map((v, i) => (at.has(i) && typeof v === 'string' ? upgradeStepNames(v) : v))),
+    };
+  }
+  return out;
+}
+
+/** A backup's tables and step names as they are now; a backup made after 0030 comes back untouched. */
 export function upgradeBackupTables<T extends TableDumpLike>(tables: Record<string, T>): Record<string, TableDumpLike> {
+  return renameBackupSteps(upgradeBookTables(tables));
+}
+
+function upgradeBookTables<T extends TableDumpLike>(tables: Record<string, T>): Record<string, TableDumpLike> {
   if (!('ebooks' in tables)) return tables;
   const out: Record<string, TableDumpLike> = {};
   for (const [name, dump] of Object.entries(tables)) {

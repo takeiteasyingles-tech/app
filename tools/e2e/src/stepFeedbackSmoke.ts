@@ -101,7 +101,7 @@ async function main() {
     await sp.getByRole('button', { name: 'Mapa', exact: true }).click();
     await sp
       .getByRole('dialog', { name: 'Mapa do episódio 1' })
-      .getByRole('button', { name: /Take It In/ })
+      .getByRole('button', { name: /Script/ })
       .click();
     await expect(dialog).toBeVisible();
     await sp.keyboard.press('Escape');

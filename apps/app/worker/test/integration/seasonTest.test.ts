@@ -103,8 +103,8 @@ beforeAll(async () => {
     d
       .prepare(
         `INSERT INTO season_test_questions(id, season_n, sort, part_title, q, opts, answer_idx, accept, show, audio, rev, ep_num, status, source, created_at, updated_at)
-         VALUES ('q1', 1, 0, 'Vocabulário', 'O que significa "kitchen"?', '["sala","cozinha","quarto"]', 1, NULL, NULL, NULL, 'Ep. 1 · Take a Look', 1, 'approved', 'ai', ?1, ?1),
-                ('q2', 1, 1, 'Escrita', 'Escreva em inglês: "bom dia"', NULL, NULL, '["good morning"]', 'Good morning', NULL, 'Ep. 2 · Take Away', 2, 'approved', 'staff', ?1, ?1),
+         VALUES ('q1', 1, 0, 'Vocabulário', 'O que significa "kitchen"?', '["sala","cozinha","quarto"]', 1, NULL, NULL, NULL, 'Ep. 1 · Scene', 1, 'approved', 'ai', ?1, ?1),
+                ('q2', 1, 1, 'Escrita', 'Escreva em inglês: "bom dia"', NULL, NULL, '["good morning"]', 'Good morning', NULL, 'Ep. 2 · Takeaways', 2, 'approved', 'staff', ?1, ?1),
                 ('q3', 1, 2, 'Escuta', 'Ouça e escolha.', '["Hi","Bye"]', 0, NULL, NULL, 'Hi there', NULL, 2, 'approved', 'ai', ?1, ?1),
                 ('q4', 1, 3, 'Rascunho', 'Rascunho que não aparece', '["a","b"]', 0, NULL, NULL, NULL, NULL, NULL, 'draft', 'ai', ?1, ?1),
                 ('q5', 1, 4, 'Rejeitada', 'Rejeitada que não aparece', '["a","b"]', 0, NULL, NULL, NULL, NULL, NULL, 'rejected', 'ai', ?1, ?1)`,
@@ -206,7 +206,7 @@ describe('answers and grading', () => {
       certificate: null,
     });
     expect(r.results.every((x) => x.show === '')).toBe(true);
-    expect(r.results[0]?.rev).toBe('Ep. 1 · Take a Look');
+    expect(r.results[0]?.rev).toBe('Ep. 1 · Scene');
   });
 
   it('passes with norm()-matched typed answers: awards season_pass once and issues the certificate once', async () => {

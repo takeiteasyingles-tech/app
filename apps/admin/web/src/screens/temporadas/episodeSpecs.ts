@@ -20,14 +20,14 @@ export type TabId =
 
 export const TABS: readonly (readonly [TabId, string])[] = [
   ['geral', 'Geral'],
-  ['apresentacao', '1 · In this episode'],
-  ['musica', '2 · Música'],
-  ['olhar', '3 · Take a Look'],
-  ['dialogo', '4 · Take It In'],
-  ['mic', '5 · Take the Mic'],
-  ['licao', '6 · Take a Lesson'],
-  ['away', '7 · Take Away'],
-  ['exercicios', '8 · Take Action'],
+  ['apresentacao', '1 · Intro'],
+  ['musica', '2 · Music'],
+  ['olhar', '3 · Scene'],
+  ['dialogo', '4 · Script'],
+  ['mic', '5 · Speak Up'],
+  ['licao', '6 · Insights'],
+  ['away', '7 · Takeaways'],
+  ['exercicios', '8 · Hands on'],
   ['fim', 'Conclusão'],
 ];
 
@@ -40,12 +40,12 @@ const voiceSpec = (k: string, render: (p: CustomProps) => VNode | null): Spec =>
   wide: true,
   render,
 });
-const VOICE_OLHAR = voiceSpec('Voz do vocabulário', narrationVoiceField('Take a Look', STEP.LOOK));
+const VOICE_OLHAR = voiceSpec('Voz do vocabulário', narrationVoiceField('Scene', STEP.LOOK));
 const VOICE_DIALOGO = voiceSpec('Vozes dos personagens', CastVoicesField);
-const VOICE_MIC = voiceSpec('Voz das frases', narrationVoiceField('Take the Mic', STEP.MIC));
-const VOICE_LICAO = voiceSpec('Voz das palavras', narrationVoiceField('Take a Lesson', STEP.LESSON));
-const VOICE_AWAY = voiceSpec('Voz do Take Away', narrationVoiceField('Take Away', STEP.AWAY));
-const VOICE_EXERCICIOS = voiceSpec('Voz dos exercícios', narrationVoiceField('Take Action', STEP.ACTION));
+const VOICE_MIC = voiceSpec('Voz das frases', narrationVoiceField('Speak Up', STEP.MIC));
+const VOICE_LICAO = voiceSpec('Voz das palavras', narrationVoiceField('Insights', STEP.LESSON));
+const VOICE_AWAY = voiceSpec('Voz dos Takeaways', narrationVoiceField('Takeaways', STEP.AWAY));
+const VOICE_EXERCICIOS = voiceSpec('Voz dos exercícios', narrationVoiceField('Hands on', STEP.ACTION));
 
 const GERAL: Spec[] = [
   { t: 'text', k: 'title', label: 'Título', max: 200 },
@@ -74,7 +74,7 @@ const GERAL: Spec[] = [
     label: 'Personagens',
     wide: true,
     ph: 'Nome e Enter',
-    hint: 'Quem aparece no episódio (Take a Look e Take It In). Cada personagem ganha uma cor própria, na ordem desta lista.',
+    hint: 'Quem aparece no episódio (Scene e Script). Cada personagem ganha uma cor própria, na ordem desta lista.',
   },
   { t: 'custom', k: 'voices', label: 'Vozes desta lição', wide: true, render: EpisodeVoicesField },
 ];
@@ -212,7 +212,7 @@ const MIC: Spec[] = [
         opt: 'null',
         max: 40,
         ph: 'Automático',
-        hint: 'O aluno ouve a frase com a voz deste personagem (Zach, Margaret, Robert, Becky, Barbara…). Vazio: automático, pelo personagem que diz a frase no Take It In ou que se apresenta nela; sem ninguém, a narração.',
+        hint: 'O aluno ouve a frase com a voz deste personagem (Zach, Margaret, Robert, Becky, Barbara…). Vazio: automático, pelo personagem que diz a frase no Script ou que se apresenta nela; sem ninguém, a narração.',
       },
       { t: 'text', k: 'tip', label: 'Dica de pronúncia', opt: 'null', rows: 2 },
       { t: 'text', k: 'fb', label: 'Retorno no modo demo', opt: 'null', rows: 2 },

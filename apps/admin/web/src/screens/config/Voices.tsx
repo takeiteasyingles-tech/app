@@ -314,7 +314,7 @@ export function VoicesSettings() {
                 {/* PROD (spec 05 "Extras voices"): who speaks in Take Some Extras of every episode. */}
                 <AssistantRow
                   a={{ key: ELEVEN_EXTRAS_KEY, name: 'Voz dos extras' }}
-                  note="Fala nos Take Some Extras de todos os episódios (Take the Lead e os outros). Cada episódio pode trocar, e dar uma voz a cada personagem, em Take Some Extras → Vozes dos extras. Sem ela, cada personagem fala com a própria voz do curso."
+                  note="Fala nos extras de todos os episódios (Mic e os outros). Cada episódio pode trocar, e dar uma voz a cada personagem, em Extras → Vozes dos extras. Sem ela, cada personagem fala com a própria voz do curso."
                   s={s}
                   onSaved={setS}
                 />

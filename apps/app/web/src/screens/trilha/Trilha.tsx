@@ -50,7 +50,7 @@ function EpisodeNode({
   const now = n === cur.num && !done;
   const open = c.episodes.some((ep) => ep.num === n && ep.status === 'published') && (done || now);
   const step = c.steps[cur.step - 1];
-  // The current line, "Take the Mic · etapa 6 de 10", on one line. On a phone "Agora" moves up beside
+  // The current line, "Insights · etapa 6 de 10", on one line. On a phone "Agora" moves up beside
   // the title so the line has the row's full width; on a very narrow screen it breaks before the "·".
   const subl = now
     ? cur.started
@@ -135,13 +135,13 @@ function Materials({ ep, c, open, done }: { ep: EpisodeIndexEntry; c: Catalog; o
           done ? (
             <a class="pill bl" href={`#/concluido/${ep.num}`}>
               <Icon name="sparkle" size={15} />
-              Take Some Extras
+              Extras do episódio
               <Icon name="next" size={13} />
             </a>
           ) : (
             <span class="pill" title="Os extras abrem quando você concluir o episódio">
               <Icon name="lock" size={14} />
-              Take Some Extras · no fim do episódio
+              Extras · no fim do episódio
             </span>
           )
         ) : null}

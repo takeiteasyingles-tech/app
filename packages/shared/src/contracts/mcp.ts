@@ -266,7 +266,7 @@ export const MCP_TOOLS = {
   update_episode: tool({
     title: 'Update episode',
     description:
-      'Replaces whole sections of an episode (e.g. {"lesson": [...]} or {"synopsis": "..."}); omitted sections stay. Cannot change the number or the status. Content copy is Brazilian Portuguese; English lines stay English. Lesson voices: voices = {narrator?, steps?: {"3": id}, cast?: {"Zach": id}, extras?: {narrator?, cast?: {"Margaret": id}}} (ElevenLabs voice ids from list_voices; steps 3, 5, 6, 7, 8 = Take a Look, Mic, Lesson, Away, Action). extras = this episode\'s Take Some Extras: narrator is the extras\' own voice, cast gives any character speaking there a voice (add a name when a new character joins the extras, e.g. Margaret in Take the Lead). voices is replaced as a whole: read it with get_episode (sections ["voices"]) and send it back with your change. Learners see it once it is published: publish_release, or the next save of anyone in the admin.',
+      'Replaces whole sections of an episode (e.g. {"lesson": [...]} or {"synopsis": "..."}); omitted sections stay. Cannot change the number or the status. Content copy is Brazilian Portuguese; English lines stay English. Lesson voices: voices = {narrator?, steps?: {"3": id}, cast?: {"Zach": id}, extras?: {narrator?, cast?: {"Margaret": id}}} (ElevenLabs voice ids from list_voices; steps 3, 5, 6, 7, 8 = Scene, Mic, Lesson, Away, Action). extras = this episode\'s Extras: narrator is the extras\' own voice, cast gives any character speaking there a voice (add a name when a new character joins the extras, e.g. Margaret in Mic). voices is replaced as a whole: read it with get_episode (sections ["voices"]) and send it back with your change. Learners see it once it is published: publish_release, or the next save of anyone in the admin.',
     scope: 'content.edit',
     readOnly: false,
     input: z.strictObject({ num: EpisodeNum, patch: AgentEpisodePatch, expectedUpdatedAt: ExpectedUpdatedAt }),
@@ -275,7 +275,7 @@ export const MCP_TOOLS = {
   list_voices: tool({
     title: 'List voices',
     description:
-      'The ElevenLabs voices the course can use (id, name, gender, accent, description) and the course voices of Configurações → Vozes: course maps "default" (every lesson audio without a voice), "narrator" (lesson narration), "extras" (Take Some Extras) and each assistant key to a voice id. Use these ids in update_episode voices (narrator, steps, cast, extras).',
+      'The ElevenLabs voices the course can use (id, name, gender, accent, description) and the course voices of Configurações → Vozes: course maps "default" (every lesson audio without a voice), "narrator" (lesson narration), "extras" (Extras) and each assistant key to a voice id. Use these ids in update_episode voices (narrator, steps, cast, extras).',
     scope: 'content.read',
     readOnly: true,
     input: z.strictObject({}),
@@ -288,7 +288,7 @@ export const MCP_TOOLS = {
   list_materials: tool({
     title: 'List episode materials',
     description:
-      'Lists the materials rows: the Take the Test settings and the Take Some Extras of each episode (number, episodes that use it, test on/off, pass score, extras shown).',
+      'Lists the materials rows: the Check Point settings and the Extras of each episode (number, episodes that use it, test on/off, pass score, extras shown).',
     scope: 'content.read',
     readOnly: true,
     input: z.strictObject({}),
@@ -303,7 +303,7 @@ export const MCP_TOOLS = {
   get_materials: tool({
     title: 'Get episode materials',
     description:
-      'Returns one materials row (get_episode → materialsNum): the Take Some Extras content and the test settings; `includeTest` adds the Take the Test questions.',
+      'Returns one materials row (get_episode → materialsNum): the Extras content and the test settings; `includeTest` adds the Check Point questions.',
     scope: 'content.read',
     readOnly: true,
     input: z.strictObject({ num: MaterialsNum, includeTest: z.boolean().optional() }),
@@ -312,7 +312,7 @@ export const MCP_TOOLS = {
   update_materials: tool({
     title: 'Update episode materials',
     description:
-      'Replaces whole sections of a materials row (five, lead, chat, extrasCards, extrasOn, testEnabled, passScore…); omitted sections stay. Every episode has its own row (get_episode → materialsNum) holding its Take Some Extras (shown at the end of that episode) and its Take the Test settings, so editing one episode never changes another. extrasOn lists which extras show: "five", "lead", "out" (Take Five, Take the Lead, Take It Out). Learners see it once it is published: publish_release, or the next save of anyone in the admin.',
+      'Replaces whole sections of a materials row (five, lead, chat, extrasCards, extrasOn, testEnabled, passScore…); omitted sections stay. Every episode has its own row (get_episode → materialsNum) holding its Extras (shown at the end of that episode) and its Check Point settings, so editing one episode never changes another. extrasOn lists which extras show: "five", "lead", "out" (Culture, Mic, FLIX). Learners see it once it is published: publish_release, or the next save of anyone in the admin.',
     scope: 'content.edit',
     readOnly: false,
     input: z.strictObject({ num: MaterialsNum, patch: AgentMaterialsPatch, expectedUpdatedAt: ExpectedUpdatedAt }),
@@ -362,7 +362,7 @@ export const MCP_TOOLS = {
   describe_content: tool({
     title: 'Describe content entity',
     description:
-      'Explains one content entity before you create or edit it: its id key, its parent (e.g. exercises belong to an episode, items to an exercise), the JSON Schema of a full item and an example read from the database. Entities: seasons, episodes, mic-phrases, exercises, items (exercise items), materials (the Take the Test settings and Take Some Extras of an episode), test-questions (the episode test), extras, albums, tracks, assistants, missions.',
+      'Explains one content entity before you create or edit it: its id key, its parent (e.g. exercises belong to an episode, items to an exercise), the JSON Schema of a full item and an example read from the database. Entities: seasons, episodes, mic-phrases, exercises, items (exercise items), materials (the Check Point settings and Extras of an episode), test-questions (the episode test), extras, albums, tracks, assistants, missions.',
     scope: 'content.read',
     readOnly: true,
     input: z.strictObject({ entity: ContentEntity }),

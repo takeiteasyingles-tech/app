@@ -13,6 +13,7 @@ import {
   queue,
   reached,
 } from '../src/domain/srs';
+import { upgradeStepNames } from '../src/legacy';
 import { tsEpisode } from './helpers/catalog';
 import { declSource, loadPrototypeCore, plain } from './helpers/core';
 import { type Any, extractConst } from './helpers/prototype';
@@ -36,7 +37,10 @@ describe('srs parity with review.js', () => {
       // Production steps 1-2 are the prototype's 1-2 and 3-9 its 4-10 (without the prototype's step 3); past the last is 10 vs 11.
       const proto = (p: number | undefined) => (p === undefined || p <= 2 ? p : p + 1);
       for (const upTo of [undefined, 0, 1, 3, 4, 7, 8, 9, 10]) {
-        expect(cardsOf(ep, upTo), `${n}/${upTo}`).toEqual(plain(T.review.cardsOf(E, proto(upTo))));
+        expect(cardsOf(ep, upTo), `${n}/${upTo}`).toEqual(
+          // PROD (spec 05 "Step names"): the scene label names the step as it is called now.
+          (plain(T.review.cardsOf(E, proto(upTo))) as Any[]).map((c) => ({ ...c, scene: upgradeStepNames(c.scene) })),
+        );
       }
     }
   });

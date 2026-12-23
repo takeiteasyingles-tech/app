@@ -94,7 +94,7 @@ export default function Concluido({ params }: ScreenProps) {
         <div class="grid2">
           <div class="stat">
             <div class="num">{avg}</div>
-            <div class="sm mt8">nota média no Take the Mic</div>
+            <div class="sm mt8">nota média no Speak Up</div>
           </div>
           <div class="stat">
             <div class="num">{cardsOf(E).length}</div>
@@ -207,7 +207,7 @@ function Todo({ E, avg }: { E: Episode; avg: string }) {
           </div>
           <div class="stat">
             <div class="num">{avg}</div>
-            <div class="sm mt8">nota média no Mic</div>
+            <div class="sm mt8">nota média no Speak Up</div>
           </div>
         </div>
         {lockedBy != null ? (

@@ -14,6 +14,7 @@ import {
   reminders,
   tutorContext,
 } from '../src/domain/personalize';
+import { upgradeStepNames } from '../src/legacy';
 import { tsContent } from './helpers/catalog';
 import { loadPrototypeCore, plain } from './helpers/core';
 import { clone, PROFILES } from './helpers/fixtures';
@@ -29,7 +30,10 @@ describe('personalize parity', () => {
   it('constants', () => {
     expect(FORMAT_WORD).toEqual(plain(PZ.FORMAT_WORD));
     expect(FORMAT_THEME).toEqual(extractConst('js/core/personalize.js', 'FORMAT_THEME'));
-    expect(FOCUS).toEqual(extractConst('js/core/personalize.js', 'FOCUS'));
+    // PROD (spec 05 "Step names"): the prototype's copy with the current step names.
+    expect(FOCUS).toEqual(
+      JSON.parse(upgradeStepNames(JSON.stringify(extractConst('js/core/personalize.js', 'FOCUS')))),
+    );
   });
 
   it('label, genreWord and levelInfo', () => {

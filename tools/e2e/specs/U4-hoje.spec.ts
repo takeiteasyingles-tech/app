@@ -7,6 +7,7 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { type BrowserContext, expect, type Page, test } from '@playwright/test';
 import { KNOWN_AT, notKnownDays } from '@tie/shared/domain/srs';
+import { upgradeStepNames } from '@tie/shared/legacy';
 import { APP_DIRS, slot as slotOf } from '../../parity/src/config';
 import { FIXTURE_PASSWORD, fixtureUsers, storageOf } from '../../parity/src/fixture/state';
 import { type StaticServer, servePrototype } from '../../parity/src/servePrototype';
@@ -259,11 +260,17 @@ function protoStateAt(key: string) {
  * number of the prototype's hub (it left the course, migration 0013), padded like the episode number.
  */
 const protoHoje = (t: string, step: number) =>
-  t
+  upgradeStepNames(t)
+    // The step's subtitle (spec 05 "Step names"; ep1-s7 is on Takeaways).
+    .replace('leve com você', 'Leve com você')
     .replace(`Etapa ${protoStep(step)} de 10`, `Etapa ${step} de 10`)
     .replace(`${protoStep(step)}/10`, `${step}/10`)
     .replace(/EXTRA · /g, 'FLIX · ')
     .replace(/Temporada (\d+) · E-book \d+/, (_, n: string) => `Temporada ${n.padStart(2, '0')}`);
+
+/** The prototype's "De onde vêm os cartões" with the current step names. */
+const protoInfo = (t: string) =>
+  t.replace('Do Take a Look (', 'Da Scene (').replace('do Take Away (', 'dos Takeaways (');
 
 /** The plan's Mic row offers the free conversation, not the prototype's mission (05 "Mic: only Conversa livre"). */
 type TaskRow = [href: string | null | undefined, cls: string | null | undefined, text: string];
@@ -325,7 +332,7 @@ test.describe('Hoje (#/inicio)', () => {
     expect(firstKid).toMatch(/gamebar/);
     // Now-card: ep 1 at step 7 (Take Away since a step left, spec 05 "Step order")
     expect(d.nowCard).toContain('Continue o curso');
-    expect(d.nowCard).toContain('Você está em Take Away');
+    expect(d.nowCard).toContain('Você está em Takeaways');
     expect(d.nowCard).toContain('01');
     expect(d.nowCard).toContain('7/10');
     expect(d.nowCard).toMatch(/Você está em .+ · cerca de 8 min para esta etapa/);
@@ -388,7 +395,7 @@ test.describe('Hoje (#/inicio)', () => {
     expect(d.covers).toEqual(pd.covers);
     // The Mic card (05 "Mic: only Conversa livre") is checked above; the prototype's offers a mission.
     expect(d.mic).toContain('Conversa livre');
-    expect(d.focus).toBe(pd.focus);
+    expect(d.focus).toBe(upgradeStepNames(pd.focus));
   });
 
   test('mobile: every link navigates', async ({ page }) => {
@@ -498,7 +505,7 @@ test.describe('Hoje (#/inicio)', () => {
       expect(d.covers).toEqual(pd.covers);
       expect(d.tasks).toEqual(pd.tasks.map(([h, c, t]) => freeTalkRow([h, c, protoHoje(t ?? '', 7)])));
       expect(d.nowCard).toBe(protoHoje(pd.nowCard, 7));
-      expect(d.focus).toBe(pd.focus);
+      expect(d.focus).toBe(upgradeStepNames(pd.focus));
       expect(d.homeGrid).toBe(pd.homeGrid);
     });
   });
@@ -691,7 +698,7 @@ test.describe('Revisão (#/revisao)', () => {
     await signupFresh(page, 'Duda');
     await page.goto('/#/revisao');
     await expect(page.getByText('Seus cartões começam no episódio.')).toBeVisible();
-    await expect(page.getByText(/Termine o Take a Look do episódio 01/)).toBeVisible();
+    await expect(page.getByText(/Termine a Scene do episódio 01/)).toBeVisible();
     await expect(page.locator('header.topbar')).toContainText('0 cartões hoje');
     await expect(page.locator('.card.soft')).toContainText(
       'Toque numa palavra da legenda dos Extras para trazer mais.',
@@ -719,7 +726,7 @@ test.describe('Revisão (#/revisao)', () => {
       const ph1 = norm(await pp.locator('h1.h1').textContent());
       const pscene = norm(await pp.locator('button.flash .sm').first().textContent());
       await pctx.close();
-      expect(info).toBe(pinfo);
+      expect(info).toBe(protoInfo(pinfo));
       expect(norm(await h1.textContent())).toBe(ph1);
       expect(norm(await page.locator('button.flash .sm').first().textContent())).toBe(pscene);
     });
@@ -1347,7 +1354,7 @@ test.describe('round 5', () => {
       const pp = await protoPage(pctx, userState('main'), 'revisao');
       const pinfo = norm(await pp.locator('.card.soft').textContent());
       await pctx.close();
-      expect(info).toBe(pinfo);
+      expect(info).toBe(protoInfo(pinfo));
 
       // Rapid keyboard answers: Space then 1 or 2 ("Não sei" / "Já sei") three times without waiting for the
       // server.

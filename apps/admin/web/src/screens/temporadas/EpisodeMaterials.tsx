@@ -22,15 +22,15 @@ export function EpisodeMaterials({
   return (
     <Card
       title="Materiais e avaliação do episódio"
-      sub="Jornada de 10 etapas, teste do episódio (Take the Test), extra e avaliação da temporada ficam juntos neste episódio."
+      sub="Jornada de 10 etapas, teste do episódio (Check Point), extra e avaliação da temporada ficam juntos neste episódio."
     >
       <div class="row wrapx" style={{ '--gap': '10px' }}>
         {materialsNum ? (
-          <LinkButton href={`conteudo/episodios/${num}/teste`} label="Take the Test" icon="list" kind="light" />
+          <LinkButton href={`conteudo/episodios/${num}/teste`} label="Check Point" icon="list" kind="light" />
         ) : null}
         {materialsNum ? (
           // PROD (spec 05 "Take Some Extras at the end of every episode").
-          <LinkButton href={`conteudo/episodios/${num}/extras`} label="Take Some Extras" icon="layers" kind="light" />
+          <LinkButton href={`conteudo/episodios/${num}/extras`} label="Extras" icon="layers" kind="light" />
         ) : null}
         {extraId ? (
           <LinkButton href={`conteudo/episodios/${num}/extra`} label="Extra" icon="tv" kind="light" />

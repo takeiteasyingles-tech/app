@@ -281,7 +281,7 @@ function Index({
 
 /** The next optional activity after the culture pages. */
 const more: readonly { go: string; name: string; meta: string; icon: string }[] = [
-  { go: 'maggie', name: 'Take the Lead', meta: 'Conversa com a Margaret', icon: 'chat' },
+  { go: 'maggie', name: 'Mic', meta: 'Conversa com o personagem', icon: 'chat' },
 ];
 
 function More({ desk }: { desk: boolean }) {

@@ -82,7 +82,7 @@ function Song({ Ep, P, step, a, tap }: StepCtx): StepOut {
         {/* Label and title are one block; the Tradução toggle centres on that block. */}
         <div class="row between" style={{ '--gap': '12px' }}>
           <div class="pl-songh">
-            <div class="lbl">{step === STEP.SONG ? 'Música · 1ª passada' : 'Música · cante junto'}</div>
+            <div class="lbl">{step === STEP.SONG ? 'Música do episódio' : 'Cante a canção'}</div>
             <div class="h2">{Ep.songTitle}</div>
           </div>
           <button

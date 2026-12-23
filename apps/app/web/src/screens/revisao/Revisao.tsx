@@ -46,9 +46,9 @@ function gradeNow(cardId: string, grade: number) {
   );
 }
 
-// The prototype's info sentence, split only so "expressões-chave" never breaks at its hyphen
-// (the text content is unchanged).
-const INFO_A = 'Do Take a Look (palavras da cena) e do Take Away (';
+// The prototype's info sentence with the current step names (spec 05 "Step names"), split only so
+// "expressões-chave" never breaks at its hyphen.
+const INFO_A = 'Da Scene (palavras da cena) e dos Takeaways (';
 const INFO_KEY = 'expressões-chave';
 const INFO_B = ') de cada episódio que você faz';
 
@@ -415,7 +415,7 @@ function Review({ c }: { c: Catalog }) {
       <Icon name="cards" size={40} extra={{ style: { color: 'var(--orange)' } }} />
       <div class="h2">Seus cartões começam no episódio.</div>
       <p class="p">
-        {`Termine o Take a Look do episódio ${String(cur.num).padStart(2, '0')} e as palavras da cena viram os primeiros cartões.`}
+        {`Termine a Scene do episódio ${String(cur.num).padStart(2, '0')} e as palavras da cena viram os primeiros cartões.`}
       </p>
       <Btn label="Continuar o episódio" go={`episodio/${cur.num}`} icon="play" />
     </div>

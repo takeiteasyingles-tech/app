@@ -92,7 +92,7 @@ export function Episodes({ q }: ScreenProps) {
           <span
             class="row"
             style={{ '--gap': '8px', minWidth: '120px' }}
-            title="Partes preenchidas: letra, música, Take a Look, diálogo, lição, Take Away, conclusão e mídias"
+            title="Partes preenchidas: letra, música, Scene, Script, Insights, Takeaways, conclusão e mídias"
           >
             <span class="bar grow" style={{ height: '8px' }}>
               <i style={{ width: `${Math.round(c * 100)}%`, background: c === 1 ? 'var(--green)' : undefined }} />

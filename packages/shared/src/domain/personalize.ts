@@ -44,7 +44,7 @@ export const FOCUS: Readonly<Record<string, FocusCard>> = {
   },
   pron: {
     t: 'O H de hello',
-    b: 'O seu alvo é o /h/ inicial, que costuma sair como o R de “rato”. São 7 frases no Take the Mic.',
+    b: 'O seu alvo é o /h/ inicial, que costuma sair como o R de “rato”. São 7 frases no Speak Up.',
     cta: 'Treinar as frases',
     go: 'episodio/1/6',
   },
@@ -62,7 +62,7 @@ export const FOCUS: Readonly<Record<string, FocusCard>> = {
   },
   writing: {
     t: 'Frases curtas por escrito',
-    b: 'O Take Action tem exercícios de completar e traduzir. Comece pelo episódio 1.',
+    b: 'O Hands on tem exercícios de completar e traduzir. Comece pelo episódio 1.',
     cta: 'Fazer os exercícios',
     go: 'episodio/1/9',
   },

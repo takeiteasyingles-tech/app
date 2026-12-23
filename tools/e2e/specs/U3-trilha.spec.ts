@@ -282,7 +282,7 @@ for (const vp of VPS) {
       await expect(now).toHaveCount(1);
       await expect(now).toHaveAttribute('href', '#/episodio/1');
       await expect(now).toContainText('Good Morning');
-      await expect(now).toContainText('Take a Lesson · etapa 6 de 10');
+      await expect(now).toContainText('Insights · etapa 6 de 10');
       await expect(now.locator('.pill.or')).toHaveText('Agora');
       // its step bar: ten even segments, five done and the current one
       await expect(now.locator('.segs i')).toHaveCount(10);
@@ -296,9 +296,7 @@ for (const vp of VPS) {
       expect(await ep2.evaluate((e) => e.tagName)).toBe('DIV');
       // materials: the extras wait for the episode's end; episodes without extras say so
       await expect(cards.first()).toContainText('Jornada de 10 etapas · materiais do episódio');
-      await expect(cards.first().locator('span.pill', { hasText: 'Take Some Extras' })).toHaveText(
-        'Take Some Extras · no fim do episódio',
-      );
+      await expect(cards.first().locator('span.pill', { hasText: 'Extras' })).toHaveText('Extras · no fim do episódio');
       await expect(cards.first().locator('a.pill')).toHaveCount(0);
       await expect(cards.nth(2)).toContainText('Extra em preparação');
       // the season test is linked once, from the last episode's card
@@ -346,37 +344,35 @@ for (const vp of VPS) {
       await expect(extras).toHaveCount(2);
       await expect(extras.nth(0)).toHaveAttribute('href', '#/concluido/1');
       await expect(extras.nth(1)).toHaveAttribute('href', '#/concluido/2');
-      await expect(extras.nth(0)).toHaveText('Take Some Extras');
+      await expect(extras.nth(0)).toHaveText('Extras do episódio');
       await extras.nth(0).click();
       await expect(page).toHaveURL(/#\/concluido\/1$/);
       await expect(view(page)).toContainText('Episódio 01 concluído', { timeout: 20_000 });
-      await expect(view(page)).toContainText('Take some extras · opcionais');
+      await expect(view(page)).toContainText('Extras · opcionais');
       await expectClean(page, w);
     });
 
-    test(`extras on the Concluído screen: cards, Take It Out, back to the episode (${vp})`, async ({
-      page,
-      context,
-    }) => {
+    test(`extras on the Concluído screen: cards, FLIX, back to the episode (${vp})`, async ({ page, context }) => {
       await prepApp(context, `u3-extras-${vp}`);
       const w = watch(page);
       await page.goto('/#/concluido/1');
       const v = view(page);
       await expect(v).toContainText('Episódio 01 concluído', { timeout: 20_000 });
-      await expect(v.locator('.lbl', { hasText: 'Take some extras · opcionais' })).toBeVisible();
+      await expect(v.locator('.lbl', { hasText: 'Extras · opcionais' })).toBeVisible();
       const five = v.locator('a.card[href="#/episodio/1/extras/five"]');
-      await expect(five).toContainText('Take Five');
+      await expect(five).toContainText('Culture');
       const grid = five.locator('xpath=..');
       const cols = await grid.evaluate((e) => getComputedStyle(e).gridTemplateColumns.split(' ').length);
-      // prototype layout: the extras as cards of one shape, 2 columns on desktop (Take It Out not a link)
+      // prototype layout: the extras as cards of one shape, 2 columns on desktop
       expect(cols).toBe(vp === 'desktop' ? 2 : 1);
       await expect(five).toContainText('5 páginas');
-      await expect(five.locator('.btn')).toHaveText('Abrir Take Five');
+      await expect(five.locator('.btn')).toHaveText('Abrir Culture');
       await expect(v.locator('a.card[href="#/maggie"]')).toContainText('~4 min');
       await expect(v).not.toContainText('Take it for Real');
-      const out = v.locator('div.card').filter({ hasText: 'Take It Out' });
-      await expect(out).toContainText('Em produção');
-      await expect(v.locator('a.card').filter({ hasText: 'Take It Out' })).toHaveCount(0);
+      await expect(v.locator('a.card[href="#/maggie"] .btn')).toHaveText('Abrir Mic');
+      // FLIX opens the FLIX shelf (spec 05 "Step names"); nothing is "Em produção" any more
+      await expect(v.locator('a.card[href="#/extra"] .btn')).toHaveText('Abrir FLIX');
+      await expect(v).not.toContainText('Em produção');
       // an extra opens its part; its back button returns to this episode's end
       await five.click();
       await expect(page).toHaveURL(/#\/episodio\/1\/extras\/five$/);
@@ -407,7 +403,7 @@ for (const vp of VPS) {
       const v = view(page);
       const head = vp === 'mobile' ? page.locator('.topbar') : v;
       await expect(head).toContainText('Episódio 01 · Extra', { timeout: 20_000 });
-      await expect(head).toContainText('Take Five');
+      await expect(head).toContainText('Culture');
       // the parts keep the tab bar / side nav, with Trilha lit (05 "Extras screens")
       if (vp === 'mobile') await expect(page.locator('.tabbar a.tab.on')).toHaveAttribute('href', '#/trilha');
       else await expect(page.locator('aside.side')).toBeVisible();
@@ -603,7 +599,7 @@ for (const vp of VPS) {
       await expect(wrong.nth(2).locator('.fb.ok')).toContainText('hello');
       // review: the step under the current numbering (the old step 7, Take a Lesson, is step 6 now)
       await expect(wrong.nth(0).locator('a.btn.link')).toHaveAttribute('href', '#/episodio/1/6');
-      await expect(wrong.nth(0).locator('a.btn.link')).toHaveText('Revisar: Lição 1 · Take a Lesson');
+      await expect(wrong.nth(0).locator('a.btn.link')).toHaveText('Revisar: Lição 1 · Insights');
       await expect(page.locator('#fxroot .pts-toast')).toHaveCount(0);
       // reload: the result is server state
       await page.reload();
@@ -640,7 +636,7 @@ for (const vp of VPS) {
       await expect(res2.locator('.num')).toHaveText(String(TEST_SIZE));
       await expect(res2).toContainText(`/${TEST_SIZE} · 100%`);
       await expect(res2).toContainText('Acima da nota de corte.');
-      await expect(res2).toContainText('Teste do episódio concluído. Revise os pontos abaixo.');
+      await expect(res2).toContainText('Check Point concluído. Revise os pontos abaixo.');
       await expect(view(page)).not.toContainText('O que revisar');
       // second pass: no second award
       await view(page).getByRole('button', { name: 'Refazer o teste' }).click();

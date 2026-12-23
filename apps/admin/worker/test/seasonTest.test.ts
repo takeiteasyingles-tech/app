@@ -219,7 +219,7 @@ const aiQuestions = {
       answer: 0,
       show: 'porta',
       episode: 1,
-      review: 'Ep. 1 · Take a Look',
+      review: 'Ep. 1 · Scene',
     },
     {
       part: 'Escrita',

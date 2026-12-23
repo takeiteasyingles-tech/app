@@ -37,8 +37,8 @@ async function main() {
     await expect(page.getByRole('button', { name: 'Novo episódio', exact: true })).toBeVisible();
     await page.locator('a[href="#/conteudo/episodios/1"]').first().click();
     await expect(page.getByRole('link', { name: 'Teste e liberação', exact: true })).toBeVisible();
-    await page.getByRole('link', { name: 'Take Some Extras', exact: true }).click();
-    await expect(page.getByRole('link', { name: 'Take Five', exact: true })).toBeVisible();
+    await page.getByRole('link', { name: 'Extras', exact: true }).click();
+    await expect(page.getByRole('link', { name: 'Culture', exact: true })).toBeVisible();
     await page.goto('/#/conteudo/episodios/1/extra');
     await expect(page.locator('h1')).toContainText('Extra');
     const resetStatus = await page.evaluate(
@@ -53,7 +53,7 @@ async function main() {
     );
     assert.equal(resetStatus, 200);
     await page.goto('/#/conteudo/episodios/1/teste');
-    await expect(page.locator('h1')).toContainText('Teste do episódio 1');
+    await expect(page.locator('h1')).toContainText('Check Point · episódio 1');
     await expect(page.getByLabel(/Quantidade de episódios completos/)).toBeVisible();
     const checkboxes = page.locator('input[type="checkbox"]');
     // The enabled switch is a button; these checkboxes are only the prerequisite episodes.

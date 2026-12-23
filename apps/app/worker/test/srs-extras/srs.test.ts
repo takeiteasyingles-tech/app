@@ -14,7 +14,7 @@ describe('SrsService.unlock', () => {
     const added = await h.srs.unlock('u1', 1, STEP.LOOK);
     // "The kitchen." folds into "the kitchen"; the malformed item is dropped.
     expect(added.map((c) => c.en)).toEqual(['the kitchen', 'I am home!']);
-    expect(added[0]).toMatchObject({ pt: 'a cozinha', scene: 'Ep. 1 · Take a Look', note: '', at: h.clock.t, reps: 0 });
+    expect(added[0]).toMatchObject({ pt: 'a cozinha', scene: 'Ep. 1 · Scene', note: '', at: h.clock.t, reps: 0 });
     expect(await h.srs.unlock('u1', 1, STEP.LOOK)).toEqual([]);
     const rows = h.db.sql<{ norm_key: string; source: string }>(
       'SELECT norm_key, source FROM srs_cards WHERE user_id = ? ORDER BY rowid',
@@ -30,8 +30,8 @@ describe('SrsService.unlock', () => {
     const h = await harness();
     const added = await h.srs.unlock('u1', 1, STEP.AWAY);
     expect(added.map((c) => [c.en, c.note, c.scene])).toEqual([
-      ['Take it easy', 'informal', 'Ep. 1 · Take Away'],
-      ['See you', '', 'Ep. 1 · Take Away'],
+      ['Take it easy', 'informal', 'Ep. 1 · Takeaways'],
+      ['See you', '', 'Ep. 1 · Takeaways'],
     ]);
     expect(h.db.sql('SELECT DISTINCT source FROM srs_cards')).toEqual([{ source: 'ep_away' }]);
     expect(await h.srs.unlock('u1', 1, 5)).toEqual([]);

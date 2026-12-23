@@ -10,7 +10,7 @@ import { Lead } from './Lead';
 export default function EpisodeExtraPart({ params }: ScreenProps) {
   const ep = Number(params.ep);
   const part = params.part;
-  const title = part === 'five' ? 'Take Five' : 'Take the Lead';
+  const title = part === 'five' ? 'Culture' : 'Mic';
   useChrome({ tabs: true, nav: 'trilha', title });
   const { data, error } = useContent(async (): Promise<{ episode: Episode; materials: Materials }> => {
     const episode = await loadEpisode(ep);

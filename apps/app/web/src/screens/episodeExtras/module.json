@@ -1,15 +1,7 @@
 {
-  "label": "Take Five e Take the Lead",
-  "api": [
-    "materials",
-    "progress"
-  ],
-  "contracts": [
-    "materials",
-    "progress"
-  ],
-  "tests": [
-    "integration/roundtrips"
-  ],
+  "label": "Culture e Mic (extras do episódio)",
+  "api": ["materials", "progress"],
+  "contracts": ["materials", "progress"],
+  "tests": ["integration/roundtrips"],
   "e2e": "U2-player"
 }

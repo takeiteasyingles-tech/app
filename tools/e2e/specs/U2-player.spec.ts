@@ -422,7 +422,7 @@ for (const vp of VPS) {
       await expect(nextBtn(page)).toBeDisabled();
       // Production order (spec 05 "Step order"): 1 In this episode, 2 song, 3 Take a Look … 10 Take the Test.
       await expect(kicker(page)).toHaveText('Ouça a apresentação até o fim');
-      await expect(nextBtn(page)).toContainText('Take the Mic');
+      await expect(nextBtn(page)).toContainText('Music');
       if (vp === 'desktop') {
         const aside = page.locator('aside');
         await expect(aside).toContainText('Voltar para Hoje');
@@ -430,9 +430,9 @@ for (const vp of VPS) {
         await expect(aside).toContainText('Episódio 01');
         await expect(aside.locator('.steprow')).toHaveCount(10);
         await expect(aside.locator('.steprow.now')).toContainText('Você está aqui');
-        await expect(aside.locator('.steprow.now')).toContainText('In this episode');
+        await expect(aside.locator('.steprow.now')).toContainText('Intro');
         await expect(aside.locator('.steprow.locked')).toHaveCount(9);
-        await expect(aside.locator('.steprow').last()).toContainText('Take the Test');
+        await expect(aside.locator('.steprow').last()).toContainText('Check Point');
       } else {
         await expect(page.locator('aside')).toHaveCount(0);
       }
@@ -465,7 +465,7 @@ for (const vp of VPS) {
       await atStep(page, 1, 2);
 
       // ---- 2 · song, synced lyrics, translation toggle
-      await expect(dock(page)).toContainText('Música · 1ª passada');
+      await expect(dock(page)).toContainText('Música do episódio');
       await expect(dock(page)).toContainText(ep1().songTitle);
       await expect(kicker(page)).toHaveText('Ouça a música até o fim');
       const lyr = body(page).locator('.dialog-line');
@@ -511,7 +511,7 @@ for (const vp of VPS) {
       expect(so2.status).toBe(200);
       expect(so2.req).toEqual({ ep: 1, step: 2 });
       await expect(kicker(page)).toHaveText('Próxima · 03 · +10');
-      await expect(nextBtn(page)).toContainText('Take a Look');
+      await expect(nextBtn(page)).toContainText('Scene');
       const a2 = await advance(page);
       expect(a2.json.prog).toBe(3);
       await atStep(page, 1, 3);
@@ -716,7 +716,7 @@ for (const vp of VPS) {
             .click();
         }
       }
-      await expect(body(page)).toContainText('Última pergunta. Siga para Take the Mic abaixo.');
+      await expect(body(page)).toContainText('Última pergunta. Siga para Sing-Along abaixo.');
       // Back one question and forward again keep the answers locked.
       await body(page).getByRole('button', { name: 'Anterior' }).click();
       await expect(body(page).locator('.card.pop .fb')).toBeVisible();
@@ -726,7 +726,7 @@ for (const vp of VPS) {
       await atStep(page, 1, 9);
 
       // ---- 9 · sing-along → song award
-      await expect(dock(page)).toContainText('Música · cante junto');
+      await expect(dock(page)).toContainText('Cante a canção');
       await expect(body(page)).toContainText('Agora é sua vez: cante junto');
       await expect(kicker(page)).toHaveText('Cante a música até o fim');
       await dock(page).getByRole('button', { name: 'Tocar' }).click();
@@ -738,7 +738,7 @@ for (const vp of VPS) {
       expect(so9.json.award?.awarded).toBe(true);
       await expect(ptsToast(page, so9.json.award.points).first()).toBeVisible();
       await expect(kicker(page)).toHaveText('Próxima · 10 · +10');
-      await expect(nextBtn(page)).toContainText('Take the Test');
+      await expect(nextBtn(page)).toContainText('Check Point');
       await advance(page);
       await atStep(page, 1, 10);
 
@@ -749,7 +749,7 @@ for (const vp of VPS) {
       expect(qs.length).toBe(ep1().testCount);
       await expect(kicker(page)).toHaveText('Faça o teste até o fim');
       await expect(nextBtn(page)).toBeDisabled();
-      await expect(body(page)).toContainText('Teste do episódio');
+      await expect(body(page)).toContainText('Verifique o que aprendeu');
       await expect(body(page)).toContainText(`0 de ${qs.length}`);
       // Every answer right: choices by their key, typed ones with the expected text.
       for (const q of qs) {
@@ -784,7 +784,7 @@ for (const vp of VPS) {
       await expect(nc.locator('.pill.gold')).toHaveText('+40 pontos');
       const avg = (ep1().mic as Any[]).reduce((a, m) => a + m.result, 0) / nMic;
       await expect(page.locator('.stat').first()).toContainText(avg.toFixed(1).replace('.', ','));
-      await expect(page.locator('.stat').first()).toContainText('nota média no Take the Mic');
+      await expect(page.locator('.stat').first()).toContainText('nota média no Speak Up');
       await expect(page.locator('.stat').nth(1)).toContainText('novos nos seus Cards');
       await expect(page.locator('.card', { hasText: 'A seguir' })).toContainText('This Is My Family');
 
@@ -797,7 +797,7 @@ for (const vp of VPS) {
       const sheet = page.locator('.overlay .sheet');
       await expect(sheet.locator('.steprow.done')).toHaveCount(9);
       await expect(sheet.locator('.steprow.locked')).toHaveCount(0);
-      await sheet.locator('.steprow', { hasText: 'Take Action' }).click();
+      await sheet.locator('.steprow', { hasText: 'Hands on' }).click();
       await atStep(page, 1, 8);
       await expect(body(page).locator('.card.pop .fb')).toBeVisible(); // answers persisted (first question answered)
       const st = await page.request.get(`${sl.origin}/api/me/state`);
@@ -842,7 +842,7 @@ for (const vp of VPS) {
       await expect(sheet).toHaveCount(0);
       // Jump to a reached step.
       await head(page).locator('button.stack').click();
-      await sheet.locator('.steprow', { hasText: 'Take It In' }).click();
+      await sheet.locator('.steprow', { hasText: 'Script' }).click();
       await atStep(page, 1, 4);
       await expect(sheet).toHaveCount(0);
       // Prev
@@ -856,7 +856,7 @@ for (const vp of VPS) {
       expect(w.api.filter((x) => x.url.includes('/advance')).length).toBe(nAdv);
       if (vp === 'desktop') {
         const aside = page.locator('aside');
-        await aside.locator('.steprow', { hasText: 'Take a Look' }).first().click();
+        await aside.locator('.steprow', { hasText: 'Scene' }).first().click();
         await atStep(page, 1, 3);
         await expect(body(page).locator('.lk-h')).toHaveText('Episódio de hoje');
         await aside.getByRole('button', { name: 'Voltar para Hoje' }).click();
@@ -876,7 +876,7 @@ for (const vp of VPS) {
       await expect(page).toHaveURL(/#\/trilha$/, { timeout: 15_000 });
       // Title
       await page.goto('/#/episodio/1/4');
-      await expect(page).toHaveTitle(/Ep\. 1 · Take It In/);
+      await expect(page).toHaveTitle(/Ep\. 1 · Script/);
       await expectClean(page, w);
     });
 
@@ -1141,7 +1141,7 @@ for (const vp of VPS) {
       await page.goto('/#/episodio/1/10');
       await atStep(page, 1, 10);
       // Take the Test already handed in (this user's fixture): its result, and the episode can close.
-      await expect(body(page)).toContainText('Teste do episódio');
+      await expect(body(page)).toContainText('Verifique o que aprendeu');
       await expect(body(page)).toContainText('Resultado');
       await expect(body(page).getByRole('button', { name: 'Refazer o teste' })).toBeVisible();
       await expect(kicker(page)).toHaveText('Última etapa · +40 pontos');

@@ -90,7 +90,7 @@ export function ExtrasVoices({ ep, lead }: { ep: number; lead?: string }): VNode
           id="exv-0"
           label="Vozes dos extras deste episódio (ElevenLabs)"
           wide
-          hint="Quem fala nos Take Some Extras deste episódio. A voz dos extras vale para todos que falam aqui; cada personagem pode ter a sua. Sem escolha, vale a Voz dos extras do curso (Configurações → Vozes) e, sem ela, a voz do personagem no curso. Vale para os alunos assim que salvar. O agente do MCP também pode trocar e adicionar estas vozes (update_episode → voices.extras)."
+          hint="Quem fala nos extras deste episódio. A voz dos extras vale para todos que falam aqui; cada personagem pode ter a sua. Sem escolha, vale a Voz dos extras do curso (Configurações → Vozes) e, sem ela, a voz do personagem no curso. Vale para os alunos assim que salvar. O agente do MCP também pode trocar e adicionar estas vozes (update_episode → voices.extras)."
         >
           <div class="stack" style={{ '--gap': '12px' }}>
             <div class="stack" style={{ '--gap': '4px' }}>

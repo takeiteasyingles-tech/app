@@ -205,7 +205,7 @@ function EditModal({
         <Field id={id('audio')} label="Áudio (texto lido em inglês)" opt err={errs.audio}>
           <TextIn id={id('audio')} value={d.audio} onValue={set('audio')} maxLength={LIMITS.ttsTextMax} />
         </Field>
-        <Field id={id('rev')} label="Onde revisar" opt hint="Ex.: Ep. 3 · Take a Look" err={errs.rev}>
+        <Field id={id('rev')} label="Onde revisar" opt hint="Ex.: Ep. 3 · Scene" err={errs.rev}>
           <TextIn id={id('rev')} value={d.rev} onValue={set('rev')} maxLength={300} />
         </Field>
         <Field id={id('ep')} label="Episódio" opt err={errs.epNum}>
@@ -259,8 +259,8 @@ function DraftModal({ t, onClose, onDone }: { t: SeasonTestAdmin; onClose: () =>
       }
     >
       <p class="p">
-        A IA escreve questões a partir dos episódios publicados desta temporada (diálogo, Take a Look, lição e Take
-        Away). Elas entram como <b>rascunho</b>: nada chega aos alunos antes da sua aprovação.
+        A IA escreve questões a partir dos episódios publicados desta temporada (Script, Scene, Insights e Takeaways).
+        Elas entram como <b>rascunho</b>: nada chega aos alunos antes da sua aprovação.
       </p>
       <Field id="dr-count" label="Quantas questões" hint={`De 1 a ${LIMITS.seasonTestDraftMax} por vez.`}>
         <TextIn id="dr-count" value={count} onValue={setCount} inputMode="numeric" />

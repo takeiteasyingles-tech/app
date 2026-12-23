@@ -117,8 +117,7 @@ function courseLabel(c: Course | null, who: string | null, base: string): string
     : `${base}: ID ${id.slice(0, 6)}… fora da conta da ElevenLabs (toca a voz da IA)`;
 }
 
-const NARRATION_USE =
-  'Vocabulário do Take a Look, frases do Take the Mic, palavras do Take a Lesson, Take Away e Take Action';
+const NARRATION_USE = 'Vocabulário da Scene, frases do Speak Up, palavras dos Insights, Takeaways e Hands on';
 
 type Show = 'all' | 'narration' | 'cast';
 
@@ -158,7 +157,7 @@ function LessonVoices({
     show === 'narration'
       ? 'Só nesta etapa desta lição: quando o aluno toca para ouvir aqui, quem lê é esta voz. As outras etapas e lições não mudam. Sem escolha, vale a Narração da lição (aba Geral) e, sem ela, a voz do curso (Configurações → Vozes). Vale para os alunos assim que salvar.'
       : show === 'cast'
-        ? 'Cada fala do Take It In sai com a voz do personagem escolhida aqui: uma voz clonada da conta ou uma da biblioteca da ElevenLabs. Sem escolha, vale a voz do personagem no curso (Configurações → Vozes). Vale para os alunos assim que salvar.'
+        ? 'Cada fala do Script sai com a voz do personagem escolhida aqui: uma voz clonada da conta ou uma da biblioteca da ElevenLabs. Sem escolha, vale a voz do personagem no curso (Configurações → Vozes). Vale para os alunos assim que salvar.'
         : 'A Narração daqui vale nas etapas desta lição que não escolheram uma voz própria (cada aba pode ter a sua). Os personagens falam com a voz escolhida para eles. Sem escolha, vale a voz do curso (Configurações → Vozes). Vale para os alunos assim que salvar.';
   // One step's own narration (steps[n]) on its tab; the lesson default (narrator) on Geral.
   const own = show === 'narration' && stepN != null;

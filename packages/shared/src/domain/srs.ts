@@ -32,11 +32,11 @@ export interface UnlockedCard {
 
 /** Step whose completion unlocks cards → the cards it unlocks. */
 export const SRS_UNLOCKS: readonly (readonly [number, (e: SrsEpisode) => UnlockedCard[]])[] = [
-  [STEP.LOOK, (e) => (e.visual || []).map((x) => ({ en: x.en, pt: x.pt, scene: `Ep. ${e.num} · Take a Look` }))],
+  [STEP.LOOK, (e) => (e.visual || []).map((x) => ({ en: x.en, pt: x.pt, scene: `Ep. ${e.num} · Scene` }))],
   [
     STEP.AWAY,
     (e) =>
-      (e.awayExp || []).map((x) => ({ en: x.en, pt: x.pt, note: x.note || '', scene: `Ep. ${e.num} · Take Away` })),
+      (e.awayExp || []).map((x) => ({ en: x.en, pt: x.pt, note: x.note || '', scene: `Ep. ${e.num} · Takeaways` })),
   ],
 ];
 

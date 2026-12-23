@@ -202,7 +202,7 @@ function SongPreview({ lyrics, songId, title }: { lyrics: Any[]; songId: string 
         <div class="stack" style={{ '--gap': '8px' }}>
           <div class="row between" style={{ '--gap': '12px' }}>
             <div class="stack" style={{ '--gap': '2px', minWidth: '0' }}>
-              <div class="lbl">Música · 1ª passada</div>
+              <div class="lbl">Música do episódio</div>
               <div class="h2">{title}</div>
             </div>
             <button

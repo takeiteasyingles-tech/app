@@ -17,6 +17,37 @@ stay: learner answers and the points ledger are keyed by them.
 
 The rows below that describe an e-book, its hub or its parts are history, superseded by this decision.
 
+## Step names (2026-12-23, migration 0030)
+
+The owner renamed the steps and the extras. Learners and staff read the new names; step numbers, progress,
+routes, ids and points do not change. The names are content (`steps` table, `extras_cards`); the defaults
+are `STEP_NAMES` and `EPISODE_EXTRA_NAMES` in `shared/src/constants.ts`.
+
+| # | Before | Name | Subtitle |
+|---|---|---|---|
+| 1 | In this episode | Intro | Conheça o episódio |
+| 2 | Take the Mic | Music | Música do episódio |
+| 3 | Take a Look | Scene | Cena do episódio |
+| 4 | Take It In | Script | Diálogo bilíngue |
+| 5 | Take the Mic | Speak Up | Frases-chave |
+| 6 | Take a Lesson | Insights | Tópicos para aprender |
+| 7 | Take Away | Takeaways | Leve com você |
+| 8 | Take Action | Hands on | Exercícios |
+| 9 | Take the Mic | Sing-Along | Cante a canção |
+| 10 | Take the Test | Check Point | Verifique o que aprendeu |
+| extra | Take Five | Culture | Cultura para facilitar o uso do idioma |
+| extra | Take the Lead | Mic | Conversa com o personagem |
+| extra | Take It Out | FLIX | Histórias extras em desenho animado |
+
+- "Take Some Extras" is now "Extras". The FLIX card opens the FLIX shelf (`#/extra`) with an "Abrir FLIX"
+  button; it no longer says "Em produção". "Take it for Real" (now "Real") is out of the app since 0018-0025
+  and only the course home names it.
+- Copy that named a step (review hints, "A seguir" notes, card labels, prompts) follows. Migration 0030, the
+  seed and the restore of an older backup apply the same list (`shared/src/legacy.ts`).
+- This is an accepted deviation from the prototype. The rest of this spec and the code comments keep the old
+  names; read them with this table.
+- After applying 0030 on a live database, publish the content.
+
 The foundation (F0) has been built and verified. The first section lists known issues; each slice applies the ones that fall in its area. The second section lists conventions every slice follows.
 
 ## Known minor issues

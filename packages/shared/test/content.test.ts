@@ -139,10 +139,10 @@ describe('prototype content fits the schemas', () => {
 
     const catalog = {
       version: 'test',
-      // PROD: the prototype's STEPS without its step 3, renumbered 1-9, then Take the Test (10).
+      // PROD: the prototype's STEPS without its step 3, renumbered 1-9, then the episode test (10).
       steps: [
         ...(D.STEPS as Any[]).filter((x) => x.n !== 3).map((x, i) => ({ ...x, n: i + 1 })),
-        { n: 10, name: 'Take the Test', pt: 'teste do episódio' },
+        { n: 10, name: 'Check Point', pt: 'Verifique o que aprendeu' },
       ],
       seasons: SEASONS.map((title, i) => ({ n: i + 1, title, synopsis: null })),
       titles: D.TITLES,

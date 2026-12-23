@@ -142,7 +142,7 @@ function Result({
         </div>
         <p class="p">
           {passed
-            ? 'Teste do episódio concluído. Revise os pontos abaixo.'
+            ? 'Check Point concluído. Revise os pontos abaixo.'
             : 'A recomendação é rever as etapas deste episódio. Recomenda, não bloqueia.'}
         </p>
       </div>
@@ -187,11 +187,11 @@ function Result({
   );
 }
 
-/** The player body's title block (the player head already says "Take the Test"). */
+/** The player body's title block (the player head already says "Check Point"). */
 function Frame({ intro, children }: { intro?: string; children?: ComponentChildren }) {
   return (
     <div class="stack" style={{ '--gap': '14px' }}>
-      <div class="h2">Teste do episódio</div>
+      <div class="h2">Verifique o que aprendeu</div>
       {intro ? <p class="p-read">{intro}</p> : null}
       {children}
     </div>

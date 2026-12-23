@@ -77,9 +77,9 @@ const OPT_SPECS: Spec[] = [
 
 /** Optional extras offered on the episode's completion screen. */
 const EXTRA_NAMES: Record<EpisodeExtraKey, string> = {
-  five: 'Take Five · páginas culturais',
-  lead: 'Take the Lead · conversa com a Margaret',
-  out: 'Take It Out · quadrinhos (em produção)',
+  five: 'Culture · páginas culturais',
+  lead: 'Mic · conversa com o personagem',
+  out: 'FLIX · histórias extras em desenho animado',
 };
 
 function ExtrasOnField({ value, set, id }: CustomProps) {
@@ -95,7 +95,7 @@ function ExtrasOnField({ value, set, id }: CustomProps) {
       id={`${id}-five`}
       label="Aparecem no fim do episódio"
       wide
-      hint="Os extras ligados aparecem na tela de conclusão do episódio, em “Take some extras · opcionais”. Desligue os que não devem ficar. O conteúdo de cada um fica nas abas ao lado."
+      hint="Os extras ligados aparecem na tela de conclusão do episódio, em “Extras · opcionais”. Desligue os que não devem ficar. O conteúdo de cada um fica nas abas ao lado."
     >
       <div class="stack" style={{ '--gap': '10px' }}>
         {EPISODE_EXTRAS.map((k) => (
@@ -115,7 +115,7 @@ const SPECS: Record<string, readonly Spec[]> = {
     {
       t: 'list',
       k: 'five',
-      label: 'Páginas do Take Five',
+      label: 'Páginas do Culture',
       item: 'bloco',
       of: BLOCK_SPECS,
       summary: (v) => [v.k, v.title].filter(Boolean).join(' · '),
@@ -166,10 +166,10 @@ const SPECS: Record<string, readonly Spec[]> = {
       summary: (v) => String(v.name ?? ''),
       of: [
         { t: 'text', k: 'name', label: 'Nome' },
-        { t: 'text', k: 'pt', label: 'Nome em português' },
+        { t: 'text', k: 'pt', label: 'Subtítulo' },
         { t: 'text', k: 'desc', label: 'Descrição', rows: 2 },
         { t: 'text', k: 'meta', label: 'Detalhe', hint: 'Ex.: "8 min · áudio".' },
-        { t: 'text', k: 'go', label: 'Destino', mono: true, hint: 'Rota sem "#/". Vazio = "Em produção".' },
+        { t: 'text', k: 'go', label: 'Destino', mono: true, hint: 'Rota sem "#/". Vazio = FLIX.' },
       ],
     },
   ],
@@ -341,8 +341,8 @@ function Preview({ d, tab }: { d: Doc; tab: string }) {
 /** PROD (0018): an episode's Take Some Extras (admin → episode → Take Some Extras). */
 const EXTRAS_TABS = [
   ['quais', 'Quais aparecem'],
-  ['five', 'Take Five'],
-  ['lead', 'Take the Lead'],
+  ['five', 'Culture'],
+  ['lead', 'Mic'],
   ['extras', 'Cartões'],
   ['vozes', 'Vozes'],
 ] as const;
@@ -382,7 +382,7 @@ export function MaterialsEdit({
     <DocEditor<Doc>
       load={(signal) => loadDoc(num, signal)}
       deps={[num, testOnly]}
-      title={() => (testOnly ? `Take the Test · episódio ${params.ep}` : `Take Some Extras · episódio ${params.ep}`)}
+      title={() => (testOnly ? `Check Point · episódio ${params.ep}` : `Extras · episódio ${params.ep}`)}
       kicker={testOnly ? 'Teste do episódio' : 'Extras do fim do episódio'}
       back={params.ep ? `conteudo/episodios/${params.ep}` : 'conteudo/temporadas'}
       noun={testOnly ? 'Teste' : 'Extras'}
@@ -403,7 +403,7 @@ export function MaterialsEdit({
               <span class="pill">{d.testEnabled ? 'Habilitado' : 'Em preparação'}</span>
               <h2 class="h2">{d.tq.length} questões</h2>
               <p class="sm">Passa com {String(d.passScore)} acertos.</p>
-              <p class="sm">Etapa 10 do episódio (Take the Test). Entregar o teste conclui o episódio.</p>
+              <p class="sm">Etapa 10 do episódio (Check Point). Entregar o teste conclui o episódio.</p>
               {d.tq.slice(0, 3).map((question) => (
                 <p key={question.id} class="xs">
                   {question.n}. {question.q}

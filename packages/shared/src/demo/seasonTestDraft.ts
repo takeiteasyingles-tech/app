@@ -97,7 +97,7 @@ export function demoSeasonTestDraft(input: DemoDraftInput): DraftQuestion[] {
             accept: null,
             show: w.pt,
             audio: null,
-            rev: `Ep. ${w.ep} · Take a Look`,
+            rev: `Ep. ${w.ep} · Scene`,
             epNum: w.ep,
           }
         : null;
@@ -110,7 +110,7 @@ export function demoSeasonTestDraft(input: DemoDraftInput): DraftQuestion[] {
       accept: [norm(w.en)],
       show: w.en,
       audio: null,
-      rev: `Ep. ${w.ep} · Take a Look`,
+      rev: `Ep. ${w.ep} · Scene`,
       epNum: w.ep,
     }));
   }
@@ -125,7 +125,7 @@ export function demoSeasonTestDraft(input: DemoDraftInput): DraftQuestion[] {
             accept: null,
             show: x.pt,
             audio: null,
-            rev: `Ep. ${x.ep} · Take Away`,
+            rev: `Ep. ${x.ep} · Takeaways`,
             epNum: x.ep,
           }
         : null;
@@ -140,7 +140,7 @@ export function demoSeasonTestDraft(input: DemoDraftInput): DraftQuestion[] {
             accept: null,
             show: x.en,
             audio: x.en,
-            rev: `Ep. ${x.ep} · Take Away`,
+            rev: `Ep. ${x.ep} · Takeaways`,
             epNum: x.ep,
           }
         : null;
